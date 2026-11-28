@@ -20,9 +20,35 @@ const ICONS = {
   fit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>'
 };
 
+// ───── the loading screen (index.html #loading): up from the start until the campaign is in, its scene drawn (the map
+// and the pictures on it), then it fades. Shown again only on a fresh load, not between scenes.
+V.loaded = function () { const el = $('#loading'); if (!el || el.classList.contains('done')) return; el.classList.add('done'); setTimeout(() => el.remove(), 450); };
+function watchLoading() {
+  const el = $('#loading'); if (!el) return;
+  const msg = el.querySelector('.ldmsg'), bar = el.querySelector('.ldbar i'), t0 = Date.now();
+  let steady = 0;
+  const step = () => {
+    if (!el.isConnected || el.classList.contains('done')) return;
+    const secs = (Date.now() - t0) / 1000, ld = V.sceneLoad ? V.sceneLoad() : null;
+    let text, frac;
+    if (!state.camp) { text = 'Opening the campaign…'; frac = .15; }
+    else if (!state.scene) { if (state.camp && secs > 2) return V.loaded(); text = 'Finding the scene…'; frac = .3; }   // (no scene yet: the table's empty)
+    else if (!ld.map) { text = 'Drawing the map…'; frac = .55; }
+    else if (ld.pictures) { text = `Bringing in the tokens… (${ld.pictures} to go)`; frac = .8; }
+    else { text = 'Ready'; frac = 1; }
+    msg.textContent = text; bar.style.width = Math.round(frac * 100) + '%';
+    steady = frac === 1 ? steady + 1 : 0;
+    if (steady >= 2) return V.loaded();
+    if (secs > 8) el.querySelector('.ldskip').hidden = false;
+    if (secs > 45) return V.loaded();
+    setTimeout(step, 150);
+  };
+  el.querySelector('.ldskip').onclick = () => V.loaded();
+  step();
+}
 (async function boot() {
   let me;
-  try { me = await V.api('/api/me'); } catch (e) { return; }
+  try { me = await V.api('/api/me'); } catch (e) { V.loaded(); return; }
   const loginHref = () => '/table/login.html?next=' + encodeURIComponent(location.pathname + location.search);
   if (!me.user && !me.guest) { location.href = loginHref(); return; }   // a private site: log in first
   // not logged in: watch (see what the players see, change nothing)
@@ -47,6 +73,7 @@ const ICONS = {
 })();
 
 async function showCampaigns() {
+  V.loaded();
   $('#app').hidden = true;
   const box = $('#campaigns'); box.hidden = false;
   $('#campBtn').textContent = 'Campaigns';
@@ -86,6 +113,7 @@ async function showCampaigns() {
 }
 
 function start(cid) {
+  watchLoading();
   $('#campaigns').hidden = true;
   $('#app').hidden = false;
   V.store.set('vtt-last-campaign', cid);

@@ -1341,3 +1341,14 @@ body.worldscene #initDock, body.worldview #initDock { display: none; }
 .npcdlg .npccast { margin-top: 6px; }
 .npcdlg .npcrolls { display: flex; flex-direction: row; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .npcdlg .npctog { display: flex; align-items: center; gap: 8px; padding: 4px 0; cursor: pointer; }
+
+/* the loading screen (index.html #loading; js/main.js) */
+#loading { position: fixed; inset: 0; z-index: 5000; display: flex; align-items: center; justify-content: center; background: radial-gradient(ellipse at 50% 40%, #24201b, #0e0d0c 70%); transition: opacity .4s; }
+#loading.done { opacity: 0; pointer-events: none; }
+#loading .ldcard { width: 300px; text-align: center; color: #e8dcc2; font-family: "Segoe UI", system-ui, sans-serif; }
+#loading .ldtitle { font-family: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif; font-size: 40px; letter-spacing: .06em; color: var(--accent, #c9a45c); margin-bottom: 18px; }
+#loading .ldbar { height: 3px; border-radius: 2px; background: #ffffff1a; overflow: hidden; }
+#loading .ldbar i { display: block; height: 100%; width: 5%; background: var(--accent, #c9a45c); transition: width .35s ease; box-shadow: 0 0 10px var(--accent, #c9a45c); }
+#loading .ldmsg { margin-top: 12px; font-size: 13px; opacity: .75; min-height: 1.2em; }
+#loading .ldskip { margin-top: 16px; background: none; border: 1px solid #ffffff33; color: inherit; border-radius: 6px; padding: 5px 12px; cursor: pointer; font-size: 12px; opacity: .8; }
+#loading .ldskip:hover { opacity: 1; border-color: var(--accent, #c9a45c); }

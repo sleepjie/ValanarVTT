@@ -147,6 +147,7 @@ const toWorld = p => world.toLocal(p);
 // ───────────────────────── drawing the scene ─────────────────────────
 
 V.renderScene = function () {
+  mapFailed = false;
   for (const n of nodes.values()) n.destroy({ children: true });
   nodes.clear();
   for (const o of others.values()) { o.g.destroy(); o.label.destroy(); }
@@ -187,7 +188,7 @@ function renderBg() {
       if (!state.scene || state.scene.meta.image !== m.image) return;
       tex = bigMap(tex);
       L.map.texture = tex; L.map.width = m.image.w; L.map.height = m.image.h;
-    }).catch(() => V.toast('The map image could not be loaded', true));
+    }).catch(() => { mapFailed = true; V.toast('The map image could not be loaded', true); });
   } else L.map.texture = PIXI.Texture.EMPTY;
 }
 // A battlemap picture: mipmapped (smooth and quicker to draw zoomed out, whatever its size), and shrunk to fit if
@@ -210,13 +211,21 @@ function bigMap(tex) {
   return tex;
 }
 const isPow2 = n => n > 0 && (n & (n - 1)) === 0;
+// what's still on its way, for the loading screen (main.js): pictures being fetched, and whether the map is drawn yet
+let texPending = 0, mapFailed = false;
+V.sceneLoad = function () {
+  const s = state.scene; if (!s) return null;
+  const m = s.meta, needMap = !!((m.image && m.image.url) || m.iso || m.plan);
+  return { map: !needMap || mapFailed || (L.map.texture && L.map.texture !== PIXI.Texture.EMPTY), pictures: texPending };
+};
 function loadTex(url) {
   const c = texCache.get(url);
   if (c && c.then) return c;
   if (c) return Promise.resolve(c);
   // (as a picture whatever its name ends in: a link like "….tif?width=640" is served as a JPEG, but Pixi would find no
   // loader for it and give back nothing, and the token would ask for it again and again, locking the table up)
-  const p = PIXI.Assets.load({ src: url, loadParser: 'loadTextures' }).then(t => { if (!t) { texCache.set(url, 'error'); throw new Error('Not a picture'); } texCache.set(url, t); return t; }, e => { texCache.set(url, 'error'); throw e; });
+  texPending++;
+  const p = PIXI.Assets.load({ src: url, loadParser: 'loadTextures' }).then(t => { texPending--; if (!t) { texCache.set(url, 'error'); throw new Error('Not a picture'); } texCache.set(url, t); return t; }, e => { texPending--; texCache.set(url, 'error'); throw e; });
   texCache.set(url, p);
   return p;
 }

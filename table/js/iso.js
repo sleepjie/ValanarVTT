@@ -26,7 +26,7 @@ V.isoTexture = function (iso) {
   if (cache.key === key && cache.tex) return cache.tex;
   const C = IsoCore;
   if (!C.ready('props') || !C.ready(iso.biome) ) {
-    if (!loading) { loading = true; C.load(BASE, [iso.biome]).then(() => { loading = false; V.redrawMap && V.redrawMap(); }); }
+    if (!loading) { loading = true; C.load(BASE, [iso.biome]).then(() => { loading = false; V.redrawMap && V.redrawMap(); }, e => { loading = false; V.toast('The map’s tiles could not be loaded: ' + (e.message || e), true); }); }
     return null;
   }
   let m; try { m = C.unpack(iso); } catch (e) { return null; }
@@ -101,7 +101,7 @@ function tick() {
   for (const [k, boxes] of hits) {
     if (n++ > 80) break;
     const o = cache.standing[k], sp = new PIXI.Sprite(spriteTex(o.s));
-    const k = o.k || 1; if (o.flip) { sp.scale.set(-k, k); sp.position.set(o.dx + o.w, o.dy); } else { sp.scale.set(k, k); sp.position.set(o.dx, o.dy); }   // (a piece sized in the forge) sp.alpha = SEE; sp.tint = (shade << 16) | (shade << 8) | shade;
+    const ks = o.k || 1; if (o.flip) { sp.scale.set(-ks, ks); sp.position.set(o.dx + o.w, o.dy); } else { sp.scale.set(ks, ks); sp.position.set(o.dx, o.dy); }   /* (a piece sized in the forge) */ sp.alpha = SEE; sp.tint = (shade << 16) | (shade << 8) | shade;
     const mask = new PIXI.Graphics(); mask.beginFill(0xffffff);
     for (const [x, y, r] of boxes) mask.drawCircle(x, y, r);
     mask.endFill();
