@@ -87,22 +87,47 @@ window.ValanarLore = function (ctx) {
   const folderHref = f => '#/files/' + f.split('/').map(encodeURIComponent).join('/');
 
   // ───────── dates: "1903BR", "~1900BR", "850/800BR", "2083SR/2084AV", "157 BR", "???AV" ─────────
-  const ERA_SIGN = { BR: -1, SR: 1, AV: 1 };
+  // The eras years are written with: the world's own (set in the first-time setup or Admin › Calendar, sent by the
+  // server once the world uses them), else Valanar's: BR counting down to year 0, SR and AV keeping the same count.
+  // Each era as the calendar has it: { abbr, start (null: since the beginning), count: 'up' from 1 | 'keep' | 'down' }.
+  const ERAS = (() => {
+    const own = (window.VALANAR_SERVER || {}).eras;
+    const E = (Array.isArray(own) && own.some(e => e && e.abbr) ? own.filter(e => e && e.abbr) : [{ abbr: 'BR', start: null, count: 'down' }, { abbr: 'SR', start: 0, count: 'keep' }, { abbr: 'AV', start: 2084, count: 'keep' }])
+      .slice().sort((a, b) => (a.start == null ? -Infinity : a.start) - (b.start == null ? -Infinity : b.start));
+    const esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const alt = E.map(e => esc(e.abbr)).sort((a, b) => b.length - a.length).join('|');
+    const at = abbr => E.findIndex(e => e.abbr.toLowerCase() === String(abbr).toLowerCase());
+    // "312" in an era → the calendar's year number (a timeline position)
+    const toYear = (n, abbr) => {
+      const i = at(abbr), e = E[i], next = E[i + 1]; if (!e) return n;
+      return e.count === 'down' && next && next.start != null ? next.start - n : e.count === 'keep' || e.start == null ? n : e.start + n - 1;
+    };
+    // a timeline position → ["312", "BR"]
+    const parts = y => {
+      if (y == null) return ['?', ''];
+      let i = -1; for (let k = 0; k < E.length; k++) if (E[k].start == null || E[k].start <= y) i = k;
+      if (i < 0) return [String(y), ''];
+      const e = E[i], next = E[i + 1];
+      return [String(e.count === 'down' && next && next.start != null ? next.start - y : e.count === 'keep' || e.start == null ? y : y - e.start + 1), e.abbr];
+    };
+    const any = new RegExp('(?<![\\p{L}])(' + alt + ')(?![\\p{L}])', 'iu');   // (on its own: the "ar" in "Library" is no date)
+    return { list: E, alt, any, toYear, parts, text: y => { const [n, a] = parts(y); return a ? n + ' ' + a : n; }, fallback: (E.find(e => e.count !== 'down') || E[0]).abbr };
+  })();
   function parseDate(s) {
     s = String(s).replace(/[*_]/g, '').trim();
-    const toks = [...s.matchAll(/(\d{1,5})\s*(BR|SR|AV)?/gi)];
-    if (!/(BR|SR|AV)/i.test(s)) return null;
+    const toks = [...s.matchAll(new RegExp('(\\d{1,5})\\s*(' + ERAS.alt + ')?', 'gi'))];
+    if (!ERAS.any.test(s)) return null;
     if (!toks.length) return { year: null, end: null, approx: true, label: s };
     // a number takes the era written after it ("850/800BR", "2500+BR"), or else the one before it
     const ys = [];
     for (let i = 0; i < toks.length; i++) {
-      const after = /(BR|SR|AV)/i.exec(s.slice(toks[i].index)), before = [...s.slice(0, toks[i].index).matchAll(/(BR|SR|AV)/gi)].pop();
-      const era = (toks[i][2] || (after && after[1]) || (before && before[1]) || 'SR').toUpperCase();
-      ys[i] = +toks[i][1] * ERA_SIGN[era];
+      const after = ERAS.any.exec(s.slice(toks[i].index)), before = [...s.slice(0, toks[i].index).matchAll(new RegExp(ERAS.any.source, 'giu'))].pop();
+      const era = toks[i][2] || (after && after[1]) || (before && before[1]) || ERAS.fallback;
+      ys[i] = ERAS.toYear(+toks[i][1], era);
     }
     return { year: Math.min(...ys), end: Math.max(...ys), approx: /[~+?]|c\./i.test(s), label: s };
   }
-  const fmtYear = y => y == null ? '?' : y < 0 ? `${-y} BR` : `${y} SR`;
+  const fmtYear = y => y == null ? '?' : ERAS.text(y);
 
   // ───────── everything at once ─────────
   function build(pages) {
@@ -235,15 +260,18 @@ window.ValanarLore = function (ctx) {
       for (let k = 0; k < eras.length - 1; k++) eras[k].end = Math.max(eras[k].end, eras[k + 1].start);
     }
     // years mentioned in the middle of a sentence, on any page
+    // (a line of a table, an infobox or a template reads as words: "Founded: 212 AR", a row's cells joined)
+    const readable = t => t.replace(/^\s*\{\{[^|}]*\|/, '').replace(/\}\}\s*$/, '')
+      .replace(/^\s*\|\s*([^=|\n]+?)\s*=\s*/, '$1: ').replace(/^\s*\|\s*|\s*\|\s*$/g, '').replace(/\s*\|\s*/g, ' · ');
     const passing = [];
     for (const p of pages) {
-      const text = prose(p.md).split('\n').filter(l => !/^\s*[-*+]\s+(\*\*|__)[^*_]*(BR|SR|AV)/i.test(l) && !/^#/.test(l)).join('\n');
-      for (const m of text.matchAll(/(?<![\p{L}\d])(~?\d{1,4})\s?(BR|SR|AV)\b/gu)) {
-        const y = +m[1].replace('~', '') * ERA_SIGN[m[2]];
+      const text = prose(p.md).split('\n').filter(l => !new RegExp('^\\s*[-*+]\\s+(\\*\\*|__)[^*_]*(' + ERAS.alt + ')', 'i').test(l) && !/^#/.test(l)).join('\n');
+      for (const m of text.matchAll(new RegExp('(?<![\\p{L}\\d])(~?\\d{1,4})\\s?(' + ERAS.alt + ')(?![\\p{L}\\d])', 'gu'))) {
+        const y = ERAS.toYear(+m[1].replace('~', ''), m[2]);
         if (events.some(e => e.page === p && e.year <= y && y <= e.end)) continue;
         const from = Math.max(text.lastIndexOf('.', m.index) + 1, text.lastIndexOf('\n', m.index) + 1);
         let to = text.slice(m.index).search(/[.!?](\s|$)|\n/); to = to < 0 ? text.length : m.index + to + 1;
-        const sentence = clean(text.slice(from, to)).replace(/^\s*[-*+>]\s*/, '');
+        const sentence = clean(readable(text.slice(from, to))).replace(/^\s*[-*+>]\s*/, '');
         if (sentence.length < 12) continue;
         passing.push({ year: y, end: y, label: m[0], title: sentence.length > 180 ? sentence.slice(0, 177) + '…' : sentence, page: p, passing: true });
       }
@@ -318,5 +346,5 @@ window.ValanarLore = function (ctx) {
     return { title: t.title, where, text: text.length >= 258 ? text.replace(/\s+\S*$/, '') + '…' : text, kind: t.kind };
   }
 
-  return { index, promoteHeadings, autoLink, card, sectionHref, folderHref, headingsOf, parseDate, fmtYear, clean, isEmptyText };
+  return { index, promoteHeadings, autoLink, card, sectionHref, folderHref, headingsOf, parseDate, fmtYear, eras: ERAS, clean, isEmptyText };
 };

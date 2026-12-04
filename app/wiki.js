@@ -186,18 +186,21 @@ window.ValanarWiki = function (ctx) {
     const tabs = h('div', { class: 'wtabs' },
       h('button', { class: tab === 'contents' ? 'on' : null, disabled: !heads.length || null, onclick: () => { navTab = 'contents'; renderNav(page, art); } }, 'Contents'),
       h('button', { class: tab === 'pages' ? 'on' : null, onclick: () => { navTab = 'pages'; renderNav(page, art); } }, 'Pages'));
+    // the wiki's own places: each with its picture, in two short columns
+    const secs = (window.VALANAR_SERVER || {}).sections || {};
+    const sl = (href, icon, label, title) => h('a', { href, title: title || label }, h('span', { class: 'wsi', html: `<svg viewBox="0 0 24 24">${SL_ICONS[icon]}</svg>` }), h('span', null, label));
     const links = h('div', { class: 'wsitelinks' },
-      h('a', { href: '#/wiki' }, 'All pages and files'),
-      mainPage() ? h('a', { href: ctx.wikiHref(mainPage().path) }, 'Main page') : null,
-      h('a', { href: '#/wiki/Special:Timeline' }, 'Timeline'),
-      h('a', { href: '#/library' }, 'Library'),
-      h('a', { href: '#/observatory' }, 'Observatory'),
-      h('a', { href: '#/wiki/Special:Random' }, 'Random page'),
-      ctx.names ? h('a', { href: '#/wiki/Special:Names' }, 'The Name Forge') : null,
-      h('a', { href: '#/wiki/Special:Recent' }, 'Recent changes'),
-      h('a', { href: '#/wiki/Special:Categories' }, 'Categories'),
-      admin ? h('a', { href: '#/wiki/Special:New' }, '+ New page') : null,
-      admin ? h('a', { href: '#/wiki/Special:Import' }, 'Import a document') : null,
+      sl('#/wiki', 'all', 'All pages', 'All pages and files'),
+      mainPage() ? sl(ctx.wikiHref(mainPage().path), 'home', 'Main page') : null,
+      sl('#/wiki/Special:Timeline', 'time', 'Timeline'),
+      secs.library === false ? null : sl('#/library', 'books', 'Library'),
+      secs.observatory === false ? null : sl('#/observatory', 'star', 'Observatory'),
+      sl('#/wiki/Special:Random', 'random', 'Random', 'A random page'),
+      ctx.names ? sl('#/wiki/Special:Names', 'forge', 'Name Forge', 'The Name Forge') : null,
+      sl('#/wiki/Special:Recent', 'recent', 'Changes', 'Recent changes'),
+      sl('#/wiki/Special:Categories', 'tag', 'Categories'),
+      admin ? sl('#/wiki/Special:New', 'plus', 'New page') : null,
+      admin ? sl('#/wiki/Special:Import', 'import', 'Import', 'Import a document') : null,
       // what you looked at lately (pages and places on the map)
       (() => { const rec = ctx.recent ? ctx.recent().filter(r => !(r.kind === 'page' && page && r.key === page.path)).slice(0, 6) : [];
         return rec.length ? h('div', { class: 'wrecent' }, h('div', { class: 'wrh' }, 'Recently viewed'),
@@ -218,6 +221,19 @@ window.ValanarWiki = function (ctx) {
     }
     nav.replaceChildren(tabs, content, links);
   }
+  const SL_ICONS = {
+    all: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.2"/>',
+    home: '<path d="M4 11 12 4l8 7"/><path d="M6.5 9.5V20h11V9.5"/><path d="M10 20v-5.5h4V20"/>',
+    time: '<path d="M7 3.5h10M7 20.5h10"/><path d="M8 3.5c0 4.5 4 5.5 4 8.5s-4 4-4 8.5M16 3.5c0 4.5-4 5.5-4 8.5s4 4 4 8.5"/>',
+    books: '<path d="M5 4.5h3.5v15H5zM10.5 4.5H14v15h-3.5z"/><path d="m15.8 5.6 3.3-.9 3 14.4-3.3.9z" transform="translate(-1.5 0)"/>',
+    star: '<path d="m12 3.5 2.5 5.3 5.8.7-4.3 4 1.1 5.8L12 16.5l-5.1 2.8L8 13.5l-4.3-4 5.8-.7z"/>',
+    random: '<rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.1" fill="currentColor"/><circle cx="15" cy="15" r="1.1" fill="currentColor"/><circle cx="15" cy="9" r="1.1" fill="currentColor"/><circle cx="9" cy="15" r="1.1" fill="currentColor"/>',
+    forge: '<path d="M4 9h12c0 2.5-2 4-4.5 4.3V17h3v3H8.5v-3h3v-3.7C8 13 5.5 11.5 4 9z"/><path d="M16 9h4l-1.5 2.5H16"/>',
+    recent: '<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/>',
+    tag: '<path d="M4 4.5h7.5L20 13l-7 7-8.5-8.5z"/><circle cx="8.3" cy="8.3" r="1.3"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    import: '<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5"/><path d="M5 17v3h14v-3"/>'
+  };
   function treeKids(page) {
     const cur = page && page.path, pages = ctx.pages();
     const link = (p, hint) => {
@@ -243,7 +259,8 @@ window.ValanarWiki = function (ctx) {
       ...[...node.dirs.keys()].sort(natural).map(name => {
         const key = prefix ? prefix + '/' + name : name;
         const own = ctx.ownerOf(key), here = page && own === page;
-        return h('details', { open: openDirs.has(key) || null }, h('summary', null, h('a', { class: 'tfolder' + (here ? ' on' : ''), href: ctx.folderHref(key), title: `${name}: the folder’s page` }, name)),
+        return h('details', { open: openDirs.has(key) || null }, h('summary', null, h('a', { class: 'tfolder' + (here ? ' on' : ''), href: ctx.folderHref(key), title: `${name}: the folder’s page` },
+            window.VUI ? VUI.folder(ctx.folderColor ? ctx.folderColor(key) : null, 'tfi') : null, h('span', null, name))),
           h('div', { class: 'kids' }, build(node.dirs.get(name), key)));
       }),
       ...node.pages.slice().sort((a, b) => natural(a.title, b.title)).map(p => link(p))

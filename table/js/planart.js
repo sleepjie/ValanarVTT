@@ -1,20 +1,30 @@
 /* Drawing a plan (the room planner's map): painted (photo textures, shaded walls, furniture with shadows) or in ink
  * (black on parchment, hatched round the walls). Drawn once into a texture, which becomes the scene's map: so the
  * explored-but-not-seen grey, the darkness and the rest treat it as any other map picture.
- * The textures (table/data/plantex) are from ambientCG (CC0), via the OSM2World default style; see THIRD-PARTY-NOTICES. */
+ * The textures (table/data/plantex) are from ambientCG and Poly Haven, the tree tops from OpenGameArt (all CC0); see
+ * THIRD-PARTY-NOTICES. */
 'use strict';
 (function () {
 const { state } = V;
 const hex = c => parseInt(String(c || '#000000').slice(1), 16);
 const TEX = ['flagstone', 'cobble', 'mossycobble', 'planks', 'oldplanks', 'wood', 'dirt', 'earth', 'grass', 'gravel', 'rock', 'rubble', 'pebbles', 'marble', 'tiles', 'sand',
-  'snow', 'ice', 'cloth', 'paper', 'plaster', 'brick', 'slate', 'thatch'];
+  'snow', 'ice', 'cloth', 'paper', 'plaster', 'brick', 'slate', 'thatch', 'meadow', 'forest', 'trail', 'leaves'];
+// tree tops seen from above (painted, CC0, OpenGameArt): by season, big trees and bushes
+const CANOPY = {
+  summer: { tree: ['oak-green', 'oak-olive', 'kapok', 'kapok-dark', 'round', 'leafy'], bush: ['shrub', 'kapok-young', 'round', 'kapok-dark'] },
+  spring: { tree: ['kapok', 'oak-green', 'leafy', 'round'], bush: ['shrub-young', 'kapok-young', 'shrub'] },
+  autumn: { tree: ['oak-autumn', 'oak-orange', 'leafy-autumn', 'leafy-orange', 'oak-olive'], bush: ['shrub-yellow', 'shrub-orange', 'oak-autumn'] } };
+const CANOPIES = [...new Set(Object.values(CANOPY).flatMap(s => [...s.tree, ...s.bush]))];
 const T = {};
 let texP = null, texReady = false;
 function loadTextures() {
   if (texP) return texP;
-  texP = Promise.all(TEX.map(k => PIXI.Assets.load('/table/data/plantex/' + k + '.jpg').then(t => {
+  // (as plain pictures, not through PIXI.Assets: its loads can stall while the table shows a world map scene, and then the
+  // map forge's top-down side never got its textures)
+  const pic = url => new Promise(res => { const img = new Image(); img.onload = () => res(PIXI.Texture.from(img)); img.onerror = () => res(null); img.src = url; });
+  texP = Promise.all(TEX.map(k => pic('/table/data/plantex/' + k + '.jpg').then(t => { if (!t) return;
     t.baseTexture.wrapMode = PIXI.WRAP_MODES.REPEAT; t.baseTexture.mipmap = PIXI.MIPMAP_MODES.ON; t.baseTexture.scaleMode = PIXI.SCALE_MODES.LINEAR; T[k] = t;
-  }).catch(() => {}))).then(() => { texReady = true; });
+  })).concat(CANOPIES.map(k => pic('/table/data/plantex/trees/' + k + '.webp').then(t => { if (!t) return; t.baseTexture.mipmap = PIXI.MIPMAP_MODES.ON; T['tree:' + k] = t; })))).then(() => { texReady = true; });
   return texP;
 }
 V.planTexturesReady = () => loadTextures();
@@ -103,7 +113,7 @@ V.planTexture = function (plan, g, opts) {
 V.planCanvas = function (plan, px, opts) {
   const app = V.stage && V.stage.app; if (!app) return null;
   const c = (opts && opts.c) || 40, root = new PIXI.Container();
-  V.drawPlan(root, plan, c, { gm: !(opts && opts.players), labels: !!(opts && opts.labels), ox: 0, oy: 0 });
+  V.drawPlan(root, plan, c, { gm: !(opts && opts.players), labels: !!(opts && opts.labels), fast: !!(opts && opts.fast), ox: 0, oy: 0 });
   const w = plan.cols * c, hh = plan.rows * c, res = Math.min(1, px / Math.max(w, hh));
   const tex = app.renderer.generateTexture(root, { region: new PIXI.Rectangle(0, 0, w, hh), resolution: res, multisample: PIXI.MSAA_QUALITY.HIGH });
   const cv = app.renderer.extract.canvas(tex);
@@ -205,6 +215,19 @@ V.makeSceneThumb = async function (sceneId, plan) {
     const sw = src.naturalWidth || src.width, sh = src.naturalHeight || src.height, k = Math.min(W / sw, H / sh);
     const cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(sw * k)); cv.height = Math.max(1, Math.round(sh * k));
     const ctx = cv.getContext('2d'); ctx.fillStyle = bg; ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.imageSmoothingQuality = 'high'; ctx.drawImage(src, 0, 0, cv.width, cv.height);
+    const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.84));
+    if (blob) await fetch(`/api/campaigns/${state.camp.id}/thumb/${sceneId}`, { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: blob });
+  } catch (e) { /* not this time */ } finally { thumbBusy.delete(sceneId); }
+};
+// a thumbnail from a picture already drawn (a forge map)
+V.sceneThumbFrom = async function (sceneId, src, bg) {
+  if (!V.isGM() || !sceneId || thumbBusy.has(sceneId)) return;
+  thumbBusy.add(sceneId);
+  try {
+    const W = 480, H = 320, sw = src.width, sh = src.height, k = Math.min(W / sw, H / sh);
+    const cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(sw * k)); cv.height = Math.max(1, Math.round(sh * k));
+    const ctx = cv.getContext('2d'); ctx.fillStyle = bg || '#000'; ctx.fillRect(0, 0, cv.width, cv.height);
     ctx.imageSmoothingQuality = 'high'; ctx.drawImage(src, 0, 0, cv.width, cv.height);
     const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.84));
     if (blob) await fetch(`/api/campaigns/${state.camp.id}/thumb/${sceneId}`, { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: blob });
@@ -487,19 +510,19 @@ function outdoorTest(P) {
 // the ground's colour through the year: fresh in spring, dry and gold in autumn, dull in winter
 const SEASON_TINT = { grass: { spring: 0xeaf8cc, autumn: 0xe8d29a, winter: 0xc8c6ae, snow: 0xc8c6ae }, earth: { spring: 0xdcd2bc, autumn: 0xe2c49e, winter: 0xc6bcae, snow: 0xc6bcae },
   dirt: { winter: 0xb8ae9e, snow: 0xb8ae9e }, mossy: { autumn: 0xd8d0b8, winter: 0xc8c8c0 } };
-const seasonLook = (m, L) => { const t = SEASON_TINT[m] && SEASON_TINT[m][SEA]; return t != null && L ? [L[0], L[1], t] : L; };
+const seasonLook = (m, L) => { const t = SEASON_TINT[m] && SEASON_TINT[m][SEA]; if (L && m === 'earth' && SEA === 'autumn') return ['leaves', L[1], 0xe8dccc]; return t != null && L ? [L[0], L[1], t] : L; };
 const SNOW_FULL = new Set(['grass', 'earth', 'sand', 'snow']), SNOW_PART = new Set(['dirt', 'gravel', 'cobble', 'flagstone', 'mossy', 'planks', 'oldplanks', 'cave', 'marble', 'tiles']);
 
 // ───────────────────────── painted: photo textures (ambientCG, CC0), shaded walls, props with shadows ─────────────────────────
 // [texture, squares one repeat covers, tint]
 const MATLOOK = {
   floor: null, flagstone: ['flagstone', 3, 0xd6d0c6], cobble: ['cobble', 2.2, 0xd4d0cc], planks: ['planks', 3, 0xf2e6d8], oldplanks: ['oldplanks', 2.6, 0xe0d4c4],
-  dirt: ['dirt', 4, 0xc4b296], grass: ['grass', 4, 0xe6eed8], cave: ['rock', 4.5, 0xa8a49c], gravel: ['gravel', 3, 0xcfc9c0], marble: ['marble', 4, 0xf4f0ea],
+  dirt: ['trail', 3.5, 0xe2d6c4], grass: ['meadow', 3.5, 0xe8eedc], cave: ['rock', 4.5, 0xa8a49c], gravel: ['gravel', 3, 0xcfc9c0], marble: ['marble', 4, 0xf4f0ea],
   tiles: ['tiles', 4, 0xe8e2d8], sand: ['sand', 4, 0xfff4e0], snow: ['snow', 4, 0xffffff], carpet: ['cloth', 1.2, 0x9a3a32], mossy: ['mossycobble', 2.2, 0xd8d8cc],
-  earth: ['earth', 4, 0xd8ccbc]
+  earth: ['forest', 3.5, 0xd8d2c4]
 };
 const WALLLOOK = { stone: ['flagstone', 1.4, 0x6e6a62], rock: ['rock', 2.5, 0x6a665f], brick: ['brick', 1.5, 0x7a6a60], wood: ['oldplanks', 1.6, 0x8a7660], plaster: ['plaster', 2, 0xc8c0b2] };
-const OUTLOOK = { rock: ['rock', 5, 0x4a4743], black: null, earth: ['earth', 5, 0xb0a494], grass: ['grass', 5, 0xc8d4b8], dirt: ['dirt', 5, 0xa89880], snow: ['snow', 5, 0xe8eef2], sand: ['sand', 5, 0xe8dcc4] };
+const OUTLOOK = { rock: ['rock', 5, 0x4a4743], black: null, earth: ['forest', 4, 0xb8b0a0], grass: ['meadow', 4, 0xd0d8c4], dirt: ['trail', 4, 0xb8ac98], snow: ['snow', 5, 0xe8eef2], sand: ['sand', 5, 0xe8dcc4] };
 const RIM = 0x15120f;
 function texFill(g, look, c, opts) {
   opts = opts || {};
@@ -553,9 +576,9 @@ function drawPainted(root, P, c, o) {
         const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= P.cols || ny >= P.rows) continue;
         const v2 = P.grid[ny * P.cols + nx]; if (v2 === v || !soft(v2)) continue;
         if (!blobs.has(v)) blobs.set(v, []);
-        for (let k = 0; k < 2; k++) {
-          const t = 0.15 + R() * 0.7, push = R() * 0.22, ex = dx ? x + (dx > 0 ? 1 : 0) + dx * push : x + t, ey = dy ? y + (dy > 0 ? 1 : 0) + dy * push : y + t, rr = 0.2 + R() * 0.18, pts = [];
-          for (let q = 0; q < 8; q++) { const a = q / 8 * Math.PI * 2, d = rr * (0.7 + R() * 0.3); pts.push((ex + Math.cos(a) * d) * c, (ey + Math.sin(a) * d) * c); }
+        for (let k = 0; k < 4; k++) {   // (bigger tongues and small stray bits, so it frays rather than scallops)
+          const t = R(), push = R() * R() * 0.45, ex = dx ? x + (dx > 0 ? 1 : 0) + dx * push : x + t, ey = dy ? y + (dy > 0 ? 1 : 0) + dy * push : y + t, rr = k ? 0.06 + R() * 0.16 : 0.22 + R() * 0.2, pts = [];
+          for (let q = 0; q < 9; q++) { const a = q / 9 * Math.PI * 2, d = rr * (0.5 + R() * 0.5); pts.push((ex + Math.cos(a) * d) * c, (ey + Math.sin(a) * d) * c); }
           blobs.get(v).push(pts);
         }
       }
@@ -565,12 +588,13 @@ function drawPainted(root, P, c, o) {
   }
   // tone: a gentle unevenness so big rooms don't look like wallpaper
   if (!o.fast) {
+    // (soft-edged patches a few squares across, each a stack of fainter rings, so it fades out rather than ending)
     const gt = new PIXI.Graphics(); fl.addChild(gt);
-    for (let y = 0; y < P.rows; y++) for (let x = 0; x < P.cols; x++) {
-      if (!open(x, y)) continue;
-      const k = R();
-      if (k < 0.18) gt.beginFill(0x000000, 0.05 + R() * 0.05).drawRect(x * c, y * c, c, c).endFill();
-      else if (k > 0.9) gt.beginFill(0xffffff, 0.03 + R() * 0.03).drawRect(x * c, y * c, c, c).endFill();
+    const cells = []; for (let y = 0; y < P.rows; y++) for (let x = 0; x < P.cols; x++) if (open(x, y)) cells.push([x, y]);
+    for (let k = Math.round(cells.length / 9); k > 0 && cells.length; k--) {
+      const [x, y] = cells[Math.floor(R() * cells.length)], dark = R() < 0.6, a = dark ? 0.018 + R() * 0.02 : 0.014 + R() * 0.016, rr = (0.9 + R() * 2.2) * c;
+      const px = (x + R()) * c, py = (y + R()) * c, sx = 0.75 + R() * 0.5;
+      for (const f of [1, 0.78, 0.56, 0.34]) gt.beginFill(dark ? 0x000000 : 0xffffff, a).drawEllipse(px, py, rr * f * sx, rr * f / sx).endFill();
     }
   }
   // water, lava, a chasm
@@ -957,9 +981,9 @@ function drawFeatPainted(f, c, st, R, gsh) {
       if (conifer) {   // a pine: layered rings of needled branches, darker at the edge; snow lying on each ring
         const base = cold ? [0x1c3424, 0x26442e, 0x3a5e42] : [0x24402c, 0x2f5236, 0x4a7350];
         shadowCirc(r * 0.12, r * 0.12, r * 0.98, big ? 2.6 : 1.2);
-        for (const [rr, col, n] of [[1, base[0], 11], [0.74, base[1], 9], [0.46, base[2], 7]]) {
+        for (const [rr, col, n] of [[1, base[0], 17], [0.74, base[1], 13], [0.46, base[2], 9]]) {   // (ragged, not a star: each bough its own length)
           const pts = []; const ph = R() * 6;
-          for (let k = 0; k < n * 2; k++) { const a = ph + k / (n * 2) * Math.PI * 2, rad = r * rr * (k % 2 ? 0.62 : 1); pts.push(Math.cos(a) * rad, Math.sin(a) * rad); }
+          for (let k = 0; k < n * 2; k++) { const a = ph + k / (n * 2) * Math.PI * 2, rad = r * rr * (k % 2 ? 0.7 + R() * 0.1 : 0.88 + R() * 0.14); pts.push(Math.cos(a) * rad, Math.sin(a) * rad); }
           g.lineStyle({ width: lw * 0.8, color: 0x0e1a10, alpha: 0.5 }); texFill(g, leaf(col, 0.4), c); g.drawPolygon(pts); g.endFill();
           if (snowy) { none(); texFill(g, SNOWL, c, { alpha: 0.9 }); g.drawPolygon(pts.map((v, i) => v * 0.78 - r * (i % 2 ? 0.06 : 0.05))); g.endFill();
             texFill(g, ['snow', 1.2, 0xc8d4e4], c, { alpha: 0.5 }); g.drawPolygon(pts.map((v, i) => v * 0.5 + r * 0.06)); g.endFill(); }
@@ -1004,6 +1028,18 @@ function drawFeatPainted(f, c, st, R, gsh) {
         spring: [[0x3a6a26, 0x58923a, 0xa8d470], [0x40702a, 0x62a040, 0xb8e07a], [0x355f24, 0x4f8a30, 0x98c860]],
         autumn: [[0x7a3412, 0xb8541a, 0xf2a040], [0x8a5c12, 0xc8901e, 0xf6d25a], [0x6e2410, 0xa83a18, 0xe8703c], [0x4a5420, 0x7c7a28, 0xd0b048]],
         summer: [[0x2d4a22, 0x3f6a2c, 0x7aa34e], [0x34501f, 0x4d7429, 0x8fb04a], [0x3a4a1e, 0x5a6a2a, 0x9aa850]] };
+      const set = (CANOPY[SEA] || CANOPY.summer)[big ? 'tree' : 'bush'], top = T['tree:' + set[Math.floor(R() * set.length)]];
+      if (top) {   // a painted tree top, turned any way, a little lighter or darker than the next
+        shadowCirc(r * 0.12, r * 0.12, r * 0.9, big ? 2.6 : 1.2);
+        none(); g.beginFill(0x000000, 0.22).drawCircle(r * 0.04, r * 0.06, r * 0.86).endFill();
+        const s = new PIXI.Sprite(top); s.anchor.set(0.5); s.width = s.height = r * 2 * (big ? 1.06 : 1.12) * (0.92 + R() * 0.16); s.rotation = R() * Math.PI * 2;
+        const v = 0xd8 + Math.floor(R() * 0x28); s.tint = (v << 16) | (v << 8) | Math.min(255, v + 8 - Math.floor(R() * 16)); g.addChild(s);
+        if (SEA === 'spring' && R() < (big ? 0.35 : 0.25)) {   // in blossom
+          const gb = new PIXI.Graphics(); g.addChild(gb); const bc = R() < 0.5 ? [0xffffff, 0xf8e8f0] : [0xf4b4cc, 0xfad4e2];
+          for (let k = 0; k < (big ? 46 : 14); k++) { const a = R() * 6.28, d = Math.sqrt(R()) * r * 0.85; gb.beginFill(bc[k % 2], 0.92).drawCircle(Math.cos(a) * d - r * 0.05, Math.sin(a) * d - r * 0.05, r * (0.035 + R() * 0.03)).endFill(); }
+        }
+        break;
+      }
       const pal = PAL[SEA] || PAL.summer, base = pal[Math.floor(R() * pal.length)];
       shadowCirc(r * 0.12, r * 0.12, r * 0.98, big ? 2.6 : 1.2);
       // the mass: a ragged outline
@@ -1033,7 +1069,7 @@ function drawFeatPainted(f, c, st, R, gsh) {
       const cold = SEA === 'winter' || SEA === 'snow', stem = SEA === 'autumn' || cold ? [0xa88a4a, 0x8a7038] : [0x5a7a2a, 0x48682a];
       for (let k = 0; k < 14; k++) { const x = (R() - 0.5) * c * 0.7, y = (R() - 0.5) * c * 0.7, a = -Math.PI / 2 + (R() - 0.5) * 1.2, l = c * (0.18 + R() * 0.2);
         g.lineStyle({ width: Math.max(1, c * 0.022), color: stem[k % 2], alpha: 0.95, cap: PIXI.LINE_CAP.ROUND }).moveTo(x, y).lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l);
-        if (k % 3 === 0) { none(); g.beginFill(0x5a3a22).drawEllipse(x + Math.cos(a) * l, y + Math.sin(a) * l, c * 0.025, c * 0.045).endFill(); if (SEA === 'snow') g.beginFill(0xffffff, 0.9).drawCircle(x + Math.cos(a) * l - c * 0.01, y + Math.sin(a) * l - c * 0.03, c * 0.022).endFill(); } }
+        if (k % 3 === 0) { none(); g.beginFill(0x5a3a22).drawEllipse(x + Math.cos(a) * l, y + Math.sin(a) * l, c * 0.025, c * 0.045).endFill(); if (SEA === 'snow' && OUTD(f.x, f.y)) g.beginFill(0xffffff, 0.9).drawCircle(x + Math.cos(a) * l - c * 0.01, y + Math.sin(a) * l - c * 0.03, c * 0.022).endFill(); } }
       break;
     }
     case 'flowers': {
@@ -1062,7 +1098,7 @@ function drawFeatPainted(f, c, st, R, gsh) {
       const a = R() * Math.PI;
       for (const [aa, l] of [[a, 0.4], [a + 1.4 + R() * 0.6, 0.34]]) { g.lineStyle({ width: c * 0.11, color: 0x3a2a1a, alpha: 0.9, cap: PIXI.LINE_CAP.BUTT }).moveTo(0, 0).lineTo(Math.cos(aa) * c * l, Math.sin(aa) * c * l);
         g.lineStyle({ width: c * 0.08, color: 0xa88458, alpha: 1, cap: PIXI.LINE_CAP.BUTT }).moveTo(0, 0).lineTo(Math.cos(aa) * c * l, Math.sin(aa) * c * l);
-        if (SEA === 'snow') g.lineStyle({ width: c * 0.03, color: 0xffffff, alpha: 0.9 }).moveTo(-c * 0.01, -c * 0.03).lineTo(Math.cos(aa) * c * l - c * 0.01, Math.sin(aa) * c * l - c * 0.03); }
+        if (SEA === 'snow' && OUTD(f.x, f.y)) g.lineStyle({ width: c * 0.03, color: 0xffffff, alpha: 0.9 }).moveTo(-c * 0.01, -c * 0.03).lineTo(Math.cos(aa) * c * l - c * 0.01, Math.sin(aa) * c * l - c * 0.03); }
       none(); circ(0, 0, c * 0.075, ['wood', 1, 0x6a5038]);
       break;
     }
@@ -1084,7 +1120,7 @@ function drawFeatPainted(f, c, st, R, gsh) {
       for (let k = 1; k < n; k += 2) { texFill(g, CLOTH(awn[1]), c); g.drawRect(-W * 0.48 + k * sw, y0, sw, ah); g.endFill(); }
       g.beginFill(0x000000, 0.14).drawRect(-W * 0.48, y0 + ah * 0.55, W * 0.96, ah * 0.45).endFill();
       for (let k = 0; k < n; k++) { texFill(g, CLOTH(awn[k % 2]), c); g.drawCircle(-W * 0.48 + (k + 0.5) * sw, y0 + ah, sw * 0.42); g.endFill(); }   // the scalloped edge
-      if (SEA === 'snow') { texFill(g, ['snow', 1.5, 0xffffff], c, { alpha: 0.92 }); g.drawRect(-W * 0.46, y0 + c * 0.04, W * 0.92, ah * 0.85); g.endFill(); }
+      if (SEA === 'snow' && OUTD(f.x, f.y)) { texFill(g, ['snow', 1.5, 0xffffff], c, { alpha: 0.92 }); g.drawRect(-W * 0.46, y0 + c * 0.04, W * 0.92, ah * 0.85); g.endFill(); }
       for (const [x, y] of [[-W * 0.47, y0], [W * 0.47, y0], [-W * 0.47, y0 + ah], [W * 0.47, y0 + ah]]) circ(x, y, c * 0.045, ['wood', 1, 0x5a4030]);
       break;
     }

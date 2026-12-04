@@ -41,8 +41,15 @@ module.exports = function site(S) {
   try { const m = /<title>([^<]{1,60})<\/title>/i.exec(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')); if (m) firstName = m[1].trim(); } catch (e) { /* no page */ }
   // Open by default: anyone can read the map and wiki and watch the table; logging in is for playing and editing.
   // "private" (Admin › The site) shuts everything behind the login instead. (The older publicView key is ignored.)
+  // setup: 'pending' while a new world's first-time setup is still to do (app/setup.js asks the GM), else absent or 'done'.
+  // sections: the parts of the site a world uses ({ library, observatory, tabletop }: false hides it from the top bar).
+  const SECTIONS = ['library', 'observatory', 'tabletop'];
   const settings = () => { const s = Object.assign({ siteName: firstName, tagline: 'A world wiki and atlas', mainPage: '', private: false }, config.site || {});
-    s.private = !!s.private; s.publicView = !s.private; return s; };
+    s.private = !!s.private; s.publicView = !s.private;
+    s.setup = s.setup === 'pending' ? 'pending' : 'done';
+    s.eras = s.eras === 'calendar' ? 'calendar' : '';   // 'calendar': dates in the wiki and the Library use the calendar's eras
+    s.sections = Object.fromEntries(SECTIONS.map(k => [k, !(s.sections && s.sections[k] === false)]));
+    return s; };
 
   // ───────── the calendar, the clock and the weather (calendar.json) ─────────
   const CAL_FILE = path.join(DIR, 'calendar.json');
@@ -173,6 +180,10 @@ module.exports = function site(S) {
     world.savedAt = world.savedAt || new Date().toISOString();
     writeJSON(WORLD, world);
     log('World map: copied in from data/markers.js (that file is left as it is)');
+    // a brand-new world: its GM is offered the first-time setup (app/setup.js) when they next open the site
+    // and its years are written in its calendar's eras (Admin › Calendar; the example's: BR and AR), not Valanar's
+    if (!(config.site && config.site.setup)) { config.site = Object.assign({}, config.site, { setup: 'pending', eras: 'calendar' }); saveConfig(); }
+    if (!calendar.cal.eras.length) { calendar.cal = Cal.clean(Object.assign({}, calendar.cal, { eras: [{ abbr: 'BR', name: 'Before the Reckoning', start: null, count: 'down' }, { abbr: 'AR', name: 'After the Reckoning', start: 1, count: 'up' }] })); saveCalendar(); }
   }
   function saveWorld(data) {
     const stamp = new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19);
@@ -248,7 +259,7 @@ module.exports = function site(S) {
     .sort((a, b) => String(a.created).localeCompare(String(b.created)));
   function saveAtlas(a) { a.savedAt = new Date().toISOString(); writeJSON(atlasFile(a.id), a); atlasCache.set(a.id, a); return a.savedAt; }
   // pictures made by make_tiles.bat as versions: maps/<folder>/mapinfo.js beside its tiles
-  const MAPS_DIR = path.join(ROOT, 'maps');
+  const MAPS_DIR = fs.existsSync(path.join(DATA, 'maps')) ? path.join(DATA, 'maps') : path.join(ROOT, 'maps');   // (a world's own, when it has them)
   const cleanTiles = t => /^[a-z0-9_-]{1,60}$/i.test(String(t || '')) ? String(t) : '';
   function tileSets() {
     let dirs = [];
@@ -611,6 +622,8 @@ module.exports = function site(S) {
     const out = [];
     const go = (dir, prefix) => { if (!fs.existsSync(dir)) return; for (const d of fs.readdirSync(dir, { withFileTypes: true })) { if (d.isDirectory()) go(path.join(dir, d.name), prefix + d.name + '/'); else if (/\.(png|webp|svg|jpe?g)$/i.test(d.name)) out.push(prefix + d.name); } };
     go(path.join(ROOT, 'icons'), 'icons/');
+    go(path.join(DATA, 'icons'), 'icons/');   // (a world's own icons: server.js serves them at the same addresses)
+    out.splice(0, out.length, ...new Set(out));
     out.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
     for (const f of drive.files) if (!f.deleted && /^image\//.test(f.type) && (f.folder || '').split('/')[0].toLowerCase() === 'map icons') out.push(`files/${f.id}/${encodeURIComponent(f.name)}`);
     iconCache = out;
@@ -626,9 +639,8 @@ module.exports = function site(S) {
   // instead of mixing in the old ones they kept (tiles are cached for a day)
   function tilesVersion() {
     let t = 0;
-    for (const f of ['mapinfo.js', 'tiles/blank.png', 'tiles/0/0/0.webp', 'tiles/0/0/0.png', 'tiles/0/0/0.jpg', 'tiles/0']) {
-      try { t = Math.max(t, fs.statSync(path.join(ROOT, f)).mtimeMs); } catch (e) { /* not there */ }
-    }
+    for (const f of ['mapinfo.js', 'tiles/blank.png', 'tiles/0/0/0.webp', 'tiles/0/0/0.png', 'tiles/0/0/0.jpg', 'tiles/0'])
+      for (const base of [ROOT, DATA]) try { t = Math.max(t, fs.statSync(path.join(base, f)).mtimeMs); } catch (e) { /* not there */ }
     return t ? Math.round(t / 1000).toString(36) : '';
   }
   async function handle(req, res, user, p) {
@@ -639,7 +651,8 @@ module.exports = function site(S) {
     // the page asks who's looking (and the site's name)
     if (p === '/api/session.js') {
       return js(res, 'window.VALANAR_SERVER = ' + JSON.stringify({ admin, user: user ? publicUser(user) : null, siteName: st.siteName, tagline: st.tagline, tilesV: tilesVersion(),
-        mainPage: st.mainPage, publicView: !!st.publicView, private: st.private }) + ';\n'), true;
+        mainPage: st.mainPage, publicView: !!st.publicView, private: st.private, setup: st.setup, sections: st.sections, desktop: !!process.env.VTT_DESKTOP,
+        eras: st.eras === 'calendar' && calendar.cal.eras.length ? calendar.cal.eras : null }) + ';\n'), true;
     }
     // the map as a visitor sees it: no armies the GM hasn't shown (app/armies.js)
     const forViewer = d => admin || !d || !Array.isArray(d.armies) ? d : Object.assign({}, d, { armies: d.armies.filter(a => a && a.shown !== false) });
@@ -961,9 +974,11 @@ module.exports = function site(S) {
       ensureFolders(fp); if ('gmOnly' in b) drive.folders.find(f => f.path === fp).gmOnly = !!b.gmOnly;
       saveDrive(); return sendJSON(res, 200, { ok: true }), true;
     }
-    if (q === '/drive/folders' && m === 'PUT') {   // { path, to?, gmOnly? }: rename or move a folder and everything in it
+    if (q === '/drive/folders' && m === 'PUT') {   // { path, to?, gmOnly?, color? }: rename or move a folder and everything in it, or colour it
       const b = await bodyJSON(req), from = cleanFolder(b.path), to = 'to' in b ? cleanFolder(b.to) : from;
+      if (!drive.folders.some(x => x.path === from) && 'color' in b && from && [...pages.values()].some(x => (x.folder || '') === from || (x.folder || '').startsWith(from + '/'))) ensureFolders(from);   // a folder only pages are in
       const f = drive.folders.find(x => x.path === from); if (!f) return sendJSON(res, 404, { error: 'No such folder' }), true;
+      if ('color' in b) { if (typeof b.color === 'string' && /^#[0-9a-f]{6}$/i.test(b.color)) f.color = b.color.toLowerCase(); else delete f.color; }   // (it moves with the folder)
       if (to !== from) {
         if (!to || to === from || to.startsWith(from + '/')) return sendJSON(res, 400, { error: 'Can’t move a folder into itself' }), true;
         if (drive.folders.some(x => x.path === to)) return sendJSON(res, 400, { error: 'There’s already a folder there' }), true;
@@ -1020,10 +1035,65 @@ module.exports = function site(S) {
       if (m === 'POST') {
         const b = await bodyJSON(req), cur = settings();
         config.site = { siteName: str(b.siteName ?? cur.siteName, 60).trim() || 'My world', tagline: str(b.tagline ?? cur.tagline, 120), mainPage: str(b.mainPage ?? cur.mainPage, 300),
-          private: 'private' in b ? !!b.private : cur.private };
+          private: 'private' in b ? !!b.private : cur.private,
+          setup: b.setup === 'pending' || (!('setup' in b) && cur.setup === 'pending') ? 'pending' : 'done',
+          eras: ('eras' in b ? b.eras : cur.eras) === 'calendar' ? 'calendar' : '',
+          sections: Object.fromEntries(SECTIONS.map(k => [k, b.sections && k in b.sections ? !!b.sections[k] : cur.sections[k]])) };
         saveConfig();
       }
       return sendJSON(res, 200, { settings: settings() }), true;
+    }
+    // ── a map picture of the world's own, cut into tiles in the browser (app/setup.js) and kept in the data folder, where
+    // server.js serves it before the site's: begin (a fresh folder for the tiles), the tiles in batches, then finish
+    // (the old tiles moved aside, the new ones in place, with the picture's size and its land mask)
+    if (q.startsWith('/admin/map/')) {
+      const NEW = path.join(DATA, 'tiles.new');
+      if (q === '/admin/map/begin' && m === 'POST') {
+        fs.rmSync(NEW, { recursive: true, force: true }); fs.mkdirSync(NEW, { recursive: true });
+        return sendJSON(res, 200, { ok: true }), true;
+      }
+      const extOf = b => b.ext === '.png' ? '.png' : '.webp';   // (.png from browsers that can't make .webp)
+      if (q === '/admin/map/tiles' && m === 'POST') {   // { ext, tiles: [[z, x, y, base64]] }
+        const b = await bodyJSON(req, 64e6); let n = 0;
+        if (!fs.existsSync(NEW)) return sendJSON(res, 409, { error: 'Start the map again' }), true;
+        for (const t of Array.isArray(b.tiles) ? b.tiles : []) {
+          const [z, x, y, d] = t; if (![z, x, y].every(v => Number.isInteger(v) && v >= 0 && v < 1 << 16) || z > 16 || typeof d !== 'string') continue;
+          const dir = path.join(NEW, String(z), String(y)); fs.mkdirSync(dir, { recursive: true });
+          fs.writeFileSync(path.join(dir, x + extOf(b)), Buffer.from(d, 'base64')); n++;
+        }
+        return sendJSON(res, 200, { saved: n }), true;
+      }
+      if (q === '/admin/map/finish' && m === 'POST') {   // { width, height, ext, transparent, land: base64 png | null }
+        const b = await bodyJSON(req, 16e6), w = Math.round(+b.width), hh = Math.round(+b.height);
+        if (!fs.existsSync(NEW) || !(w > 0 && hh > 0 && w <= 65536 && hh <= 65536)) return sendJSON(res, 400, { error: 'The map picture didn’t arrive whole: try again' }), true;
+        const OLD = path.join(DATA, 'tiles');
+        // the map before this one is kept (one only: tiles-before-<date>), in case the new one was a mistake
+        for (const f of fs.readdirSync(DATA)) if (f.startsWith('tiles-before-')) fs.rmSync(path.join(DATA, f), { recursive: true, force: true });
+        if (fs.existsSync(OLD)) fs.renameSync(OLD, path.join(DATA, 'tiles-before-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')));
+        fs.renameSync(NEW, OLD);
+        fs.writeFileSync(path.join(DATA, 'mapinfo.js'), `// The world's own map picture, cut into tiles in the browser.\nwindow.MAP_INFO = { width: ${w}, height: ${hh}, ext: "${extOf(b)}", transparent: ${!!b.transparent} };\n`);
+        fs.mkdirSync(path.join(DATA, 'data'), { recursive: true });
+        fs.writeFileSync(path.join(DATA, 'data', 'land.js'), typeof b.land === 'string' && /^[A-Za-z0-9+/=]+$/.test(b.land)
+          ? `// The land mask: 1 pixel per 8 map pixels, white = land.\nwindow.VALANAR_LAND = { scale: 8, src: 'data:image/png;base64,${b.land}' };\n`
+          : '// No land mask: the whole picture counts as land.\nwindow.VALANAR_LAND = null;\n');
+        log('map picture', w + '×' + hh, 'by', user.name);
+        return sendJSON(res, 200, { ok: true, tilesV: tilesVersion() }), true;
+      }
+    }
+    // ── an empty world: the example's places, borders, pages and stars cleared away (the help pages stay)
+    if (q === '/admin/empty-world' && m === 'POST') {
+      const before = JSON.parse(JSON.stringify(world)); delete before.savedAt;
+      const fresh = Object.assign({}, world, { markers: [], unplaced: [], nations: [], borders: [], routes: [], labels: [], armies: [] });
+      for (const k of Object.keys(fresh)) if (Array.isArray(world[k]) && !['types'].includes(k)) fresh[k] = [];
+      delete fresh.savedAt;
+      const at = saveWorld(fresh);
+      histRecord('world', before, world.savedAt, fresh, at, user, 'Emptied for a new world');
+      let gone = 0;
+      for (const pg of pages.values()) if (!pg.deleted && !/^Help(\/|$)/.test(pg.folder || '')) { pg.deleted = now(); savePage(pg); gone++; }   // (into the bin, as a page deleted by hand)
+      saveDrive();
+      writeJSON(path.join(DIR, 'constellations.json'), { groups: [], constellations: [], rev: 1 });
+      if (S.worldSaved) S.worldSaved({ key: 'world', savedAt: at, by: user.name, uid: user.id, summary: 'Emptied for a new world' });
+      return sendJSON(res, 200, { pages: gone, savedAt: at }), true;
     }
     if (q === '/admin/users' && m === 'GET') return sendJSON(res, 200, { users: db.users.map(u => Object.assign(publicUser(u), { created: u.created })), campaigns: S.people ? S.people.campaigns() : [] }), true;
     if (q === '/admin/users' && m === 'POST') {   // a new account: { name, role, password?, campaigns: [ids] } → its password

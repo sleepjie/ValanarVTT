@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Valanar VTT</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
+<!-- The main menu of the desktop app (main.js): which world, where it opens, the rules for new campaigns, whether players
+     can join from a browser, and whether to skip this next time. -->
+<style>
+  :root { --bg: #12110f; --panel: #1b1a17; --line: #34312b; --fg: #e6dcc6; --soft: #a39a88; --accent: #c9a45c; --serif: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif; --sans: "Segoe UI", system-ui, sans-serif; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font: 14px/1.45 var(--sans); }
+  body { display: grid; grid-template-rows: auto 1fr auto; }
+  header { padding: 34px 48px 18px; border-bottom: 1px solid var(--line); display: flex; align-items: baseline; gap: 16px; }
+  h1 { margin: 0; font: 500 34px/1 var(--serif); letter-spacing: .05em; color: var(--accent); }
+  header .ver { color: var(--soft); font-size: 12px; }
+  main { display: grid; grid-template-columns: minmax(280px, 380px) minmax(0, 1fr); min-height: 0; }
+  section { padding: 22px 48px; min-height: 0; }
+  .worlds { border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; overflow: auto; }
+  h2 { margin: 0 0 10px; font: 600 11px/1 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--soft); }
+  .wl { display: flex; flex-direction: column; gap: 4px; }
+  .w { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border: 1px solid transparent; border-radius: 4px; background: none; color: inherit; text-align: left; cursor: pointer; font: inherit; }
+  .w:hover { background: #ffffff08; }
+  .w.on { border-color: var(--accent); background: #c9a45c12; }
+  .w b { font: 600 17px var(--serif); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .w small { color: var(--soft); white-space: nowrap; }
+  .w .f { visibility: hidden; color: var(--soft); text-decoration: underline; font-size: 12px; }
+  .w:hover .f, .w.on .f { visibility: visible; }
+  .neww { display: flex; gap: 6px; margin-top: 4px; }
+  input[type=text] { flex: 1; min-width: 0; padding: 8px 10px; border-radius: 4px; border: 1px solid var(--line); background: var(--panel); color: var(--fg); font: inherit; }
+  input[type=text]:focus { outline: 1px solid var(--accent); border-color: var(--accent); }
+  button.plain { padding: 8px 12px; border-radius: 4px; border: 1px solid var(--line); background: var(--panel); color: var(--fg); cursor: pointer; font: inherit; }
+  button.plain:hover { border-color: var(--soft); }
+  .note { color: var(--soft); font-size: 12.5px; margin: 6px 0 0; }
+  .opts { display: flex; flex-direction: column; gap: 22px; overflow: auto; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; flex-wrap: wrap; }
+  .seg button { padding: 8px 16px; border: 0; border-right: 1px solid var(--line); background: var(--panel); color: var(--fg); cursor: pointer; font: inherit; }
+  .seg button:last-child { border-right: 0; }
+  .seg button.on { background: var(--accent); color: #1a1610; font-weight: 600; }
+  label.chk { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+  label.chk input { margin: 3px 0 0; accent-color: var(--accent); width: 16px; height: 16px; }
+  .workshop { border-top: 1px solid var(--line); padding-top: 18px; }
+  footer { display: flex; align-items: center; gap: 12px; padding: 16px 48px; border-top: 1px solid var(--line); }
+  footer .grow { flex: 1; }
+  #play { padding: 11px 34px; border-radius: 4px; border: 0; background: var(--accent); color: #1a1610; font: 600 16px var(--serif); letter-spacing: .04em; cursor: pointer; }
+  #play:hover { filter: brightness(1.08); }
+  #play:disabled { opacity: .5; cursor: default; }
+  #quit { background: none; border: 0; color: var(--soft); cursor: pointer; font: inherit; text-decoration: underline; }
+</style></head>
+<body>
+<header><h1>Valanar VTT</h1><span class="ver" id="ver"></span></header>
+<main>
+  <section class="worlds">
+    <h2>Worlds</h2>
+    <div class="wl" id="worlds"></div>
+    <div class="neww"><input type="text" id="wname" placeholder="A new world’s name" maxlength="60"><button class="plain" id="wnew">Create</button></div>
+    <button class="plain" id="wimport" style="align-self:flex-start">Bring in a world…</button>
+    <p class="note" id="wimportNote" hidden></p>
+    <p class="note">Each world keeps its own map, wiki, library and campaigns. Bring one in from the folder a website runs from, with its map and icons. <a href="#" id="wfolder" style="color:inherit">Show the worlds folder</a></p>
+  </section>
+  <section class="opts">
+    <div>
+      <h2>Open into</h2>
+      <div class="seg" id="start"></div>
+      <p class="note">The tabletop opens the campaign you played last.</p>
+    </div>
+    <div>
+      <h2>Rules for new campaigns</h2>
+      <div class="seg" id="rules"></div>
+      <p class="note">Each campaign keeps the rules it was made with.</p>
+    </div>
+    <div>
+      <h2>Players</h2>
+      <label class="chk"><input type="checkbox" id="share"><span>Let players on my network join from a browser<br><span class="note">On a tablet, a phone or another computer, with no install. Players → Copy the link for players gives the address.</span></span></label>
+    </div>
+    <div>
+      <label class="chk"><input type="checkbox" id="remember"><span>Go straight into this next time<br><span class="note">Skips this menu. The Main menu button in the top bar brings you back.</span></span></label>
+    </div>
+    <div class="workshop">
+      <h2>Steam Workshop</h2>
+      <p class="note" style="margin:0">Worlds, maps and art packs from the Workshop will be listed here once the Steam version is out.</p>
+    </div>
+  </section>
+</main>
+<footer><button id="quit">Quit</button><span class="grow"></span><button id="play">Play</button></footer>
+<script>
+'use strict';
+const D = window.desktop.menu, $ = id => document.getElementById(id);
+const STARTS = [['map', 'Map'], ['wiki', 'Wiki'], ['library', 'Library'], ['table', 'Tabletop'], ['campaigns', 'Campaigns']];
+const RULES = [['5e', 'D&D 5e (SRD)'], ['2d6', '2D6']];
+let st = null;
+const when = t => { if (!t) return ''; const d = (Date.now() - t) / 864e5; return d < 1 ? 'today' : d < 2 ? 'yesterday' : d < 30 ? Math.floor(d) + ' days ago' : new Date(t).toLocaleDateString(); };
+function seg(el, list, key) {
+  el.replaceChildren(...list.map(([k, l]) => { const b = document.createElement('button'); b.textContent = l; b.className = st[key] === k ? 'on' : ''; b.onclick = () => { st[key] = k; seg(el, list, key); }; return b; }));
+}
+function worlds() {
+  $('worlds').replaceChildren(...st.worlds.map(w => {
+    const b = document.createElement('button'); b.className = 'w' + (w.id === st.world ? ' on' : '');
+    const n = document.createElement('b'); n.textContent = w.name;
+    const t = document.createElement('small'); t.textContent = when(w.modified);
+    const f = document.createElement('span'); f.className = 'f'; f.textContent = 'Folder'; f.title = 'Show this world’s files'; f.onclick = e => { e.stopPropagation(); D.openFolder(w.id); };
+    b.append(n, t, f);
+    b.onclick = () => { st.world = w.id; worlds(); };
+    b.ondblclick = () => { st.world = w.id; play(); };
+    return b;
+  }));
+  $('play').disabled = !st.world;
+}
+async function load(pick) {
+  st = await D.get();
+  if (pick) st.world = pick;
+  if (!st.worlds.some(w => w.id === st.world)) st.world = st.worlds[0] && st.worlds[0].id;
+  $('ver').textContent = st.version ? 'version ' + st.version : '';
+  worlds(); seg($('start'), STARTS, 'start'); seg($('rules'), RULES, 'rules');
+  $('share').checked = st.share; $('remember').checked = st.remember;
+}
+function play() {
+  if (!st.world) return;
+  $('play').disabled = true; $('play').textContent = 'Opening…';
+  D.play({ world: st.world, start: st.start, rules: st.rules, share: $('share').checked, remember: $('remember').checked });
+}
+$('play').onclick = play;
+$('wnew').onclick = async () => { const n = $('wname').value.trim(); if (!n) return $('wname').focus(); const id = await D.newWorld(n); $('wname').value = ''; const keep = { start: st.start, rules: st.rules }; await load(id); Object.assign(st, keep); seg($('start'), STARTS, 'start'); seg($('rules'), RULES, 'rules'); };
+$('wname').onkeydown = e => { if (e.key === 'Enter') $('wnew').click(); };
+$('wfolder').onclick = e => { e.preventDefault(); D.openWorlds(); };
+const note = t => { $('wimportNote').hidden = !t; $('wimportNote').textContent = t || ''; };
+D.onImportCount(n => note(`Copying… ${n.toLocaleString()} files so far`));
+$('wimport').onclick = async () => {
+  $('wimport').disabled = true; $('play').disabled = true; note('Choosing a folder…');
+  const r = await D.importWorld();
+  $('wimport').disabled = false;
+  if (!r) { note(''); $('play').disabled = !st.world; return; }
+  if (r.error) { note(r.error); $('play').disabled = !st.world; return; }
+  const keep = { start: st.start, rules: st.rules }; await load(r.id); Object.assign(st, keep); seg($('start'), STARTS, 'start'); seg($('rules'), RULES, 'rules');
+  note(`Brought in: ${r.files.toLocaleString()} files.`);
+};
+$('quit').onclick = () => window.desktop.quit();
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && document.activeElement !== $('wname')) play(); });
+load();
+</script>
+</body></html>

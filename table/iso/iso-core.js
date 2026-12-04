@@ -34,6 +34,9 @@ const ready = k => !!(sheets[k] && sheets[k].complete && sheets[k].naturalWidth)
 
 // ───── a sprite: where it is in which sheet, its anchor, its footprint
 const PW = {};   // winter versions of props (summer id -> winter id)
+const SNOW_TWIN = { 1740: 1100, 1741: 1101, 1742: 1102, 1743: 1103, 1744: 1022, 1745: 1023, 1746: 1024, 1747: 1025, 1748: 1036, 1749: 1037, 1750: 1038, 1751: 1039 };
+// whether a piece has snow on it (a snowy cabin, a frosted pine, a winter house, a prop's winter version)
+const isSnowy = id => (id >= 1728 && id < 1816) || (id >= 2200 && id < 2216) || (id >= 1500 && id < 1700) || (id >= 1350 && id < 1362) || (id >= 2300 && id < 2316 && ((id - 2300) % 8) >= 4);
 function sprite(biome, id) {
   const d = data();
   if (id >= 1000) {
@@ -50,6 +53,12 @@ function forBiome(biome, id) {
   if (id >= 1000 && id < 1200 && d.biomes[biome] && d.biomes[biome].winter && d.props.items[id + 500]) return id + 500;
   if (id >= 1500 && id < 1700 && !(d.biomes[biome] && d.biomes[biome].winter) && d.props.items[id - 500]) return id - 500;   // (1700 on: loose props, one version)
   const win = !!(d.biomes[biome] && d.biomes[biome].winter);
+  // the loose things of the snow tileset (fences, signs, carts, crates, firewood, the campfire, watchtowers, graves, cabins,
+  // tents, snowmen, stumps, icy rocks, winter grass) all have snow on them: out of the snow, the summer twin where there is
+  // one (a cart, a crate), else none (-1: no such piece), so no snowy thing turns up in a meadow, a desert or indoors
+  if (id >= 1728 && id < 1816 && !win) return SNOW_TWIN[id] || -1;
+  if (id >= 2208 && id < 2216 && !win) return id + 8;   // frosted pines: plain ones
+  if (id >= 2224 && id < 2234 && win) return -1;   // palms and cacti: not in the snow
   if (id >= 2216 && id < 2224 && win) return id - 16;   // pines: snowy in the snow, bare of it elsewhere
   if (id >= 2200 && id < 2208 && !win) return id + 16;
   if (id >= 1300 && id < 1312 && win && d.props.items[id + 50]) return id + 50;   // Flare's houses: snow on their roofs in the snow
@@ -220,7 +229,7 @@ function floorUnder(m, x, y) {
   return t4 ? t4 + (x & 3) + 4 * (y & 3) : 300 + ((h >>> 3) % 8);
 }
 function groundFor(m, x, y) {
-  const i = y * m.w + x; if (m.over[i] && has(m.biome, m.over[i])) return m.over[i];
+  const i = y * m.w + x; if (m.over[i] && has(m.biome, m.over[i]) && !(m.over[i] >= 1000 && bankKind(m, x, y) > 0)) return m.over[i];   // (ground cover gives way to a bank)
   const t = m.terr[i];
   if (t === VOID) return 0;
   if (kindOf(m.biome) === 'in') { const h = hash(x, y); return t === PATH ? 380 + (h % 4) : 301 + ((h >>> 3) % 11); }
@@ -790,7 +799,7 @@ function generateCavern(o) {
     const camps = Math.max(1, Math.round(A / 260));
     for (let k = 0, s = 0; k < camps && s < spots.length; s++) {
       const [x, y] = spots[s]; if (!free(x, y)) continue;
-      put(x, y, ok([1754])); k++;
+      put(x, y, ok([1754]).length ? ok([1754]) : ok([1726, 1727])); k++;   // (a campfire in the snow; a brazier elsewhere: the campfire's snowy)
       for (const [dx, dy] of [[2, 0], [-2, 0], [0, 2], [0, -2], [2, 2], [-2, -2]]) if (R() < .7) put(x + dx, y + dy, ok([1744, 1745, 1746, 1747, 1748, 1749, 1750, 1751, 1752, 1753, 1022, 1023, 1244, 1245, 1018, 1019]));
       for (const [dx, dy] of [[1, 1], [-1, 1], [1, -1]]) if (R() < .5) put(x + dx, y + dy, ok([1400, 1401, 1402, 1403]));
     }
@@ -1325,7 +1334,7 @@ function rebiome(m, biome) {
   if (kindOf(biome) !== kindOf(m.biome)) throw new Error('A map can only move to a land of its own sort');
   m.biome = biome; return compute(m);
 }
-root.IsoCore = { VOID, GRASS, PATH, WATER, NB, PREFABS, GROUND_IDS, THEMES, THEMES_IN, THEMES_INDOOR, themesFor, isInterior, kindOf, standIn, DOORS, DOOR_IDS, data, load, ready, sheets, sprite, has, forBiome, prefabOK,
+root.IsoCore = { isSnowy, VOID, GRASS, PATH, WATER, NB, PREFABS, GROUND_IDS, THEMES, THEMES_IN, THEMES_INDOOR, themesFor, isInterior, kindOf, standIn, DOORS, DOOR_IDS, data, load, ready, sheets, sprite, has, forBiome, prefabOK,
   blank, inb, tAt, bankKind, fixWater, compute, ownerOf, bridgeAt, paint, drawSprite, bounds, standing, cellXY, cellAt, hash,
   generate, pack, unpack, rebiome, mirrorOf, mirrored, flipAt, lvAt, SCALES, spriteAt };
 })(typeof window !== 'undefined' ? window : this);

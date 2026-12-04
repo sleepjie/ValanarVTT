@@ -16,7 +16,10 @@ window.ValanarDrive = function (ctx) {
     const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || r.statusText); return j;
   });
   const json = (method, body) => ({ method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-  const load = () => (loaded = api('/drive').then(d => { data = d; return d; }));
+  const load = () => (loaded = api('/drive').then(d => { data = d; if (ctx.setFolderColors) ctx.setFolderColors(d.folders); return d; }));
+  // a folder's colour (right-click it): its picture wears it, here and in the wiki's list of pages
+  const colourOf = f => (data.folders.find(x => x.path === f) || {}).color || null;
+  const fic = (f, cls) => window.VUI ? VUI.folder(colourOf(f), 'dfic ' + (cls || '')) : ic('folder', cls);
   const size = n => n == null ? '' : n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(0) + ' KB' : (n / 1048576).toFixed(1) + ' MB';
   const when = t => t ? new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
   const parentOf = f => f.includes('/') ? f.slice(0, f.lastIndexOf('/')) : '';
@@ -44,7 +47,13 @@ window.ValanarDrive = function (ctx) {
     list: '<path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',
     bin: '<path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13.5h9l1-13.5"/>', recent: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
     web: '<circle cx="6" cy="7" r="1.8"/><circle cx="17" cy="5.5" r="1.8"/><circle cx="12" cy="13" r="2.2"/><circle cx="5.5" cy="18.5" r="1.6"/><circle cx="18.5" cy="17" r="1.8"/><path d="M7.5 8.2l3.2 3.4M15.6 6.6l-2.6 4.6M10.4 14.3l-3.6 3.2M13.9 14l3.2 2"/>',
-    lock: '<rect x="5.5" y="10.5" width="13" height="10" rx="1.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>', plus: '<path d="M12 5v14M5 12h14"/>'
+    lock: '<rect x="5.5" y="10.5" width="13" height="10" rx="1.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>', plus: '<path d="M12 5v14M5 12h14"/>',
+    time: '<path d="M7 3.5h10M7 20.5h10"/><path d="M8 3.5c0 4.5 4 5.5 4 8.5s-4 4-4 8.5M16 3.5c0 4.5-4 5.5-4 8.5s4 4 4 8.5"/>',
+    books: '<path d="M5 4.5h3.5v15H5zM10.5 4.5H14v15h-3.5z"/><path d="m14.3 5.6 3.3-.9 3 14.4-3.3.9z"/>',
+    star: '<path d="m12 3.5 2.5 5.3 5.8.7-4.3 4 1.1 5.8L12 16.5l-5.1 2.8L8 13.5l-4.3-4 5.8-.7z"/>',
+    random: '<rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.1" fill="currentColor"/><circle cx="15" cy="15" r="1.1" fill="currentColor"/><circle cx="15" cy="9" r="1.1" fill="currentColor"/><circle cx="9" cy="15" r="1.1" fill="currentColor"/>',
+    tag: '<path d="M4 4.5h7.5L20 13l-7 7-8.5-8.5z"/><circle cx="8.3" cy="8.3" r="1.3"/>',
+    import: '<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5"/><path d="M5 17v3h14v-3"/>'
   };
   const ic = (k, cls) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'dic ' + (cls || '')); s.innerHTML = ICON[k] || ICON.text; return s; };
   const kindOf = it => it.kind === 'folder' ? 'folder' : it.kind === 'page' ? 'page' : /^image\//.test(it.type) ? 'image' : it.type === 'application/pdf' ? 'pdf'
@@ -198,9 +207,9 @@ window.ValanarDrive = function (ctx) {
         search,
         h('div', { class: 'plinks' },
           mp ? link(ctx.wikiHref(mp.path), 'Main page', 'page') : null,
-          link('#/wiki/Special:Timeline', 'Timeline'), link('#/library', 'Library'), link('#/observatory', 'Observatory'),
-          link('#/wiki/Special:Random', 'Random page'), link('#/wiki/Special:Recent', 'Recent changes', 'recent'), link('#/wiki/Special:Categories', 'Categories'),
-          admin ? link('#/wiki/Special:New', 'New page', 'plus') : null, admin ? link('#/wiki/Special:Import', 'Import a document') : null),
+          link('#/wiki/Special:Timeline', 'Timeline', 'time'), link('#/library', 'Library', 'books'), link('#/observatory', 'Observatory', 'star'),
+          link('#/wiki/Special:Random', 'Random page', 'random'), link('#/wiki/Special:Recent', 'Recent changes', 'recent'), link('#/wiki/Special:Categories', 'Categories', 'tag'),
+          admin ? link('#/wiki/Special:New', 'New page', 'plus') : null, admin ? link('#/wiki/Special:Import', 'Import a document', 'import') : null),
         // a random part that hasn't been written yet, to fill in
         (() => { let n = 0; try { n = ctx.unfinishedCount ? ctx.unfinishedCount() : 0; } catch (e) { /* */ } return n ? h('a', { class: 'pgap', href: '#/wiki/Special:Unfinished', title: 'Go to a random part of the wiki that has nothing written in it yet' },
           h('b', null, 'Fill a gap'), h('span', null, `${n} unfinished part${n === 1 ? '' : 's'} · take me to one at random ›`)) : null; })(),
@@ -261,12 +270,12 @@ window.ValanarDrive = function (ctx) {
       const ps = pagesUnder(f).sort((a, b) => natural(a.title, b.title)), subs = childFolders(f);
       const ownP = ctx.ownerOf && ctx.ownerOf(f), ownD = ownP && data.pages.find(x => x.id === ownP.id);
       const pic = [ownD, ...ps].filter(Boolean).map(p => picURL(p.pic)).find(Boolean);
-      const el = h('div', { class: 'pfolder dropzone' + (hiddenFolder(f) ? ' gm' : ''), 'data-folder': f },
+      const el = h('div', { class: 'pfolder dropzone' + (hiddenFolder(f) ? ' gm' : '') + (colourOf(f) ? ' tinted' : ''), 'data-folder': f, style: colourOf(f) ? `--fc:${colourOf(f)}` : null },
         h('a', { class: 'pfh', href: href(f) }, pic ? h('img', { src: pic, alt: '', loading: 'lazy', onerror: e => e.target.remove() }) : null,
-          h('span', { class: 'pficon' }, ic('folder')), h('span', { class: 'pfn' }, h('b', null, baseName(f)), h('small', null, `${ps.length} page${ps.length === 1 ? '' : 's'}${subs.length ? ` · ${subs.length} folder${subs.length === 1 ? '' : 's'}` : ''}`)),
+          h('span', { class: 'pficon' }, fic(f)), h('span', { class: 'pfn' }, h('b', null, baseName(f)), h('small', null, `${ps.length} page${ps.length === 1 ? '' : 's'}${subs.length ? ` · ${subs.length} folder${subs.length === 1 ? '' : 's'}` : ''}`)),
           hiddenFolder(f) && admin ? ic('lock', 'sm lk') : null),
         ownD && ownD.excerpt ? h('p', { class: 'pfx' }, ownD.excerpt) : null,
-        subs.length ? h('div', { class: 'pfsubs' }, ...subs.slice(0, 8).map(sf => h('a', { href: href(sf) }, ic('folder', 'sm'), baseName(sf)))) : null,
+        subs.length ? h('div', { class: 'pfsubs' }, ...subs.slice(0, 8).map(sf => h('a', { href: href(sf) }, fic(sf, 'sm'), baseName(sf)))) : null,
         h('ul', null, ...ps.slice(0, 7).map(p => h('li', null, h('a', { href: ctx.wikiHref(p.path) }, p.title)))),
         ps.length > 7 ? h('a', { class: 'pmore', href: href(f) }, `All ${ps.length} pages ›`) : null);
       el.dataset.key = it.key;
@@ -293,7 +302,7 @@ window.ValanarDrive = function (ctx) {
       const sub = childFolders(k).length;
       return h('div', { class: 'dtn' },
         h('a', { href: href(k), class: 'dropzone' + (mode === 'folder' && cur === k && !q ? ' on' : ''), 'data-folder': k, style: `padding-left:${8 + k.split('/').length * 12}px` },
-          sub ? h('span', { class: 'tw' }, open ? '▾' : '▸') : h('span', { class: 'tw' }), ic('folder', 'sm'), baseName(k), hiddenFolder(k) && admin ? ic('lock', 'sm lk') : null),
+          sub ? h('span', { class: 'tw' }, VUI.chev(open)) : h('span', { class: 'tw' }), fic(k, 'sm'), baseName(k), hiddenFolder(k) && admin ? ic('lock', 'sm lk') : null),
         open && sub ? treeNode(k) : null);
     });
   }
@@ -304,10 +313,10 @@ window.ValanarDrive = function (ctx) {
     const attrs = { class: 'ditem k-' + k + (sel.has(it.key) ? ' sel' : '') + (it.gmOnly ? ' gm' : ''), 'data-key': it.key, draggable: admin && mode === 'folder' ? 'true' : null, title: it.name };
     if (it.kind === 'folder') { attrs['data-folder'] = it.path; attrs.class += ' dropzone'; }
     const el = how === 'tr'
-      ? h('tr', attrs, h('td', null, h('span', { class: 'dname' }, ic(k, 'sm k-' + k), it.name, it.gmOnly ? h('span', { class: 'gmtag' }, 'GM') : null)),
+      ? h('tr', attrs, h('td', null, h('span', { class: 'dname' }, it.kind === 'folder' ? fic(it.path, 'sm k-folder') : ic(k, 'sm k-' + k), it.name, it.gmOnly ? h('span', { class: 'gmtag' }, 'GM') : null)),
           h('td', null, q || mode !== 'folder' ? (it.where || '—') : it.by || ''), h('td', null, when(it.deleted || it.time)), h('td', null, it.kind === 'folder' ? '—' : size(it.size)))
       : it.kind === 'folder'
-        ? h('div', attrs, ic('folder', 'k-folder'), h('span', { class: 'dn' }, it.name), it.gmOnly ? ic('lock', 'sm lk') : null)
+        ? h('div', attrs, fic(it.path, 'k-folder'), h('span', { class: 'dn' }, it.name), it.gmOnly ? ic('lock', 'sm lk') : null)
         : h('div', attrs, h('div', { class: 'dthumb' }, thumb), h('div', { class: 'dcap' }, ic(k, 'sm k-' + k), h('span', { class: 'dn' }, it.name), it.gmOnly ? h('span', { class: 'gmtag' }, 'GM') : null));
     el.addEventListener('click', e => {
       if (e.ctrlKey || e.metaKey) { sel.has(it.key) ? sel.delete(it.key) : sel.add(it.key); }
@@ -403,6 +412,9 @@ window.ValanarDrive = function (ctx) {
       : it.kind === 'page' ? api('/wiki/' + it.id, json('PUT', { title: n.trim() })) : api('/drive/files/' + it.id, json('PUT', { name: n.trim() }));
     p.then(refresh).catch(e => toast(e.message, true));
   }
+  function setColour(list, colour) {
+    Promise.all(list.map(it => api('/drive/folders', json('PUT', { path: it.path, color: colour || '' })))).then(refresh).catch(e => toast(e.message, true));
+  }
   function setGM(list, on) {
     Promise.all(list.map(it => it.kind === 'folder' ? api('/drive/folders', json('PUT', { path: it.path, gmOnly: on }))
       : it.kind === 'page' ? api('/wiki/' + it.id, json('PUT', { gmOnly: on })) : api('/drive/files/' + it.id, json('PUT', { gmOnly: on }))))
@@ -455,20 +467,25 @@ window.ValanarDrive = function (ctx) {
     const list = selected(), one = list.length === 1;
     if (mode === 'bin') return popMenu(x, y, [['Restore', () => restore(list)], admin ? ['Delete for good', () => remove(list), 'danger'] : null]);
     popMenu(x, y, [
-      one ? ['Open', () => open(it)] : null,
-      one && it.kind !== 'folder' ? ['Copy link', () => copyLink(it)] : null,
-      one && it.kind === 'file' ? ['Download', () => { const a = h('a', { href: it.url, download: it.name }); document.body.append(a); a.click(); a.remove(); }] : null,
-      one && it.kind === 'page' && admin ? ['Edit page', () => { location.hash = '#/wiki/Special:Edit/' + it.id; }] : null,
+      one ? ['Open', () => open(it)] : false,
+      one && it.kind !== 'folder' ? ['Copy link', () => copyLink(it)] : false,
+      one && it.kind === 'file' ? ['Download', () => { const a = h('a', { href: it.url, download: it.name }); document.body.append(a); a.click(); a.remove(); }] : false,
+      one && it.kind === 'page' && admin ? ['Edit page', () => { location.hash = '#/wiki/Special:Edit/' + it.id; }] : false,
       admin ? null : undefined,
-      admin && one ? ['Rename', () => rename(it)] : null,
-      admin ? ['Move to…', () => moveDialog(list)] : null,
-      admin ? (list.every(x => x.gmOnly) ? ['Show to players', () => setGM(list, false)] : ['Hide from players (GM only)', () => setGM(list, true)]) : null,
+      admin && one ? ['Rename', () => rename(it)] : false,
+      admin ? ['Move to…', () => moveDialog(list)] : false,
+      admin ? (list.every(x => x.gmOnly) ? ['Show to players', () => setGM(list, false)] : ['Hide from players (GM only)', () => setGM(list, true)]) : false,
+      admin && window.VUI && list.every(x => x.kind === 'folder') ? h('div', { class: 'dmcol' }, h('span', null, list.length === 1 ? 'Colour' : 'Their colour'),
+        VUI.swatches(list.length === 1 ? colourOf(it.path) : null, c => { document.querySelectorAll('.dmenu').forEach(x => x.remove()); setColour(list, c); })) : false,
       admin ? null : undefined,
-      admin ? ['Delete', () => remove(list), 'danger'] : null].filter(x => x !== undefined));
+      admin ? ['Delete', () => remove(list), 'danger'] : false]);
   }
   function popMenu(x, y, entries) {
     document.querySelectorAll('.dmenu').forEach(m => m.remove());
-    const m = h('div', { class: 'dmenu' }, entries.map(e => e === null ? h('div', { class: 'dsepx' }) : e ? h('button', { class: e[2] || null, onclick: () => { m.remove(); e[1](); } }, e[0]) : null));
+    // null is a line between groups (never two together, nor at either end); false or undefined is nothing
+    const list = []; for (const e of entries) { if (e === false || e === undefined) continue; if (e === null && (!list.length || list[list.length - 1] === null)) continue; list.push(e); }
+    while (list.length && list[list.length - 1] === null) list.pop();
+    const m = h('div', { class: 'dmenu' }, list.map(e => e === null ? h('div', { class: 'dsepx' }) : e.nodeType ? e : h('button', { class: e[2] || null, onclick: () => { m.remove(); e[1](); } }, e[0])));
     document.body.append(m);
     const r = m.getBoundingClientRect();
     m.style.left = Math.min(x, innerWidth - r.width - 6) + 'px'; m.style.top = Math.min(y, innerHeight - r.height - 6) + 'px';

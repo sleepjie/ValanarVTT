@@ -97,6 +97,10 @@ for c in cards:
     if r: c['rest'] = r
     c['gi'] = R.feature_icon(c)
 
+# the SRD 5.1's Human has no trait of its own beyond the scores and a language: one card, so the race is there to pick
+cards.append({'id': 'srdt:human-versatility', 'name': 'Human Versatility', 'kind': 'race', 'races': ['Human'], 'gi': 'hood',
+              'text': 'Your ability scores each increase by 1. You can speak, read, and write Common and one extra language of your choice.'})
+
 ORDER = ['Barbarian', 'Bard', 'Cleric', 'Druid', 'Fighter', 'Monk', 'Paladin', 'Ranger', 'Rogue', 'Sorcerer', 'Warlock', 'Wizard']
 cards.sort(key=lambda c: ({'class': 0, 'race': 1, 'feat': 2}[c['kind']], ORDER.index(c['cls']) if c.get('cls') in ORDER else 99, c.get('sub') or '', c.get('level', 0)))
 json.dump({'source': 'SRD 5.1', 'credit': 'Class features, racial traits and feats from the System Reference Document 5.1 by Wizards of the Coast LLC, '

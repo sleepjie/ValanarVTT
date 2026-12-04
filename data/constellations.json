@@ -1,0 +1,452 @@
+{
+ "groups": [
+  "The Old Gods",
+  "The Sailors' Stars"
+ ],
+ "rev": 1,
+ "constellations": [
+  {
+   "id": "tidewarden",
+   "name": "The Tidewarden",
+   "group": "The Old Gods",
+   "page": "",
+   "about": "The keeper of the tide-gates, holding back the sea with both arms raised. Highwater's Tidewardens swear their oaths when she stands highest, at midsummer.",
+   "hidden": false,
+   "w": 1000,
+   "h": 1000,
+   "stars": [
+    {
+     "x": 500,
+     "y": 120,
+     "m": 4
+    },
+    {
+     "x": 500,
+     "y": 300,
+     "m": 3
+    },
+    {
+     "x": 300,
+     "y": 200,
+     "m": 2
+    },
+    {
+     "x": 700,
+     "y": 200,
+     "m": 2
+    },
+    {
+     "x": 220,
+     "y": 90,
+     "m": 3
+    },
+    {
+     "x": 780,
+     "y": 90,
+     "m": 3
+    },
+    {
+     "x": 500,
+     "y": 520,
+     "m": 3
+    },
+    {
+     "x": 400,
+     "y": 820,
+     "m": 2
+    },
+    {
+     "x": 600,
+     "y": 820,
+     "m": 2
+    },
+    {
+     "x": 500,
+     "y": 680,
+     "m": 1
+    }
+   ],
+   "lines": [
+    [
+     0,
+     1
+    ],
+    [
+     1,
+     2
+    ],
+    [
+     1,
+     3
+    ],
+    [
+     2,
+     4
+    ],
+    [
+     3,
+     5
+    ],
+    [
+     1,
+     6
+    ],
+    [
+     6,
+     9
+    ],
+    [
+     9,
+     7
+    ],
+    [
+     9,
+     8
+    ]
+   ]
+  },
+  {
+   "id": "weaver",
+   "name": "The Weaver",
+   "group": "The Old Gods",
+   "page": "",
+   "about": "Who spins each life and cuts it. Her loom is the four stars of the square; her spindle hangs below.",
+   "hidden": false,
+   "w": 1000,
+   "h": 1000,
+   "stars": [
+    {
+     "x": 250,
+     "y": 250,
+     "m": 3
+    },
+    {
+     "x": 650,
+     "y": 220,
+     "m": 3
+    },
+    {
+     "x": 680,
+     "y": 560,
+     "m": 2
+    },
+    {
+     "x": 280,
+     "y": 600,
+     "m": 2
+    },
+    {
+     "x": 470,
+     "y": 400,
+     "m": 4
+    },
+    {
+     "x": 470,
+     "y": 760,
+     "m": 1
+    },
+    {
+     "x": 470,
+     "y": 900,
+     "m": 2
+    }
+   ],
+   "lines": [
+    [
+     0,
+     1
+    ],
+    [
+     1,
+     2
+    ],
+    [
+     2,
+     3
+    ],
+    [
+     3,
+     0
+    ],
+    [
+     0,
+     4
+    ],
+    [
+     4,
+     2
+    ],
+    [
+     4,
+     5
+    ],
+    [
+     5,
+     6
+    ]
+   ]
+  },
+  {
+   "id": "heron",
+   "name": "The Heron",
+   "group": "The Old Gods",
+   "page": "",
+   "about": "The marsh god's bird, standing on one leg in the southern sky. When it sets before the first frost, the salt marshes flood.",
+   "hidden": false,
+   "w": 1000,
+   "h": 1000,
+   "stars": [
+    {
+     "x": 620,
+     "y": 120,
+     "m": 3
+    },
+    {
+     "x": 560,
+     "y": 230,
+     "m": 2
+    },
+    {
+     "x": 470,
+     "y": 380,
+     "m": 4
+    },
+    {
+     "x": 330,
+     "y": 430,
+     "m": 2
+    },
+    {
+     "x": 230,
+     "y": 520,
+     "m": 1
+    },
+    {
+     "x": 470,
+     "y": 600,
+     "m": 2
+    },
+    {
+     "x": 470,
+     "y": 880,
+     "m": 3
+    },
+    {
+     "x": 560,
+     "y": 880,
+     "m": 1
+    }
+   ],
+   "lines": [
+    [
+     0,
+     1
+    ],
+    [
+     1,
+     2
+    ],
+    [
+     2,
+     3
+    ],
+    [
+     3,
+     4
+    ],
+    [
+     2,
+     5
+    ],
+    [
+     5,
+     6
+    ],
+    [
+     6,
+     7
+    ]
+   ]
+  },
+  {
+   "id": "lantern",
+   "name": "The Lantern",
+   "group": "The Sailors' Stars",
+   "page": "",
+   "about": "Four stars round a bright fifth: the lantern on the stern of the first ship out of Port Ysolde. The brightest star never moves, and every island pilot steers by it.",
+   "hidden": false,
+   "w": 1000,
+   "h": 1000,
+   "stars": [
+    {
+     "x": 500,
+     "y": 150,
+     "m": 2
+    },
+    {
+     "x": 380,
+     "y": 330,
+     "m": 3
+    },
+    {
+     "x": 620,
+     "y": 330,
+     "m": 3
+    },
+    {
+     "x": 380,
+     "y": 640,
+     "m": 3
+    },
+    {
+     "x": 620,
+     "y": 640,
+     "m": 3
+    },
+    {
+     "x": 500,
+     "y": 490,
+     "m": 4
+    },
+    {
+     "x": 500,
+     "y": 820,
+     "m": 1
+    }
+   ],
+   "lines": [
+    [
+     0,
+     1
+    ],
+    [
+     0,
+     2
+    ],
+    [
+     1,
+     3
+    ],
+    [
+     2,
+     4
+    ],
+    [
+     3,
+     4
+    ],
+    [
+     1,
+     2
+    ],
+    [
+     3,
+     6
+    ],
+    [
+     4,
+     6
+    ]
+   ]
+  },
+  {
+   "id": "crowned-ship",
+   "name": "The Crowned Ship",
+   "group": "The Sailors' Stars",
+   "page": "",
+   "about": "A hull, a mast and a crown at its top. It rises in spring, when the Ysolde League's ships put to sea, and sets as the autumn storms begin.",
+   "hidden": false,
+   "w": 1000,
+   "h": 800,
+   "stars": [
+    {
+     "x": 120,
+     "y": 560,
+     "m": 2
+    },
+    {
+     "x": 300,
+     "y": 700,
+     "m": 3
+    },
+    {
+     "x": 700,
+     "y": 700,
+     "m": 3
+    },
+    {
+     "x": 880,
+     "y": 560,
+     "m": 2
+    },
+    {
+     "x": 500,
+     "y": 620,
+     "m": 1
+    },
+    {
+     "x": 500,
+     "y": 250,
+     "m": 3
+    },
+    {
+     "x": 420,
+     "y": 140,
+     "m": 2
+    },
+    {
+     "x": 500,
+     "y": 90,
+     "m": 4
+    },
+    {
+     "x": 580,
+     "y": 140,
+     "m": 2
+    }
+   ],
+   "lines": [
+    [
+     0,
+     1
+    ],
+    [
+     1,
+     2
+    ],
+    [
+     2,
+     3
+    ],
+    [
+     1,
+     4
+    ],
+    [
+     4,
+     2
+    ],
+    [
+     4,
+     5
+    ],
+    [
+     5,
+     6
+    ],
+    [
+     5,
+     8
+    ],
+    [
+     6,
+     7
+    ],
+    [
+     7,
+     8
+    ]
+   ]
+  }
+ ]
+}

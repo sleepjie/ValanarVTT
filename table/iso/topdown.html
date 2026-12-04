@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Map Forge · top-down</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya+Sans+SC:wght@700&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="forge.css"><script>try { const a = localStorage.getItem('valanar-accent'); if (/^#[0-9a-f]{6}$/i.test(a || '')) document.documentElement.style.setProperty('--acc', a); } catch (e) { /* the default */ }</script>
+</head><body>
+<header>
+  <h1>Map <b>Forge</b></h1>
+  <div class="seg embed-only" id="views" role="group" aria-label="How the map is drawn"><button data-view="iso">Isometric</button><button data-view="top" class="on">Top-down</button></div>
+  <button class="btn" id="undo" title="Undo (Ctrl+Z)">&#8630; Undo</button>
+  <button class="btn" id="redo" title="Redo (Ctrl+Y)">&#8631; Redo</button>
+  <div class="seg" id="looks" role="group" aria-label="The map's look"><button data-look="painted">Painted</button><button data-look="ink">Ink</button></div>
+  <select id="season" aria-label="Time of year (painted maps)" title="Painted maps: the grass, the trees and what's out in the open follow the season"></select>
+  <span class="grow"></span>
+  <button class="btn" id="newmap">New</button>
+  <button class="btn" id="open">Open…</button><input type="file" id="file" accept=".json,application/json" hidden>
+  <button class="btn" id="save" title="Save the map as a file (Open brings it back)">Save</button>
+  <button class="btn" id="png">Export PNG</button>
+  <button class="btn embed-only" id="close">Close</button>
+  <button class="btn main embed-only" id="use">Use on this scene</button>
+</header>
+<aside>
+  <div class="tabs"><button class="btn on" data-tab="paint">Build</button><button class="btn" data-tab="gen">Generate</button></div>
+  <section id="tab-paint">
+    <h2>Ground</h2>
+    <div class="sws" id="terrain"></div>
+    <div class="row"><label for="bsize">Brush</label><input type="range" id="bsize" min="1" max="7" value="1"><span id="bsizev">1</span></div>
+    <div class="sws" id="tools"></div>
+    <div class="dk" id="doorkinds" hidden></div>
+    <button class="btn" id="turn" style="margin-top:6px" hidden title="Turn it a quarter (R)">&#8635; Turn</button>
+    <p class="note" id="toolnote"></p>
+    <input type="text" id="search" placeholder="Find a piece: table, barrel, tree…" aria-label="Find a piece">
+    <div id="cats"></div>
+    <details class="cat" id="mapset"><summary>This map</summary>
+      <div class="two"><label class="note">Squares across<input type="number" id="cols" min="4" max="200"></label><label class="note">Squares down<input type="number" id="rows" min="4" max="200"></label></div>
+      <div class="row"><label for="floormat">Floor</label><select id="floormat"></select></div>
+      <div class="row"><label for="wallmat">Walls</label><select id="wallmat"><option value="stone">Stone</option><option value="rock">Rough rock</option><option value="brick">Brick</option><option value="wood">Timber</option><option value="plaster">Plaster</option></select></div>
+      <div class="row"><label for="outside">Outside</label><select id="outside"><option value="rock">Solid rock</option><option value="black">Black</option><option value="grass">Grass</option><option value="earth">Forest floor</option><option value="dirt">Dirt</option><option value="snow">Snow</option><option value="sand">Sand</option></select></div>
+      <div class="row"><label for="labels">Numbers</label><select id="labels"><option value="gm">Room numbers: GM only</option><option value="all">Room numbers: for everyone</option></select></div>
+      <label class="chk"><input type="checkbox" id="pgrid"> A grid drawn on the floor</label>
+      <div class="row"><button class="btn" id="number" title="Put a number in each room (rooms are split by doors and inner walls)">Number the rooms</button></div>
+    </details>
+  </section>
+  <section id="tab-gen" hidden>
+    <h2>What sort of place</h2>
+    <div class="sws" id="gkinds"></div>
+    <h2 id="gthemeh">What it was</h2>
+    <div class="sws" id="themes"></div>
+    <div class="row"><label for="gsize">Size</label><select id="gsize"><option value="small">Small</option><option value="medium" selected>Medium</option><option value="large">Large</option></select></div>
+    <div class="row k-dun"><label for="gdens">Crowded</label><input type="range" id="gdens" min="0" max="100" value="50" title="More rooms, packed tighter"></div>
+    <div class="row k-dun"><label for="gloops">Loops</label><input type="range" id="gloops" min="0" max="100" value="30" title="More than one way round"></div>
+    <div class="row k-dun"><label for="gwater">Water</label><input type="range" id="gwater" min="0" max="100" value="30" title="Pools and flooding"></div>
+    <label class="chk"><input type="checkbox" id="gdark" checked> <span id="gdarkl">Dark: sight on, lit by its torches and fires</span></label>
+    <label class="chk" title="Chests, barrels, crates and sacks to suit each room, as objects you can open; each fills from a loot table the first time it's opened"><input type="checkbox" id="gloot" checked> Containers with loot</label>
+    <label class="chk k-above" title="Rain, snow and fog outside, and the light following the time of day, from the clock"><input type="checkbox" id="gweather"> Weather and the time of day</label>
+    <div class="row"><label for="gseed">Seed</label><input type="text" id="gseed" value=""><button class="btn" id="dice" title="New seed">&#9858;</button></div>
+    <div class="row"><button class="btn main" id="gen" style="flex:1;justify-content:center">Generate map</button></div>
+    <p id="genfo"></p>
+    <p class="note">Generating replaces the map (Undo brings it back). Walls, doors, lights and a description of each room come with it. Every map is editable afterwards in Build.</p>
+  </section>
+</aside>
+<main class="top"><canvas id="cv"></canvas>
+  <div class="hud"><button class="btn" id="zout" aria-label="Zoom out">−</button><button class="btn" id="zin" aria-label="Zoom in">+</button><button class="btn" id="fit">Fit</button><button class="btn on" id="grid">Grid</button></div>
+  <div class="tip" id="tip">Drag to paint · right-drag or Space to pan · wheel to zoom · R turns a piece · [ ] brush size · Ctrl+Z undo</div>
+</main>
+<footer><span id="status">Loading…</span><span class="grow"></span><details id="credwrap"><summary>Art credits</summary><div id="credits"></div></details></footer>
+<div id="toast" role="status"></div>
+<div id="ask" hidden role="dialog" aria-live="polite"><p id="askText"></p><div class="row" style="justify-content:flex-end;margin:0"><button class="btn" id="askNo">Keep this map</button><button class="btn main" id="askYes">Switch</button></div></div>
+<script src="toolicons.js"></script>
+<script src="../shared/plan.js"></script>
+<script src="topdown.js"></script>
+</body></html>

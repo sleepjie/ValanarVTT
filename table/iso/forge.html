@@ -3,74 +3,11 @@
 <title>Map Forge</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Alegreya+Sans+SC:wght@700&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
-<style>
-/* VOICE: a mapmaker's workbench, quiet and practical, the map does the talking
-   IDEA: a surveyor's field case: a slate of tiles beside a dark table where the land is laid out
-   PICTURE: the isometric map itself, edge to edge, lit against the black of the void
-   COLOUR and TYPE: moss green and lichen on charcoal; Alegreya Sans and its small caps
-   LAYOUT: toolbar on top, tile case at the left, the map filling the rest; stacked on phones */
-:root{color-scheme:light dark;--bg:light-dark(#eef0e6,#111310);--panel:light-dark(#f8f9f2,#191c17);--panel2:light-dark(#e3e7d6,#22271f);--ink:light-dark(#1d2117,#e6eadb);--soft:light-dark(#5b6450,#9aa38d);--line:light-dark(#cdd3bf,#30372b);--moss:light-dark(#4f6b1f,#a6c25a);--mossink:light-dark(#fff,#16200a)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-[hidden]{display:none!important}
-html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 'Alegreya Sans',system-ui,sans-serif;overflow:hidden;display:grid;grid-template-rows:auto 1fr auto;grid-template-columns:300px minmax(0,1fr);grid-template-areas:"top top" "side map" "side foot"}
-header{grid-area:top;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line)}
-h1{font:700 21px/1 'Alegreya Sans SC',serif;margin:0 10px 0 2px;letter-spacing:.01em}
-h1 b{color:var(--moss)}
-.grow{flex:1}
-button,select,input{font:inherit;color:inherit}
-.btn{min-height:38px;padding:6px 12px;border-radius:7px;border:1px solid var(--line);background:var(--panel2);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
-.btn:hover{border-color:var(--moss)}.btn:focus-visible,.sw:focus-visible,.pal button:focus-visible{outline:2px solid var(--moss);outline-offset:2px}
-.btn.on{background:var(--moss);color:var(--mossink);border-color:var(--moss)}
-.btn.main{background:var(--moss);color:var(--mossink);border-color:var(--moss);font-weight:700}
-.btn:disabled{opacity:.45;cursor:default}
-aside{grid-area:side;background:var(--panel);border-right:1px solid var(--line);overflow:auto;padding:10px 12px 18px}
-.tabs{display:flex;gap:4px;margin-bottom:10px}.tabs .btn{flex:1;justify-content:center}
-h2{font:700 13px/1.2 'Alegreya Sans SC',serif;color:var(--soft);margin:14px 0 6px;letter-spacing:.02em}
-.sws{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
-.sw{border:1px solid var(--line);background:var(--panel2);border-radius:8px;padding:4px 2px 3px;cursor:pointer;display:flex;flex-direction:column;align-items:center;font-size:12.5px;gap:2px}
-.sw.on,.pal button.on{border-color:var(--moss);box-shadow:0 0 0 2px var(--moss) inset}
-.sw canvas{width:56px;height:34px}
-.pal{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
-.pal button{aspect-ratio:1;border:1px solid var(--line);background:var(--panel2);border-radius:8px;padding:2px;cursor:pointer;display:grid;place-items:center}
-.pal canvas{width:100%;height:100%}
-details.cat{border-top:1px solid var(--line);margin-top:6px}
-details.cat summary{cursor:pointer;list-style:none;padding:8px 0 4px;font:700 13px/1.2 'Alegreya Sans SC',serif;color:var(--soft)}
-details.cat summary::before{content:'▸ ';}details.cat[open] summary::before{content:'▾ '}
-.row{display:flex;align-items:center;gap:8px;margin:8px 0;flex-wrap:wrap}
-.row label{min-width:72px;color:var(--soft)}
-.row input[type=range]{flex:1}
-select,input[type=text]{min-height:38px;border:1px solid var(--line);background:var(--panel2);border-radius:7px;padding:4px 8px;font-size:16px}
-input[type=text]{width:130px}
-main{grid-area:map;position:relative;background:#000;overflow:hidden;touch-action:none}
-#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
-#cv.pan{cursor:grab}#cv.panning{cursor:grabbing}
-.hud{position:absolute;left:10px;bottom:10px;display:flex;gap:6px;flex-wrap:wrap}
-.hud .btn{background:rgba(20,24,18,.82);color:#e6eadb;border-color:#3a4334;min-height:36px}
-.tip{position:absolute;right:10px;top:10px;max-width:280px;background:rgba(20,24,18,.86);color:#e6eadb;border:1px solid #3a4334;border-radius:8px;padding:8px 10px;font-size:13.5px}
-footer{grid-area:foot;display:flex;gap:12px;flex-wrap:wrap;align-items:center;padding:5px 12px;font-size:13px;color:var(--soft);background:var(--panel);border-top:1px solid var(--line)}
-footer a{color:var(--moss)}
-.note{font-size:13px;color:var(--soft);margin:6px 0}
-#credwrap{position:relative}#credwrap summary{cursor:pointer;color:var(--moss)}#credits{position:absolute;right:0;bottom:calc(100% + 8px);width:min(420px,90vw);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;line-height:1.6;box-shadow:0 6px 24px rgba(0,0,0,.25);z-index:5}#credits div{margin:2px 0}
-
-.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--panel2)}
-.seg button{border:0;background:none;padding:7px 12px;min-height:38px;cursor:pointer;font:inherit;color:var(--soft)}
-.seg button+button{border-left:1px solid var(--line)}
-.seg button.on{background:var(--moss);color:var(--mossink);font-weight:700}
-.seg button:disabled{opacity:.45;cursor:default}
-.seg button:focus-visible{outline:2px solid var(--moss);outline-offset:-2px}
-#ask{position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:20;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;box-shadow:0 10px 32px rgba(0,0,0,.35);width:min(520px,92vw)}
-#ask p{margin:0 0 8px}
-#search{width:100%;min-height:36px;margin:8px 0 2px}
-#toast{position:fixed;left:50%;bottom:46px;transform:translateX(-50%);background:#22271f;color:#eef2e2;border:1px solid #3a4334;padding:8px 14px;border-radius:8px;opacity:0;pointer-events:none;transition:opacity .2s}
-#toast.on{opacity:1}
-.embed-only{display:none}body.embed .embed-only{display:inline-flex}body.embed .solo-only{display:none}
-@media (prefers-reduced-motion:reduce){#toast{transition:none}}
-@media(max-width:760px){body{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) 42vh auto;grid-template-areas:"top" "map" "side" "foot"}aside{border-right:0;border-top:1px solid var(--line)}.pal{grid-template-columns:repeat(6,minmax(0,1fr))}.sws{grid-template-columns:repeat(5,minmax(0,1fr))}.tip{display:none}}
-</style></head><body>
+<link rel="stylesheet" href="forge.css"><script>try { const a = localStorage.getItem('valanar-accent'); if (/^#[0-9a-f]{6}$/i.test(a || '')) document.documentElement.style.setProperty('--acc', a); } catch (e) { /* the default */ }</script>
+</head><body>
 <header>
   <h1>Map <b>Forge</b></h1>
+  <div class="seg embed-only" id="views" role="group" aria-label="How the map is drawn"><button data-view="iso" class="on">Isometric</button><button data-view="top">Top-down</button></div>
   <button class="btn" id="undo" title="Undo (Ctrl+Z)">&#8630; Undo</button>
   <button class="btn" id="redo" title="Redo (Ctrl+Y)">&#8631; Redo</button>
   <div class="seg" id="kinds" role="group" aria-label="What sort of map"><button data-kind="out">Outdoors</button><button data-kind="under">Underground</button><button data-kind="in">Indoors</button></div>
@@ -118,6 +55,8 @@ footer a{color:var(--moss)}
 <footer><span id="status">Loading tiles…</span><span class="grow"></span><details id="credwrap"><summary>Art credits</summary><div id="credits"></div></details></footer>
 <div id="toast" role="status"></div>
 <div id="ask" hidden role="dialog" aria-live="polite"><p id="askText"></p><div class="row" style="justify-content:flex-end;margin:0"><button class="btn" id="askNo">Keep this map</button><button class="btn" id="askBlank">Start empty</button><button class="btn main" id="askGen">Generate one</button></div></div>
+<div id="askv" hidden role="dialog" aria-live="polite" style="position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:20;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;box-shadow:0 10px 32px rgba(0,0,0,.35);width:min(520px,92vw)"><p style="margin:0 0 8px">A top-down map is made differently, so it's a new map: this one isn't kept (Use it on the scene first to keep it).</p><div class="row" style="justify-content:flex-end;margin:0"><button class="btn" id="askvNo">Keep this map</button><button class="btn main" id="askvYes">Switch</button></div></div>
+<script src="toolicons.js"></script>
 <script src="iso-data.js"></script>
 <script src="iso-core.js"></script>
 <script>
@@ -177,6 +116,22 @@ const setPose = (i, [f, k, dx, dy]) => { m.flip[i] = f; m.sc[i] = k; m.off[i * 2
 // the world point to its cell, and what's left over (clamped to a byte): for Alt placing, off the grid
 const cellOfW = (wx, wy) => [Math.floor((wx / 32 + (wy - 16) / 16 + 1) / 2), Math.floor(((wy - 16) / 16 + 1 - wx / 32) / 2)];
 const nudge = (wx, wy, x, y) => { const [cx, cy] = cellXY(x, y), cl = v => Math.max(-127, Math.min(127, Math.round(v))); return [cl(wx - cx), cl(wy - cy)]; };
+// where a piece goes: the cell under the pointer, unless that's no floor (behind a wall, where the pointer lands when you
+// aim at the foot of one, or past the edge): then the nearest floor cell in front of it. Off the grid (free), another
+// piece's cell is passed over too, and what's left goes in the nudge, so it sits just where it was put, against the wall.
+function anchorFor(x, y, wx, wy, me, free) {
+  const ok = (a, b) => C.inb(m, a, b) && C.tAt(m, a, b) !== VOID && (!free || !m.obj[b * m.w + a] || b * m.w + a === me);
+  // aimed at the foot of a wall inside (between two rooms): the room in front of it, not the one behind
+  if (wx != null && m.edge) {
+    const fx = (wx / 32 + (wy - 16) / 16 + 1) / 2 - x, fy = ((wy - 16) / 16 + 1 - wx / 32) / 2 - y, E = (a, b) => C.inb(m, a, b) ? m.edge[b * m.w + a] : 0;
+    if (fx > 0.45 && (E(x + 1, y) & 1)) x++;
+    else if (fy > 0.45 && (E(x, y + 1) & 2)) y++;
+  }
+  let at = ok(x, y) ? [x, y] : null;
+  if (!at) for (const [a, b] of [[1, 0], [0, 1], [1, 1], [2, 0], [0, 2], [2, 1], [1, 2], [2, 2], [-1, 0], [0, -1], [-1, 1], [1, -1]]) if (ok(x + a, y + b)) { at = [x + a, y + b]; break; }
+  if (!at) return null;
+  return free && wx != null ? [at[0], at[1], ...nudge(wx, wy, at[0], at[1])] : [at[0], at[1], 0, 0];
+}
 let brushScale = 0, altDown = false, hoverW = null;   // (the brush's size, 0 as drawn; Alt held; the pointer in the world)
 function outline(p, col, at) {
   const s = pieceSprite(p), fw = s ? s.fw : 1, fh = s ? s.fh : 1, [x, y] = at || [p.x, p.y];
@@ -194,17 +149,19 @@ function selection() {
 const brushSprite = () => { let s = C.sprite(m.biome, tool.id); if (tool.kind === 'obj' && brushFlip) s = C.mirrored(s); return tool.kind === 'obj' && s && brushScale ? Object.assign({}, s, { k: brushScale / 100 }) : s; };
 function brushCells(x, y) { const r = brush - 1, out = []; for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (Math.abs(dx) + Math.abs(dy) <= r + (r > 1 ? 1 : 0) && C.inb(m, x + dx, y + dy)) out.push([x + dx, y + dy]); return out; }
 function ghost() {
-  const [x, y] = hover;
+  let [x, y] = hover;
   ctx.lineWidth = 2 / cam.z; ctx.strokeStyle = tool.kind === 'erase' ? '#ff7a6a' : '#cde88a'; ctx.fillStyle = 'rgba(205,232,138,.12)';
   if ((tool.kind === 'wall' || tool.kind === 'door') && !indoor()) { const [a, b] = mode === 'paint' && tool.kind === 'wall' ? underLine(x, y) : [x, y]; diamond(ctx, a, b); ctx.fillStyle = tool.kind === 'door' ? 'rgba(240,195,106,.25)' : 'rgba(205,232,138,.25)'; ctx.fill(); ctx.stroke(); return; }
   if ((tool.kind === 'wall' || tool.kind === 'door') && hoverF) { const e = mode === 'paint' && edgeLine ? (edgeLine[0] === 'W' ? ['W', edgeLine[1], Math.floor(hoverF[1])] : ['N', Math.floor(hoverF[0]), edgeLine[2]]) : edgeAt(hoverF); if (e) { const [cx, cy] = cellXY(e[1], e[2]); ctx.lineWidth = 5 / cam.z; ctx.strokeStyle = tool.kind === 'door' ? '#f0c36a' : '#cde88a'; ctx.beginPath(); if (e[0] === 'W') { ctx.moveTo(cx - 32, cy); ctx.lineTo(cx, cy - 16); } else { ctx.moveTo(cx, cy - 16); ctx.lineTo(cx + 32, cy); } ctx.stroke(); } return; }
   if (tool.kind === 'terrain' || tool.kind === 'erase' || tool.kind === 'raise' || tool.kind === 'lower') { for (const [a, b] of brushCells(x, y)) { diamond(ctx, a, b); ctx.fill(); ctx.stroke(); } return; }
   if (tool.kind === 'select' || tool.kind === 'pipette') { const h = pieceAt(x, y); if (h && !(sel && drag)) outline(h, tool.kind === 'pipette' ? 'rgba(159,208,255,.9)' : 'rgba(240,195,106,.6)'); diamond(ctx, x, y); ctx.stroke(); return; }
   if (tool.kind === 'obj' || tool.kind === 'groundpiece') {
-    let s = brushSprite(); const [cx, cy] = cellXY(x, y);
-    if (tool.kind === 'obj' && altDown && hoverW && s) { const [dx, dy] = nudge(hoverW[0], hoverW[1], x, y); s = Object.assign({}, s, { dx, dy }); }
+    let s = brushSprite();
+    if (tool.kind === 'obj') { const at = anchorFor(x, y, hoverW && hoverW[0], hoverW && hoverW[1], -1, altDown && !!hoverW); if (at) { [x, y] = at; if (altDown && s) s = Object.assign({}, s, { dx: at[2], dy: at[3] }); } }
+    const [cx, cy] = cellXY(x, y);
     C.drawSprite(ctx, s, cx, cy, .72);
     if (s) for (let j = 0; j < s.fh; j++) for (let k = 0; k < s.fw; k++) { diamond(ctx, x - k, y - j); ctx.stroke(); }
+    if (tool.kind === 'groundpiece' && brushGround(tool.id)) for (const [a, b] of brushCells(x, y)) { diamond(ctx, a, b); ctx.stroke(); }
     return;
   }
   if (tool.kind === 'prefab') for (const [dx, dy, id] of PREFABS[tool.id].cells) { const [cx, cy] = cellXY(x + dx, y + dy); spr(ctx, id, cx, cy, .72); }
@@ -271,12 +228,19 @@ const CATS_INDOOR = [
 // the props atlas: houses, carts, wells, stalls, goods and fittings (in their snowy versions in the snow)
 function propCats() {
   const by = {};
-  for (const k of Object.keys(DATA.props.items)) { const id = +k; if (id >= 1500 && id < 1700) continue; const p = DATA.props.items[k]; const v = C.forBiome(m.biome, id); (by[p[9]] = by[p[9]] || []); if (!by[p[9]].includes(v)) by[p[9]].push(v); }   // (a summer piece and its winter twin show once)
+  const VAR = DATA.props.variants || {}, later = new Set(Object.values(VAR).flatMap(v => v.slice(1)));   // (ground cover laid in a mix: one swatch a mix)
+  for (const k of Object.keys(DATA.props.items)) { const id = +k; if ((id >= 1500 && id < 1700) || later.has(id)) continue; const p = DATA.props.items[k]; const v = C.forBiome(m.biome, id); if (v < 0 || !DATA.props.items[v] || (C.kindOf(m.biome) === 'in' && C.isSnowy(v))) continue; (by[p[9]] = by[p[9]] || []); if (!by[p[9]].includes(v)) by[p[9]].push(v); }   // (a summer piece and its winter twin show once)
   const k = C.kindOf(m.biome), winter = !!DATA.biomes[m.biome].winter;
-  const list = k === 'under' ? ['Lights', 'Furniture', 'Beds', 'Tableware', 'Stairs', 'Goods', 'Fittings', 'Stones', 'Ruins'] : k === 'in' ? ['Furniture', 'Beds', 'Tableware', 'Lights', 'Goods', 'Fittings', 'Stairs'] : ['Houses', 'Trees & plants', 'Ruins', 'Carts, wells & stalls', 'Goods', 'Fences & signs', 'Lights', 'Fittings', 'Furniture', 'Stones'];
+  const list = k === 'under' ? ['Lights', 'Furniture', 'Beds', 'Tableware', 'Stairs', 'Goods', 'Fittings', 'Stones', 'Ruins', 'Floors'] : k === 'in' ? ['Furniture', 'Beds', 'Tableware', 'Lights', 'Goods', 'Fittings', 'Stairs', 'Floors'] : ['Houses', 'Trees & plants', 'Ruins', 'Carts, wells & stalls', 'Goods', 'Fences & signs', 'Lights', 'Fittings', 'Furniture', 'Stones', 'Ground cover'];
   if (winter && k !== 'in') list.push('Snowy things');
-  return list.filter(c => by[c]).map(c => [c, by[c]]);
+  // underground in the frost: the icy rocks and stumps, not the snowmen, cabins and tents of the open
+  if (k === 'under' && by['Snowy things']) by['Snowy things'] = by['Snowy things'].filter(id => /rock|stone|stump/i.test(DATA.props.items[id][8]));
+  return list.filter(c => by[c]).map(c => [c, by[c], GROUND_CATS.has(c) ? 'ground' : undefined]);
 }
+// props laid in place of the ground (one a cell, painted with the brush); a mix (props.variants) a random one a cell
+const GROUND_CATS = new Set(['Ground cover', 'Floors']);
+const groundMix = id => { const V = DATA.props.variants || {}; return V[id] || Object.values(V).find(v => v.includes(id)); };
+const brushGround = id => id >= 1000 && GROUND_CATS.has((DATA.props.items[id] || [])[9]);
 const openCats = new Set(['Trees', 'Houses', 'Pillars', 'Furniture', 'Cave growths & carts']);
 function buildPalette() {
   const tw = $('#terrain'); tw.replaceChildren();
@@ -289,7 +253,7 @@ function buildPalette() {
   }
   const tl = $('#tools'); tl.replaceChildren();
   if ((tool.kind === 'bridge' && inside()) || ((tool.kind === 'wall' || tool.kind === 'door') && !inside()) || (tool.kind === 'door' && natural()) || tool.kind === 'raise' || tool.kind === 'lower') tool = { kind: 'terrain', id: GRASS };
-  for (const [k, name] of (indoor() ? TOOLS_INDOOR : inside() ? toolsUnder() : TOOLS_OUT)) { const b = document.createElement('button'); b.className = 'sw' + (tool.kind === k ? ' on' : ''); b.style.padding = '8px 2px'; b.textContent = name; b.onclick = () => select({ kind: k }, b); tl.append(b); }
+  for (const [k, name] of (indoor() ? TOOLS_INDOOR : inside() ? toolsUnder() : TOOLS_OUT)) { const b = document.createElement('button'); b.className = 'sw' + (tool.kind === k ? ' on' : ''); b.append(...forgeToolFace(k, name)); b.onclick = () => select({ kind: k }, b); tl.append(b); }
   const cats = $('#cats'); cats.replaceChildren();
   for (const [name, ids, layer] of [...(indoor() ? CATS_INDOOR : inside() ? CATS_IN : []), ...propCats(), ...(inside() ? [] : CATS)]) {
     const q = $('#search').value.trim().toLowerCase();
@@ -375,14 +339,19 @@ function applyAt(x, y, first) {
   else if ((k === 'wall' || k === 'door') && !indoor()) underTool(x, y, first);
   else if (k === 'wall' || k === 'door') { if (hoverF) edgeTool(hoverF, first); }
   else if (k === 'obj') {
+    const at = anchorFor(x, y, hoverW && hoverW[0], hoverW && hoverW[1], -1, first && altDown && !!hoverW); if (!at) return;
+    x = at[0]; y = at[1];
     const s = brushSprite(), big = s && (s.fw > 1 || s.fh > 1);
     if (big && !first) return;
     if (first || !m.obj[I(x, y)]) {
       if (big) for (let j = 0; j < s.fh; j++) for (let q = 0; q < s.fw; q++) if (C.inb(m, x - q, y - j)) clearAt(x - q, y - j);
-      m.obj[I(x, y)] = tool.id; const [dx, dy] = first && altDown && hoverW ? nudge(hoverW[0], hoverW[1], x, y) : [0, 0]; setPose(I(x, y), [brushFlip, brushScale, dx, dy]);
+      m.obj[I(x, y)] = tool.id; const [dx, dy] = [at[2], at[3]]; setPose(I(x, y), [brushFlip, brushScale, dx, dy]);
     }
   }
-  else if (k === 'groundpiece') m.over[I(x, y)] = tool.id;
+  else if (k === 'groundpiece') {
+    if (!brushGround(tool.id)) m.over[I(x, y)] = tool.id;
+    else { const mix = groundMix(tool.id); for (const [a, b] of brushCells(x, y)) if ((m.terr[I(a, b)] === GRASS || m.terr[I(a, b)] === PATH) && !C.bankKind(m, a, b)) m.over[I(a, b)] = mix ? mix[Math.floor(Math.random() * mix.length)] : tool.id; }
+  }
   else if (k === 'prefab' && first) { const P = PREFABS[tool.id]; for (const [dx, dy, id] of P.cells) if (C.inb(m, x + dx, y + dy)) (P.ground ? m.over : m.obj)[I(x + dx, y + dy)] = id; }
   else if (k === 'raise' || k === 'lower') {
     // the stroke takes the land to one level above (or below) where it started, so a drag lays one even rise
@@ -420,7 +389,7 @@ cv.addEventListener('pointermove', e => {
     drag.to = [sel.x + c[0] - drag.from[0], sel.y + c[1] - drag.from[1]];
     if (drag.free || e.altKey) {   // (Alt: off the grid. Its anchor where the pointer has carried it: the cell under that, and the rest as a nudge)
       drag.free = true; const i = sel.y * m.w + sel.x, [ax, ay] = cellXY(sel.x, sel.y), wx = ax + m.off[i * 2] + hoverW[0] - drag.fromW[0], wy = ay + m.off[i * 2 + 1] + hoverW[1] - drag.fromW[1], [tx, ty] = cellOfW(wx, wy);
-      drag.at = [tx, ty, ...nudge(wx, wy, tx, ty)];
+      drag.at = anchorFor(tx, ty, wx, wy, i, true);
     }
   }
   if (mode === 'paint' && tool.kind === 'wall' && !indoor() && (c[0] !== lastCell[0] || c[1] !== lastCell[1])) { lastCell = c; restoreLast(); applyAt(c[0], c[1], false); }
@@ -430,7 +399,7 @@ cv.addEventListener('pointermove', e => {
 });
 function end(e) {
   pts.delete(e.pointerId);
-  if (mode === 'move' && drag && drag.free && drag.at) { const at = drag.at; drag = null; if (fits(sel, at)) moveSel(at.slice(0, 2), at.slice(2)); else toast('It won\'t fit there'); }
+  if (mode === 'move' && drag && drag.free) { const at = drag.at; drag = null; if (at) moveSel(at.slice(0, 2), at.slice(2)); else toast('There\'s no floor there'); }   // (off the grid: wherever you like, overlapping or not)
   else if (mode === 'move' && drag) { const to = drag.to; drag = null; if (to && (to[0] !== sel.x || to[1] !== sel.y)) { if (fits(sel, to)) moveSel(to); else toast('It won\'t fit there'); } }
   if (mode === 'paint') { if (tool.kind === 'terrain') { C.fixWater(m); C.compute(m); } autosave(); }
   if (pts.size === 0) { mode = null; cv.classList.remove('panning'); }
@@ -551,7 +520,7 @@ $('#askBlank').onclick = () => { $('#ask').hidden = true; newOfKind(askKind, fal
 
 // ───── generate panel
 let theme = 'river';
-const THEME_ICON = { meadow: 252, river: 196, forest: 248, village: 1308, market: 1106, camp: 'tent1', graveyard: 142, ruins: 'tower', dungeon: 638, crypt: 1226, hall: 610, cellar: 1414, ruin: 573, cavern: 672, lair: 1754, tavern: 1414, house: 1400, manor: 1410, chapel: 740, barracks: 1206 };
+const THEME_ICON = { meadow: 252, river: 196, forest: 248, village: 1308, market: 1106, camp: 'tent1', graveyard: 142, ruins: 'tower', dungeon: 638, crypt: 1226, hall: 610, cellar: 1414, ruin: 573, cavern: 672, lair: 1726, tavern: 1414, house: 1400, manor: 1410, chapel: 740, barracks: 1206 };
 function buildThemes() {
   const box = $('#themes'); box.replaceChildren();
   const list = C.themesFor(m.biome); if (!list.some(t => t[0] === theme)) theme = list[0][0];
@@ -595,6 +564,10 @@ $('#png').onclick = async () => {
 if (NEWSCENE) { $('#use').textContent = 'Create scene'; $('#close').textContent = '← Back'; }
 $('#use').onclick = () => window.parent.postMessage({ type: 'iso-use', map: C.pack(m) }, location.origin);
 $('#close').onclick = () => window.parent.postMessage({ type: 'iso-close' }, location.origin);
+// the other way of drawing a map: top-down (topdown.js), in this same window
+const toTop = () => { window.parent.postMessage({ type: 'forge-view', view: 'top' }, location.origin); location.replace('topdown.html' + location.search); };
+document.querySelectorAll('#views button').forEach(b => b.onclick = () => { if (b.dataset.view !== 'top') return; if (undo.length) { $('#askv').hidden = false; $('#askvYes').focus(); } else toTop(); });
+$('#askvNo').onclick = () => { $('#askv').hidden = true; }; $('#askvYes').onclick = () => { $('#askv').hidden = true; toTop(); };
 
 // ───── credits
 $('#credits').replaceChildren(...DATA.credits.map(([t, a, l, u]) => { const row = document.createElement('div'), s = document.createElement('a'); s.href = u; s.target = '_blank'; s.rel = 'noopener'; s.textContent = t; row.append(s, ` by ${a} · ${l}`); return row; }));

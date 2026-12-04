@@ -48,18 +48,19 @@ const DEFAULT_TYPES = [
   // size: icon width in map pixels at full zoom (for text types: the text height). minZoom/maxZoom: zoom range
   // where visitors see it. labelZoom: zoom where the name appears under the icon.
   // fields: 'settlement' uses the Settlement Sheet fields; 'place' uses the short list in details (plus any you add).
-  { id: 'capital',   label: 'Capital City', icon: 'icons/default/capital.svg', size: 100, minZoom: 0,   labelZoom: 3,    fields: 'settlement' },
-  { id: 'city',      label: 'City',         icon: 'icons/default/city.svg', size: 76,  minZoom: 3,   labelZoom: 4,    fields: 'settlement' },
-  { id: 'free-city', label: 'Free City',    icon: 'icons/default/free-city.svg', size: 76,  minZoom: 3,   labelZoom: 4,    fields: 'settlement' },
-  { id: 'town',      label: 'Town',         icon: 'icons/default/town.svg', size: 57,  minZoom: 4,   labelZoom: 5,    fields: 'settlement' },
-  { id: 'village',   label: 'Village',      icon: 'icons/default/village.svg',      size: 38,  minZoom: 5,   labelZoom: 5.75, fields: 'settlement' },
-  { id: 'hamlet',    label: 'Hamlet',       icon: 'icons/default/hamlet.svg',      size: 25,  minZoom: 5.5, labelZoom: 6.25, fields: 'settlement' },
-  { id: 'fortress',  label: 'Fortress',     icon: 'icons/default/fortress.svg',     size: 57,  minZoom: 4.5, labelZoom: 5.5,  fields: 'place', details: ['Held by', 'Garrison'] },
-  { id: 'temple',    label: 'Temple',       icon: 'icons/default/temple.svg',     size: 45,  minZoom: 5,   labelZoom: 6,    fields: 'place', details: ['Dedicated to', 'Order'] },
-  { id: 'ruin',      label: 'Ruin',         icon: 'icons/default/ruin.svg',     size: 50,  minZoom: 5,   labelZoom: 6,    fields: 'place', details: ['Once', 'Fell'] },
-  { id: 'mine',      label: 'Mine',         icon: 'icons/default/mine.svg', size: 38,  minZoom: 5.5, labelZoom: 6,    fields: 'place', details: ['Yields', 'Worked by'] },
-  { id: 'camp',      label: 'Camp',         icon: 'icons/default/camp.svg',     size: 30,  minZoom: 5.5, labelZoom: 6,    fields: 'place', details: ['Occupied by'] },
-  { id: 'landmark',  label: 'Landmark',     icon: 'icons/default/landmark.svg',     size: 45,  minZoom: 5,   labelZoom: 6,    fields: 'place', details: ['Also known as', 'Significance'] },
+  // The icons: hand-drawn by Connor Noble for Valanar (icons/1 to icons/5). Plainer ones are in icons/default.
+  { id: 'capital',   label: 'Capital City', icon: 'icons/4/04-001.png', size: 100, minZoom: 0,   labelZoom: 3,    fields: 'settlement' },
+  { id: 'city',      label: 'City',         icon: 'icons/4/03-001.png', size: 76,  minZoom: 3,   labelZoom: 4,    fields: 'settlement' },
+  { id: 'free-city', label: 'Free City',    icon: 'icons/4/13-001.png', size: 76,  minZoom: 3,   labelZoom: 4,    fields: 'settlement' },
+  { id: 'town',      label: 'Town',         icon: 'icons/4/05-001.png', size: 57,  minZoom: 4,   labelZoom: 5,    fields: 'settlement' },
+  { id: 'village',   label: 'Village',      icon: 'icons/1/1.png',      size: 38,  minZoom: 5,   labelZoom: 5.75, fields: 'settlement' },
+  { id: 'hamlet',    label: 'Hamlet',       icon: 'icons/1/3.png',      size: 25,  minZoom: 5.5, labelZoom: 6.25, fields: 'settlement' },
+  { id: 'fortress',  label: 'Fortress',     icon: 'icons/1/76.png',     size: 57,  minZoom: 4.5, labelZoom: 5.5,  fields: 'place', details: ['Held by', 'Garrison'] },
+  { id: 'temple',    label: 'Temple',       icon: 'icons/3/23.png',     size: 45,  minZoom: 5,   labelZoom: 6,    fields: 'place', details: ['Dedicated to', 'Order'] },
+  { id: 'ruin',      label: 'Ruin',         icon: 'icons/4/01.png',     size: 50,  minZoom: 5,   labelZoom: 6,    fields: 'place', details: ['Once', 'Fell'] },
+  { id: 'mine',      label: 'Mine',         icon: 'icons/3/22-001.png', size: 38,  minZoom: 5.5, labelZoom: 6,    fields: 'place', details: ['Yields', 'Worked by'] },
+  { id: 'camp',      label: 'Camp',         icon: 'icons/3/25.png',     size: 30,  minZoom: 5.5, labelZoom: 6,    fields: 'place', details: ['Occupied by'] },
+  { id: 'landmark',  label: 'Landmark',     icon: 'icons/3/22.png',     size: 45,  minZoom: 5,   labelZoom: 6,    fields: 'place', details: ['Also known as', 'Significance'] },
   { id: 'feature',   label: 'Place name',   text: true, size: 22,  minZoom: 5,   labelZoom: 0, fields: 'place', details: [] },
   { id: 'country',   label: 'Country name', text: true, size: 90,  minZoom: 0,   maxZoom: 5.5, labelZoom: 0, fields: 'place', details: [] }
 ];
@@ -1059,7 +1060,11 @@ function markerView(m) {
   const links = [];
   const page = pageForMarker(m), nation = nationOfMarker(m), npage = pageForNation(nation);
   if (m.wiki && /^https?:\/\//i.test(m.wiki)) links.push(h('a', { class: 'btn', href: m.wiki, target: '_blank', rel: 'noopener' }, 'Read the full entry →'));
-  if (m.map) links.push(h('button', { class: 'btn primary', title: m.map.kind === 'atlas' ? 'Open its own map' : 'Its map, to zoom about', onclick: () => viewPlaceMap(m) }, '🗺 View map'));
+  // in the table (app/… inside table/js/world.js): the GM can also take the whole table there (it becomes the players'
+  // scene); everyone else just looks, on their own
+  const TBL = EMBED ? window.VALANAR_TABLE : null, tableGM = !!(m.map && TBL && TBL.gm);
+  if (m.map) links.push(h('button', { class: 'btn' + (tableGM ? '' : ' primary'), title: tableGM ? 'Look at its map yourself (the players stay where they are)' : m.map.kind === 'atlas' ? 'Open its own map' : 'Its map, to zoom about', onclick: () => viewPlaceMap(m) }, '🗺 View map'));
+  if (tableGM) links.push(h('button', { class: 'btn primary', title: 'Switch the table to this map: the players are moved there with you', onclick: () => TBL.goToPlace({ id: m.id, name: m.name, map: m.map }) }, '⇢ Take the table there'));
   if (page) links.push(h('a', { class: 'btn', href: wikiHref(page.path) }, `Read about ${page.title} →`));
   if (npage && npage !== page) links.push(h('a', { class: 'btn', href: wikiHref(npage.path) }, `${npage.title} in the wiki →`));
   const wiki = [links.length ? h('div', { class: 'btnrow wikilinks' }, links) : null,
@@ -1104,7 +1109,11 @@ function mapField(m) {
 }
 function viewPlaceMap(m) {
   const mp = m && m.map; if (!mp) return;
-  if (mp.kind === 'atlas') { location.href = location.pathname + '?atlas=' + encodeURIComponent(mp.id) + '#/map'; return; }
+  if (mp.kind === 'atlas') {   // (in the table, in a tab of its own: this frame is the table's map)
+    const u = location.pathname + '?atlas=' + encodeURIComponent(mp.id) + '#/map';
+    if (EMBED) window.open(u, '_blank', 'noopener'); else location.href = u;
+    return;
+  }
   const box = h('div', { class: 'placemap' });
   const bar = h('div', { class: 'pmbar' }, h('b', null, m.name), h('span', { class: 'muted' }, mp.name && mp.name !== m.name ? ' · ' + mp.name : ''), h('span', { class: 'grow' }),
     h('a', { class: 'pmbtn', href: mp.url, target: '_blank', rel: 'noopener', title: 'The picture on its own' }, 'Open the picture'),
@@ -2756,7 +2765,7 @@ function renderEditBar() {
     title: `Place a ${t.label}`,
     onclick: () => (placing && placing.kind === 'type' && placing.type === t.id) ? stopPlacing() : startPlacing({ kind: 'type', type: t.id })
   }, t.text ? h('span', { class: 'aa' }, 'Aa') : iconEl(t.icon, 'pal'))));
-  $('#unplacedCount').textContent = data.unplaced.length;
+  $('#unplacedCount').textContent = data.unplaced.length; $('#unplacedCount').dataset.n = data.unplaced.length;
   $('#btnUnplaced').classList.toggle('on', panelMode === 'unplaced');
   $('#btnTypes').classList.toggle('on', panelMode === 'types');
   $('#btnBorders').classList.toggle('on', panelMode === 'political');
@@ -4233,10 +4242,14 @@ if (CAN_EDIT) {
 // the wiki, the files and admin (when served by the server)
 const siteName = (SERVER && SERVER.siteName) || 'Valanar';
 let lastHash = location.hash;
+// folders' colours (Files: right-click a folder): the wiki's list of pages and the files wear them
+const FOLDER_COLORS = new Map();
+const setFolderColors = list => { FOLDER_COLORS.clear(); for (const f of list || []) if (f && f.path && f.color) FOLDER_COLORS.set(f.path, f.color); };
 const modCtx = {
   h, $, escHTML, natural, toast, wkey, slug, store, isTyping,
   pages: () => pages, findPage, wikiHref, wikiOnMap, indexPage: () => INDEX_PAGE, route,
-  reload: () => fetch('/api/site/wiki', { credentials: 'same-origin' }).then(r => r.json()).then(j => { setPages(j.pages || []); }),
+  reload: () => fetch('/api/site/wiki', { credentials: 'same-origin' }).then(r => r.json()).then(j => { setPages(j.pages || []); setFolderColors(j.folders); }),
+  folderColor: f => FOLDER_COLORS.get(f) || null, setFolderColors,
   allFolders: () => [...new Set([...(DRIVE ? DRIVE.folders() : []), ...pages.map(p => p.folders.join('/')).filter(Boolean)])],
   pickFile: o => DRIVE.pickFile(o), uploadFile: (f, folder) => DRIVE.upload(f, folder), fileByName: n => DRIVE && DRIVE.fileByName(n),
   renderMarkdown: md => WIKIUI.body(md, null).el,
@@ -4246,6 +4259,7 @@ const modCtx = {
 };
 modCtx.lore = window.ValanarLore ? window.ValanarLore(modCtx) : null;
 const WIKIUI = SERVER && window.ValanarWiki ? window.ValanarWiki(modCtx) : null;
+setFolderColors(WIKI && WIKI.folders);
 modCtx.folderIntro = p => WIKIUI ? WIKIUI.intro(p) : null;
 const DRIVE = SERVER && window.ValanarDrive ? window.ValanarDrive(modCtx) : null;
 const ADMIN = SERVER && SERVER.admin && window.ValanarAdmin ? window.ValanarAdmin(modCtx) : null;
@@ -4555,8 +4569,14 @@ if (SERVER) {
   // who's here, and logging in or out
   const me = $('#me');
   if (me) {
-    if (SERVER.user) me.replaceChildren(h('span', { class: 'who', title: SERVER.admin ? 'Admin' : 'Player' }, SERVER.user.name, SERVER.admin ? h('span', { class: 'role' }, 'admin') : null),
-      h('button', { class: 'tool', onclick: () => fetch('/api/logout', { method: 'POST' }).then(() => location.reload()) }, 'Log out'));
+    const logout = () => fetch('/api/logout', { method: 'POST' }).then(() => location.reload());
+    if (SERVER.user && window.VUI) VUI.userChip(me, { name: SERVER.user.name, color: SERVER.user.color, pic: SERVER.user.pic, tag: SERVER.admin ? 'Admin' : null, title: 'You: your name and picture, log out',
+      onProfile: u => { SERVER.user.name = u.name; SERVER.user.pic = u.pic; },
+      menu: () => ({ sub: SERVER.admin ? 'Admin: you can change everything' : 'Player',
+        items: [ADMIN ? { icon: 'gear', label: 'Admin settings', onClick: () => { location.hash = '#/admin'; } } : null,
+          { icon: 'out', label: 'Log out', onClick: logout }] }) });
+    else if (SERVER.user) me.replaceChildren(h('span', { class: 'who', title: SERVER.admin ? 'Admin' : 'Player' }, SERVER.user.name, SERVER.admin ? h('span', { class: 'role' }, 'admin') : null),
+      h('button', { class: 'tool', onclick: logout }, 'Log out'));
     else me.replaceChildren(h('a', { class: 'tool', href: '/table/login.html?next=' + encodeURIComponent('/' + location.hash) }, 'Log in'));
   }
   // the drive's list (for picture names and the folder view): straight away on the wiki, otherwise once the map is up

@@ -111,7 +111,9 @@ function checkPassword(user, pw) {
 }
 const userById = uid => db.users.find(u => u.id === uid);
 const userByName = name => db.users.find(u => u.name.toLowerCase() === String(name).trim().toLowerCase());
-const publicUser = u => u && { id: u.id, name: u.name, role: u.role, color: u.color, hasPassword: !!u.pass };
+const publicUser = u => u && { id: u.id, name: u.name, role: u.role, color: u.color, pic: u.pic || null, hasPassword: !!u.pass };
+// everyone's own picture (their profile): vtt-data/avatars/<user id>-<stamp>.<ext>
+const AVATARS = path.join(DATA, 'avatars');
 const USER_COLOURS = ['#c9a45c', '#5b8fd1', '#c0584a', '#5fa86a', '#9b6fc4', '#d08a3e', '#4aa3a3', '#c46f9b'];
 
 function ensureGM() {
@@ -303,6 +305,7 @@ function cleanSceneMeta(p) {
       .map(q => Object.assign({ x: Math.round(num(q.x, 0, -1e6, 1e6)), y: Math.round(num(q.y, 0, -1e6, 1e6)) },
         q.t != null && Number.isFinite(+q.t) ? { t: Math.round(num(q.t, 0, -1e12, 1e12)) } : {}, q.note ? { note: str(q.note, 200) } : {}))
   }));
+  if ('place' in p) out.place = /^[\w-]{1,60}$/.test(String(p.place || '')) ? String(p.place) : null;   // the world map place whose map this is (its card's “Take the table there”)
   if ('area' in p) out.area = { cols: Math.round(num(p.area && p.area.cols, 30, 1, 200)), rows: Math.round(num(p.area && p.area.rows, 20, 1, 200)) };
   return out;
 }
@@ -428,6 +431,7 @@ function audioCommand(room, msg) {
     case 'list': {   // create or replace a playlist
       const l = { id: msg.list && msg.list.id && /^[a-z0-9]{1,30}$/i.test(msg.list.id) ? msg.list.id : id('p'), name: str(msg.list && msg.list.name, 80) || 'Playlist',
         kind: CHANNELS.includes(msg.list && msg.list.kind) ? msg.list.kind : 'music', shuffle: !!(msg.list && msg.list.shuffle),
+        color: msg.list && typeof msg.list.color === 'string' && /^#[0-9a-f]{6}$/i.test(msg.list.color) ? msg.list.color.toLowerCase() : undefined,
         tracks: (Array.isArray(msg.list && msg.list.tracks) ? msg.list.tracks : []).filter(x => track(x)).slice(0, 500) };
       const i = a.playlists.findIndex(x => x.id === l.id);
       if (i >= 0) a.playlists[i] = l; else a.playlists.push(l);
@@ -719,7 +723,7 @@ function newScene(p) {
   return Object.assign({ id: id('s'), name: 'Scene', image: null, grid: cleanGrid({}), darkness: 0, fog: false, vision: false, notes: '', bg: '#1b1d22', area: { cols: 30, rows: 20 },
     explored: 0, tokens: [], templates: [], fogShapes: [], walls: [], lights: [], sounds: [] }, cleanSceneMeta(p || {}), { id: id('s') });
 }
-const TOKEN_KEYS = ['name', 'x', 'y', 'size', 'img', 'color', 'owners', 'layer', 'hp', 'bar2', 'conditions', 'barsPublic', 'nameShown', 'sheet', 'rot', 'flip'];
+const TOKEN_KEYS = ['name', 'x', 'y', 'size', 'img', 'color', 'owners', 'layer', 'hp', 'bar2', 'conditions', 'barsPublic', 'nameShown', 'known', 'sheet', 'rot', 'flip'];
 const PLAYER_TOKEN_KEYS = ['x', 'y', 'hp', 'bar2', 'conditions', 'rot', 'flip', 'light'];
 const WALL_KINDS = ['wall', 'door', 'secret', 'window', 'invisible', 'oneway', 'shade'];
 const LIGHT_ANIMS = ['none', 'torch', 'candle', 'pulse', 'fairy', 'sunbeam'];
@@ -781,6 +785,7 @@ function cleanTokenPatch(p) {
   if ('conditions' in p) out.conditions = (Array.isArray(p.conditions) ? p.conditions : []).map(x => str(x, 30)).slice(0, CONDITIONS_MAX);
   if ('barsPublic' in p) out.barsPublic = !!p.barsPublic;
   if ('nameShown' in p) out.nameShown = !!p.nameShown;
+  if ('known' in p) out.known = p.known !== false;   // false: players see its name as ???
   if ('sheet' in p) out.sheet = p.sheet ? str(p.sheet, 80) : null;
   if ('rot' in p) out.rot = num(p.rot, 0, -360, 360);
   if ('flip' in p) out.flip = !!p.flip;
@@ -847,6 +852,8 @@ function cleanItem(p) {
   if (p.attune) it.attune = p.attune === true ? true : str(p.attune, 80) || true;
   for (const [k, n] of [['cost', 40], ['icon', 30], ['gi', 60], ['img', 300], ['ac', 40], ['notes', 4000]]) if (p[k]) it[k] = str(p[k], n);
   if (p.text) it.text = str(p.text, 30000);
+  // a game-icons.net picture from outside the table's own bundle (the card editor's full set): its outline travels with the card
+  if (Array.isArray(p.giPaths) && p.giPaths.length) { const ps = p.giPaths.slice(0, 16).map(d => String(d || '').slice(0, 40000)).filter(d => /^[MmLlHhVvCcSsQqTtAaZz0-9 .,eE+-]+$/.test(d)); if (ps.length) it.giPaths = ps; }
   if (p.weight != null && p.weight !== '') it.weight = num(p.weight, 0, 0, 1e6);
   if (Array.isArray(p.props) && p.props.length) it.props = p.props.slice(0, 16).map(x => str(x, 60));
   if (p.weapon && typeof p.weapon === 'object') it.weapon = { damage: str(p.weapon.damage, 40), dtype: str(p.weapon.dtype, 30), range: str(p.weapon.range, 40),
@@ -907,11 +914,18 @@ class Room {
       case 'campaign.update': {
         needGM();
         const prev = {}, p = op.patch || {};
-        for (const k of ['name', 'mode', 'playerScene', 'watch']) if (k in p) {
-          prev[k] = k === 'watch' ? c.watch !== false : c[k] ?? null;
+        for (const k of ['name', 'mode', 'edition', 'playerScene', 'watch', 'sceneFolderColors']) if (k in p) {
+          prev[k] = k === 'watch' ? c.watch !== false : k === 'sceneFolderColors' ? Object.assign({}, c.sceneFolderColors) : c[k] ?? null;
+          if (k === 'sceneFolderColors') {   // { folder name: '#rrggbb' }: the colours the GM gave the scene folders
+            const o = {};
+            for (const [n, v] of Object.entries(p.sceneFolderColors && typeof p.sceneFolderColors === 'object' ? p.sceneFolderColors : {}).slice(0, 200))
+              if (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) && n.length <= 80) o[n] = v.toLowerCase();
+            c.sceneFolderColors = o;
+          }
           if (k === 'watch') c.watch = p.watch !== false;
           if (k === 'name') c.name = str(p.name, 80) || c.name;
           if (k === 'mode') c.mode = p.mode === '2d6' ? '2d6' : '5e';
+          if (k === 'edition') { if (p.edition === '2014' || p.edition === '2024') c.edition = p.edition; else delete c.edition; }   // the 5e rules: 2014 or 2024 (unset: 2024 once its book is in)
           if (k === 'playerScene') c.playerScene = p.playerScene && c.scenes.some(s => s.id === p.playerScene) ? p.playerScene : null;
         }
         return { t: 'campaign.update', patch: prev };
@@ -935,7 +949,7 @@ class Room {
         if (p.plan && op.base && s.plan && !op.restore) { const base = Plan.normalize(op.base); if (JSON.stringify(base) !== JSON.stringify(s.plan)) p.plan = Plan.merge(base, s.plan, p.plan); }
         if (p.clock && !op.restore) { const k = roomTime(this, true); p.darkness = Cal.darkness(k.cal, k.t); }   // following the clock: dark as it is outside now
         for (const k of Object.keys(p)) { prev[k] = clone(s[k] ?? null); s[k] = p[k]; }
-        if (('image' in p && !s.plan) || ('plan' in p && !p.plan)) delete s.thumb;   // a new map: its old picture goes (the GM's browser makes another)
+        if (('image' in p && !s.plan) || ('plan' in p && !p.plan) || 'iso' in p) delete s.thumb;   // a new map: its old picture goes (the GM's browser makes another)
         if ('plan' in p || ('grid' in p && s.plan)) { this.syncPlanWalls(s); this.syncPlanLights(s); }   // the plan's walls and lights follow it
         if ('iso' in p || ('grid' in p && s.iso)) this.syncIsoWalls(s);   // a forge map's walls follow it
         if ('plan' in p && JSON.stringify(prev.plan) !== JSON.stringify(s.plan)) this.planChanged(s, prev.plan, s.plan, user, op.note);
@@ -1231,13 +1245,14 @@ class Room {
         const oldParent = new Map((c.charFolders || []).map(f => [f.id, f.parent || null]));
         const seen = new Set();
         const list = (Array.isArray(op.folders) ? op.folders : []).slice(0, 200).map(f => ({
-          id: f && /^[a-z0-9]{1,30}$/i.test(f.id) ? f.id : id('d'), name: str(f && f.name, 60) || 'Folder', parent: f && typeof f.parent === 'string' ? f.parent : null })).filter(f => !seen.has(f.id) && seen.add(f.id));
+          id: f && /^[a-z0-9]{1,30}$/i.test(f.id) ? f.id : id('d'), name: str(f && f.name, 60) || 'Folder', parent: f && typeof f.parent === 'string' ? f.parent : null,
+          color: f && typeof f.color === 'string' && /^#[0-9a-f]{6}$/i.test(f.color) ? f.color.toLowerCase() : undefined })).filter(f => !seen.has(f.id) && seen.add(f.id));
         // a parent must exist, and no folder may end up inside itself
         for (const f of list) {
           if (!f.parent || !seen.has(f.parent) || f.parent === f.id) { f.parent = null; continue; }
           for (let p = f.parent, n = 0; p; n++) { if (p === f.id || n > 200) { f.parent = null; break; } const pf = list.find(x => x.id === p); p = pf ? pf.parent : null; }
         }
-        for (const f of list) if (!f.parent) delete f.parent;
+        for (const f of list) { if (!f.parent) delete f.parent; if (!f.color) delete f.color; }
         c.charFolders = list;
         // what was in a folder that's gone moves to the nearest folder above it that's still here
         const home = fid => { for (let p = fid, n = 0; p && n < 200; n++) { if (seen.has(p)) return p; p = oldParent.get(p) || null; } return null; };
@@ -1679,25 +1694,31 @@ class Room {
     if (t.container) {   // what's inside is told only to whoever opens it
       const out = Object.assign({}, t, { container: { n: t.container.items.length || (t.container.table && !t.container.rolled ? 1 : 0), locked: t.container.locked } });
       if (!t.owners.includes(user.id) && !t.barsPublic) { out.hp = null; out.bar2 = null; out.sheet = null; if (!t.nameShown) out.name = ''; }
+      if (t.known === false && !t.owners.includes(user.id)) out.name = '???';
       return out;
     }
-    if (t.owners.includes(user.id) || t.barsPublic) return t;
+    const unknown = t.known === false && !t.owners.includes(user.id);   // not known to the players: its name is ??? to them
+    if (t.owners.includes(user.id) || t.barsPublic) return unknown ? Object.assign({}, t, { name: '???' }) : t;
     const out = Object.assign({}, t, { hp: null, bar2: null, sheet: null });
     if (!t.nameShown) out.name = '';
+    if (unknown) out.name = '???';
     return out;
   }
   initFor(user) {
     const init = this.c.init;
     if (isGM(user)) return init;
-    const entries = init.entries.filter(e => !e.hidden);
+    const tokOf = e => { const sc = e.tokenId && this.c.scenes.find(s => s.id === e.scene); return sc && sc.tokens.find(t => t.id === e.tokenId); };
+    const shown = init.entries.filter(e => !e.hidden);
+    const entries = shown.map(e => { const t = tokOf(e); return t && t.known === false && !t.owners.includes(user.id) ? Object.assign({}, e, { name: '???' }) : e; });
     const cur = init.entries[init.turn];
-    return { entries, round: init.round, turn: cur && !cur.hidden ? entries.indexOf(cur) : -1 };
+    return { entries, round: init.round, turn: cur && !cur.hidden ? shown.indexOf(cur) : -1 };
   }
   metaFor(user) {
     const c = this.c, gm = isGM(user);
-    const members = db.users.filter(u => (u.role === 'gm' && !playerIn(c, u.id)) || c.members.includes(u.id)).map(u => ({ id: u.id, name: u.name, role: roleIn(c, u), color: u.color }));
-    return { id: c.id, name: c.name, mode: c.mode, playerScene: c.playerScene, members, gm, guest: !!user.guest, watch: c.watch !== false, online: [...new Set([...this.conns].filter(x => x.user && !x.user.guest).map(x => x.user.id))], lootTables: gm ? (c.lootTables || []) : undefined, played: user.guest ? undefined : playedMs(user.id), playedAll: gm ? Object.fromEntries(members.map(m => [m.id, playedMs(m.id)])) : undefined,
-      scenes: gm ? c.scenes.map(s => ({ id: s.id, name: s.name, folder: s.folder || null, kind: s.kind || 'battle', thumb: s.thumb || (s.image && s.image.url) || null, hasThumb: !!s.thumb, atlas: s.atlas || null,
+    const members = db.users.filter(u => (u.role === 'gm' && !playerIn(c, u.id)) || c.members.includes(u.id)).map(u => ({ id: u.id, name: u.name, role: roleIn(c, u), color: u.color, pic: u.pic || null }));
+    return { id: c.id, name: c.name, mode: c.mode, edition: c.edition || null, playerScene: c.playerScene, members, gm, guest: !!user.guest, watch: c.watch !== false, online: [...new Set([...this.conns].filter(x => x.user && !x.user.guest).map(x => x.user.id))], lootTables: gm ? (c.lootTables || []) : undefined, played: user.guest ? undefined : playedMs(user.id), playedAll: gm ? Object.fromEntries(members.map(m => [m.id, playedMs(m.id)])) : undefined,
+      sceneFolderColors: gm ? (c.sceneFolderColors || {}) : undefined,
+      scenes: gm ? c.scenes.map(s => ({ id: s.id, name: s.name, folder: s.folder || null, kind: s.kind || 'battle', thumb: s.thumb || (s.image && s.image.url) || null, hasThumb: !!s.thumb, atlas: s.atlas || null, place: s.place || null,
         atlasName: s.atlas ? ((site.getAtlas(s.atlas) || {}).name || 'A missing version') : undefined })) : [],
       characters: c.characters.filter(ch => this.canViewChar(user, ch)).map(ch => ({ id: ch.id, name: ch.name, sheet: ch.sheet, avatar: ch.avatar, token: ch.token || null,
         owners: ch.owners, shared: ch.shared, folder: ch.folder || null, canEdit: this.canEditChar(user, ch), items: ch.items || [], summary: charSummary(ch) })),
@@ -1872,9 +1893,11 @@ function trackerRolls(room, ch, rolls, user) {
   if (!r) return;
   const c = room.c, init = clone(c.init);
   const sc = c.scenes.find(s => s.id === c.playerScene) || c.scenes[0];
-  const t = sc && sc.tokens.find(x => x.sheet === ch.id);
+  // the character's token: on the players' scene, else on whichever scene has one
+  let t = sc && sc.tokens.find(x => x.sheet === ch.id), tsc = sc;
+  if (!t) for (const s of c.scenes) { const x = s.tokens.find(y => y.sheet === ch.id); if (x) { t = x; tsc = s; break; } }
   let e = init.entries.find(x => (t && x.tokenId === t.id) || (!t && x.name === ch.name && !x.tokenId));
-  if (!e) { e = { id: id('i'), name: t ? t.name : ch.name, value: 0, tokenId: t ? t.id : null, scene: sc ? sc.id : null, hidden: !!(t && t.layer === 'gm') }; init.entries.push(e); }
+  if (!e) { e = { id: id('i'), name: t ? t.name : ch.name, value: 0, tokenId: t ? t.id : null, scene: tsc ? tsc.id : null, hidden: !!(t && t.layer === 'gm') }; init.entries.push(e); }
   e.value = +(r.computed != null ? r.computed : r.total) || 0;
   const cur = init.entries[init.turn];
   init.entries.sort((a, b) => b.value - a.value);
@@ -1933,7 +1956,7 @@ let peersTimer = null, connSeq = 0;
 function sitePeers() {
   peersTimer = null;
   const list = [...siteConns].filter(c => c.site && c.site.look && !c.site.hidden && !c.user.guest)
-    .map(c => ({ id: c.cid, user: c.user.id, name: c.user.name, color: c.user.color || '#c9a45c', gm: isGM(c.user), look: c.site.look, leading: !!c.site.leading }));
+    .map(c => ({ id: c.cid, user: c.user.id, name: c.user.name, pic: c.user.pic || null, color: c.user.color || '#c9a45c', gm: isGM(c.user), look: c.site.look, leading: !!c.site.leading }));
   for (const c of siteConns) if (!c.user.guest) send(c, { t: 'peers', list: list.filter(x => x.id !== c.cid) });
 }
 const schedulePeers = () => { if (!peersTimer) peersTimer = setTimeout(sitePeers, 220); };
@@ -2439,6 +2462,34 @@ async function api(req, res, user, p) {
     if (b.name && isGM(user)) { const nm = str(b.name, 40).trim(); if (nm && (!userByName(nm) || userByName(nm) === user)) user.name = nm; }
     saveUsers(); return sendJSON(res, 200, { user: publicUser(user) });
   }
+  if (p === '/api/me/profile' && m === 'POST') {   // { name?, pic?: a data: URL of a small square picture, or null to take it away }
+    if (!user || user.guest) return sendJSON(res, 403, { error: 'Log in first' });
+    const b = await bodyJSON(req, 3e6);
+    if (typeof b.name === 'string') {
+      const nm = b.name.replace(/\s+/g, ' ').trim().slice(0, 40);
+      if (nm.length < 2) return sendJSON(res, 400, { error: 'A name needs two letters at least' });
+      const other = userByName(nm); if (other && other !== user) return sendJSON(res, 400, { error: 'Someone here already goes by that name' });
+      user.name = nm;
+    }
+    if ('pic' in b) {
+      const old = user.pic && /^\/vtt-data\/avatars\/([\w.-]+)$/.exec(user.pic);
+      if (b.pic === null) user.pic = null;
+      else {
+        const mm = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(b.pic || ''));
+        if (!mm) return sendJSON(res, 400, { error: 'That picture couldn’t be read' });
+        const buf = Buffer.from(mm[2], 'base64'); if (buf.length > 1.5e6) return sendJSON(res, 400, { error: 'That picture is too big' });
+        fs.mkdirSync(AVATARS, { recursive: true });
+        const f = `${user.id}-${Date.now().toString(36)}.${mm[1] === 'jpeg' ? 'jpg' : mm[1]}`;
+        fs.writeFileSync(path.join(AVATARS, f), buf); user.pic = `/vtt-data/avatars/${f}`;
+      }
+      if (old && (!user.pic || !user.pic.endsWith(old[1]))) try { fs.unlinkSync(path.join(AVATARS, path.basename(old[1]))); } catch (e) { /* gone */ }
+    }
+    saveUsers();
+    // the tables they're at: their name and picture there too
+    for (const room of rooms.values()) if (room.conns.size) { for (const x of room.conns) if (x.user && x.user.id === user.id) { x.user.name = user.name; x.user.pic = user.pic; } room.publish(); }
+    for (const x of siteConns) if (x.user && x.user.id === user.id) { x.user.name = user.name; x.user.pic = user.pic; }
+    return sendJSON(res, 200, { user: publicUser(user) });
+  }
   if (p === '/api/me/color' && m === 'POST') {   // the accent someone picks in the palette is their colour at the table
     if (!user || user.guest) return sendJSON(res, 403, { error: 'Log in first' });
     const b = await bodyJSON(req, 1000);
@@ -2694,6 +2745,10 @@ const server = http.createServer(async (req, res) => {
       if (!user && ![...rooms.values()].some(r => canSee(GUEST, r.c))) { res.writeHead(404); return res.end(); }
       return serveFile(req, res, path.join(mm[1].toLowerCase() === 'art' ? LIB_ART : LIB_SOUNDS, path.basename(mm[2])));
     }
+    if ((mm = /^\/vtt-data\/avatars\/([\w.-]+)$/i.exec(p))) {   // people's own pictures: anyone who may be at a table or on the site
+      if (!user && ![...rooms.values()].some(r => canSee(GUEST, r.c)) && isPrivate()) { res.writeHead(404); return res.end(); }
+      return serveFile(req, res, path.join(AVATARS, path.basename(mm[1])));
+    }
     if ((mm = /^\/vtt-data\/campaigns\/([a-z0-9]+)\/assets\/([^/]+)$/i.exec(p))) {
       const room = getRoom(mm[1]);
       if (!room || !canSee(user || GUEST, room.c)) { res.writeHead(404); return res.end(); }
@@ -2701,6 +2756,10 @@ const server = http.createServer(async (req, res) => {
     }
     if (/^\/(vtt-data|server)(\/|$)/i.test(p) || /(^|\/)\./.test(p)) { res.writeHead(404); return res.end('Not found'); }
     if (p.includes('\\') || p.includes('\0')) { res.writeHead(400); return res.end(); }
+    // the world's own map and icons, when its folder has them (a world brought into the desktop app; worlds made there
+    // can be given a map of their own): tiles/, maps/, icons/ and mapinfo.js in the data folder, before the site's
+    const own = worldFile(p); if (own) return serveFile(req, res, own);
+    if (own === false) { res.writeHead(404); return res.end('Not found'); }
     const file = path.normalize(path.join(ROOT, p));
     if (!file.startsWith(ROOT + path.sep)) { res.writeHead(400); return res.end(); }
     // check again on the real path, so no spelling of the URL reaches the private folders
@@ -2712,6 +2771,20 @@ const server = http.createServer(async (req, res) => {
     if (!res.headersSent) sendJSON(res, 500, { error: e.message });
   }
 });
+
+// A world's own map and icons in its data folder. A world with its own tiles/ (or maps/) uses only those, so its map
+// never mixes with the site's; icons/ and mapinfo.js are looked for there first and otherwise come from the site.
+// Returns the file to serve, false for "this world has its own and that isn't one of them", or null for the site's own.
+const WORLD_ASSETS = /^\/(tiles|maps|icons)\/|^\/mapinfo\.js$|^\/data\/land\.js$/;   // (land.js: the land mask that goes with the map)
+function worldFile(p) {
+  if (!WORLD_ASSETS.test(p)) return null;
+  const rel = p.slice(1), file = path.normalize(path.join(DATA, rel));
+  if (!file.startsWith(DATA + path.sep) || path.relative(DATA, file).split(/[\\/]/).some(x => x.startsWith('.'))) return false;
+  try { if (fs.statSync(file).isFile()) return file; } catch (e) { /* not there */ }
+  const top = rel.split('/')[0];
+  if ((top === 'tiles' || top === 'maps') && rel !== 'tiles/blank.png' && fs.existsSync(path.join(DATA, top))) return false;
+  return null;
+}
 
 // big updates (a scene's walls, a whole campaign) go compressed; small ones as they are
 const wss = new WebSocketServer({ noServer: true, maxPayload: 4 * 1024 * 1024, perMessageDeflate: { threshold: 4096, zlibDeflateOptions: { level: 4 }, concurrencyLimit: 4 } });
@@ -2739,6 +2812,9 @@ function shutdown() {
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
 if (process.platform === 'win32') { process.on('SIGBREAK', shutdown); process.on('SIGHUP', shutdown); }
+// started by the desktop app (desktop/main.js): asked to stop over the message channel, since Windows sends a child process no
+// signal it could save on
+if (process.send) process.on('message', m => { if (m && m.type === 'shutdown') shutdown(); });
 
 // VTT_HOST=127.0.0.1 when a web server in front (Caddy, nginx) passes requests on: then nothing else can reach the port
 try { library(); } catch (e) { console.log('The sound library: ' + e.message); }   // (and every campaign's sounds into it)

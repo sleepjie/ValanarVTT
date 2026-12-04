@@ -1,20 +1,40 @@
-The pictures in gameicons.js come from game-icons.net (https://game-icons.net), by
-  badges: 3 icons
-  carl-olsen: 3 icons
-  caro-asercion: 2 icons
-  cathelineau: 1 icons
-  darkzaitzev: 1 icons
-  delapouite: 129 icons
-  faithtoken: 1 icons
-  felbrigg: 1 icons
+The pictures in gameicons.js and gameicons-all.js come from game-icons.net (https://game-icons.net), by
+  andymeneely: 2 icons
+  aussiesim: 52 icons
+  badges: 45 icons
+  carl-olsen: 6 icons
+  caro-asercion: 126 icons
+  cathelineau: 29 icons
+  catsu: 1 icons
+  darkzaitzev: 28 icons
+  delapouite: 2010 icons
+  faithtoken: 9 icons
+  felbrigg: 5 icons
+  generalace135: 2 icons
+  guard13007: 3 icons
+  heavenly-dog: 2 icons
+  irongamer: 1 icons
   john-colburn: 1 icons
-  lorc: 207 icons
-  lucasms: 3 icons
-  pierre-leducq: 2 icons
-  sbed: 5 icons
-  seregacthtuf: 1 icons
-  skoll: 14 icons
-  willdabeast: 3 icons
-  zeromancer: 1 icons
+  john-redman: 1 icons
+  kier-heyl: 3 icons
+  lorc: 1429 icons
+  lord-berandas: 10 icons
+  lucasms: 4 icons
+  pepijn-poolman: 1 icons
+  pierre-leducq: 3 icons
+  priorblue: 7 icons
+  quoting: 12 icons
+  rihlsul: 3 icons
+  sbed: 85 icons
+  seregacthtuf: 5 icons
+  skoll: 154 icons
+  sparker: 1 icons
+  spencerdub: 1 icons
+  starseeker: 1 icons
+  various-artists: 2 icons
+  viscious-speed: 121 icons
+  willdabeast: 7 icons
+  zajkonur: 2 icons
+  zeromancer: 2 icons
 and are available under the Creative Commons Attribution 3.0 Unported licence
 (https://creativecommons.org/licenses/by/3.0/). They are used unchanged apart from colour.

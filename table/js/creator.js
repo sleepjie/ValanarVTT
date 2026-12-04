@@ -48,17 +48,22 @@ V.openCreator = async function () {
   const sheets = Object.entries(state.camp.sheets || {}).filter(([k]) => /^dnd5e/.test(k));
   if (!sheets.length) return V.toast('The character creator makes D&D 5e characters, and this campaign has no 5e sheet', true);
   try { await V.loadFeatures(); } catch (e) { return V.toast('Couldn’t load the features: ' + e.message, true); }
-  const all = V.allFeatures();
-
-  const races = [...new Set(all.filter(f => f.kind === 'race').flatMap(f => f.races || []))].sort();
-  const classes = [...new Set(all.filter(f => f.kind === 'class' && f.cls).map(f => f.cls))].sort();
+  // the rules: 2014 or 2024 (the campaign's, unless picked on the first step); everything below comes from that edition
+  let ed = V.edition ? V.edition() : '2014';
+  let all, races, classes, feats, bgs;
+  const useEdition = () => {
+    all = V.allFeatures(ed);
+    races = [...new Set(all.filter(f => f.kind === 'race').flatMap(f => f.races || []))].sort();
+    classes = [...new Set(all.filter(f => f.kind === 'class' && f.cls).map(f => f.cls))].sort();
+    feats = all.filter(f => f.kind === 'feat' && !f.parent);
+    bgs = all.filter(f => f.kind === 'background').sort((a, b) => a.name.localeCompare(b.name));
+  };
+  useEdition();
   const subsOf = cls => {
     const m = new Map();
     for (const f of all) if (f.kind === 'class' && f.cls === cls && f.sub && !f.parent) m.set(f.sub, Math.min(m.get(f.sub) || 99, f.level || 3));
     return [...m].sort((a, b) => a[0].localeCompare(b[0]));
   };
-  const feats = all.filter(f => f.kind === 'feat' && !f.parent);
-  const bgs = all.filter(f => f.kind === 'background').sort((a, b) => a.name.localeCompare(b.name));
   // a background's feat ("Magic Initiate (Cleric)" is the Magic Initiate card)
   const bgFeat = bg => { const n = String(bg.feat || '').toLowerCase(); return feats.find(f => f.name.toLowerCase() === n) || feats.find(f => f.name.toLowerCase() === n.replace(/\s*\(.*\)\s*$/, '')); };
   const pickBg = name => {
@@ -108,7 +113,7 @@ V.openCreator = async function () {
   };
   const subLevel = () => { const s = subsOf(c.cls).find(([n]) => n === c.sub); return s ? s[1] : 3; };
   const gained = () => {
-    const fs = V.featuresFor({ class: c.cls, base_level: c.level, subclass: c.sub && c.level >= subLevel() ? c.sub : '', race: c.race });
+    const fs = V.featuresFor({ class: c.cls, base_level: c.level, subclass: c.sub && c.level >= subLevel() ? c.sub : '', race: c.race }, ed);
     const seen = new Map();
     for (const f of fs) {
       if (/^(ability score improvement|epic boon)$/i.test(f.name) || / Subclass$/.test(f.name)) continue;
@@ -165,7 +170,19 @@ V.openCreator = async function () {
     const nm = h('input', { value: c.name, placeholder: 'Their name', style: 'width:100%', oninput: e => { c.name = e.target.value; } });
     setTimeout(() => nm.focus(), 0);
     const lv = h('select', { class: 'cc-level', onchange: e => { c.level = +e.target.value; fillAsi(); draw(); } }, ...Array.from({ length: 20 }, (_, i) => h('option', { value: i + 1, selected: c.level === i + 1 || null }, `Level ${i + 1}`)));
-    return [h('div', { class: 'row', style: 'gap:12px;align-items:end' }, h('div', { style: 'flex:1' }, h('label', null, 'Name'), nm), h('div', null, h('label', null, 'Starting level'), lv)),
+    const edSeg = h('div', { class: 'seg cc-ed', title: '2014: the SRD 5.1 and its books (PHB 2014, Xanathar’s, Tasha’s…). 2024: the 2024 Player’s Handbook and the books since.' },
+      ...['2014', '2024'].map(k => h('button', { class: ed === k ? 'on' : null, onclick: () => {
+        if (ed === k) return; ed = k; useEdition();
+        // what this edition hasn't got goes
+        if (!races.includes(c.race)) c.race = '';
+        if (!classes.includes(c.cls)) { c.cls = classes.includes('Fighter') ? 'Fighter' : classes[0] || ''; c.sub = ''; }
+        if (c.sub && !subsOf(c.cls).some(([n]) => n === c.sub)) c.sub = '';
+        if (c.feat && !feats.some(f => f.id === c.feat)) c.feat = '';
+        if (c.background && !bgs.some(b => b.name === c.background)) c.background = '';
+        for (const l of Object.keys(c.asi)) if (c.asi[l].type === 'feat' && !feats.some(f => f.id === c.asi[l].feat)) delete c.asi[l];
+        draw(); } }, k + ' rules')));
+    return [h('label', null, 'Rules'), edSeg,
+      h('div', { class: 'row', style: 'gap:12px;align-items:end;margin-top:12px' }, h('div', { style: 'flex:1' }, h('label', null, 'Name'), nm), h('div', null, h('label', null, 'Starting level'), lv)),
       c.level > 1 ? h('p', { class: 'muted small' }, `Starting at level ${c.level}: their class features up to ${c.level} go on the sheet, and you choose each Ability Score Improvement (or feat) on the Level-ups step.`) : null,
       h('label', null, 'Background'), bgs.length
         ? h('select', { style: 'width:100%', onchange: e => { pickBg(e.target.value); draw(); } }, h('option', { value: '' }, '(none)'),

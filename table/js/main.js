@@ -60,7 +60,7 @@ function watchLoading() {
     $('#logout').hidden = false; $('#logout').textContent = 'Log in'; $('#logout').classList.add('primary');
     $('#logout').onclick = () => { location.href = loginHref(); };
   } else {
-    $('#me').replaceChildren(h('b', null, me.user.name), me.user.role === 'gm' ? ' · GM' : '');
+    drawMe();
     $('#logout').hidden = me.local && me.localNoLogin && me.user.role === 'gm';
     $('#logout').onclick = async () => { await V.api('/api/logout', { method: 'POST' }); location.href = '/table/'; };
   }
@@ -88,7 +88,7 @@ async function showCampaigns() {
   const year = h('input', { type: 'number', value: now ? now.year : 1, style: 'width:96px', required: true, title: 'The year the campaign starts in' });
   const month = h('select', null, ...(cal ? cal.cal.months : [{ name: '—' }]).map((m, i) => h('option', { value: i, selected: now && i === now.month || null }, m.name)));
   const day = h('input', { type: 'number', min: 1, max: 400, value: now ? now.day : 1, style: 'width:64px', title: 'Day of the month' });
-  let mode = '5e';
+  let mode = (window.desktop && window.desktop.rules === '2d6') ? '2d6' : '5e';   // (the desktop app's main menu picks the rules for new campaigns)
   const seg = h('div', { class: 'seg', style: 'width:160px' });
   const drawSeg = () => seg.replaceChildren(...[['5e', 'D&D 5e'], ['2d6', '2D6']].map(([k, l]) => h('button', { type: 'button', class: mode === k ? 'on' : null, onclick: () => { mode = k; drawSeg(); } }, l)));
   drawSeg();
@@ -112,6 +112,20 @@ async function showCampaigns() {
       h('div', { class: 'row' }, h('button', { class: 'btn primary' }, 'New campaign')))) : null));
 }
 
+// you, in the top bar: your colour and name; a click opens your menu (hours played, rejoin as a player or the GM, log out)
+function drawMe() {
+  const u = state.me; if (!u || u.guest || !window.VUI) return;
+  VUI.userChip($('#me'), { name: u.name, color: u.color, pic: u.pic, tag: V.asPlayer ? 'Playing' : u.role === 'gm' ? 'GM' : null,
+    title: 'You: your name and picture, hours played, rejoin as a player or the GM, log out',
+    onProfile: nu => { state.me = Object.assign({}, state.me, { name: nu.name, pic: nu.pic }); V.toast('Saved: you’re ' + nu.name + ' everywhere now'); },
+    menu: () => {
+      const played = document.getElementById('played'), rb = document.getElementById('roleBtn'), lo = $('#logout');
+      return { sub: V.asPlayer ? 'A GM, playing as a player here' : state.me.role === 'gm' ? 'Game master' : 'Player',
+        lines: played && played.textContent ? [['clock', played.textContent, played.title]] : [],
+        items: [rb ? { icon: 'swap', label: rb.textContent, title: rb.title, onClick: () => rb.click() } : null,
+          lo && !lo.hidden ? { icon: 'out', label: 'Log out', onClick: () => lo.click() } : null] };
+    } });
+}
 function start(cid) {
   watchLoading();
   $('#campaigns').hidden = true;
@@ -123,7 +137,7 @@ function start(cid) {
     if (V.asPlayer) { state.me = Object.assign({}, state.me, { role: 'player', realRole: 'gm' }); document.body.classList.remove('is-gm'); document.body.classList.add('as-player'); }
     const swap = h('button', { id: 'roleBtn', class: 'chip sm' + (V.asPlayer ? ' on' : ''), title: V.asPlayer ? 'You’re at this table as a player. Rejoin as the GM.' : 'Rejoin this table as a player: see and do only what a player would (your account stays a GM’s)',
       onclick: () => { V.store.set('vtt-play-' + cid, !V.asPlayer); location.reload(); } }, V.asPlayer ? 'Rejoin as GM' : 'Rejoin as player');
-    $('#me').replaceChildren(h('b', null, state.me.name), V.asPlayer ? ' · playing' : ' · GM');
+    drawMe();
     $('#me').after(swap);
   }
   for (const b of V.$$('#tools [data-tool]')) { b.innerHTML = ICONS[b.dataset.tool]; b.addEventListener('click', () => V.setTool(b.dataset.tool)); }
@@ -185,6 +199,10 @@ on('scene', renderEmpty); on('meta', renderEmpty);
 const sideOpen = on => { document.body.classList.toggle('side-closed', !on); V.store.set('vtt-side-open', on); };
 if (V.store.get('vtt-side-open', true) === false || matchMedia('(max-width: 700px)').matches) document.body.classList.add('side-closed');   // (on a phone the map comes first)
 $('#sideBtn').onclick = () => sideOpen(document.body.classList.contains('side-closed'));
+// and a handle on its edge, to fold it away and to bring it back (the same as the button and the \ key)
+{ const tab = h('button', { id: 'sideFold', title: 'Fold the side bar away, or bring it back (\\)', 'aria-label': 'Side bar', onclick: () => sideOpen(document.body.classList.contains('side-closed')) });
+  tab.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>';
+  $('#app').append(tab); }
 document.addEventListener('keydown', e => { if (e.key === '\\' && !V.isTyping() && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); sideOpen(document.body.classList.contains('side-closed')); } });
 // full screen: the whole table (the map, wiki and the rest open inside it, so it stays full screen)
 const fsBtn = document.getElementById('fsBtn');
@@ -199,8 +217,8 @@ function renderHere() {
   const online = new Set(c.online), people = (c.members || []).slice().sort((a, b) => (b.role === 'gm') - (a.role === 'gm') || a.name.localeCompare(b.name));
   // only who's actually here, side by side
   const here = people.filter(u => online.has(u.id));
-  box.replaceChildren(...here.map(u => h('span', { class: 'herep on', style: `--c:${u.color || '#8a8f98'}`,
-    title: `${u.name}${u.role === 'gm' ? ' (GM)' : ''}: at the table` }, V.initials(u.name))));
+  box.replaceChildren(...here.map(u => h('span', { class: 'herep on' + (u.pic ? ' pic' : ''), style: `--c:${u.color || '#8a8f98'}` + (u.pic ? `;background-image:url("${u.pic}")` : ''),
+    title: `${u.name}${u.role === 'gm' ? ' (GM)' : ''}: at the table` }, u.pic ? '' : V.initials(u.name))));
   box.title = `${here.length} of ${people.length} at the table`;
   if (wasOnline) for (const u of people) {
     if (u.id === (state.me && state.me.id)) continue;
@@ -216,7 +234,7 @@ on('meta', () => {
   state.me = Object.assign({}, state.me, { role: 'player', realRole: 'gm', here: 'player' });
   document.body.classList.remove('is-gm');
   const rb = document.getElementById('roleBtn'); if (rb) rb.remove();
-  $('#me').replaceChildren(h('b', null, state.me.name));
+  drawMe();
   V.emit('me');
   if (V.renderScene && state.scene) V.renderScene();
 });

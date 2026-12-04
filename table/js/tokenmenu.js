@@ -15,6 +15,8 @@ const PATHS = {
   frame: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><circle cx="12" cy="12" r="4"/>',
   eye: '<path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   eyeoff: '<path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M3.5 3.5l17 17"/>',
+  unknown: '<circle cx="12" cy="12" r="9"/><path d="M9.4 9.3a2.7 2.7 0 0 1 5.2 1c0 1.9-2.6 2.3-2.6 4"/><path d="M12 17.6v.4"/>',
+  flip: '<path d="M12 3v18" stroke-dasharray="2 2.2"/><path d="M9 7 4 12l5 5z"/><path d="M15 7l5 5-5 5z" fill="currentColor" fill-opacity=".3"/>',
   layers: '<path d="M12 3.5l9 4.8-9 4.8-9-4.8z"/><path d="M3 12.5l9 4.8 9-4.8M3 16.5l9 4.8 9-4.8"/>',
   copy: '<rect x="9" y="9" width="11.5" height="11.5" rx="2"/><path d="M5.5 15H4.5a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1H14a1 1 0 0 1 1 1v1"/>',
   trash: '<path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13.5h9l1-13.5M10 11v6M14 11v6"/>',
@@ -30,9 +32,26 @@ const PATHS = {
   ring: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="5.5" stroke-opacity=".5"/>',
   bare: '<path d="M8 20.5l1.5-6-2-4 2-5.5h5l2 5.5-2 4 1.5 6"/><circle cx="12" cy="3.6" r="1.6"/>',
   pixel: '<path d="M4 4h5v5H4zM9 9h6v6H9zM15 15h5v5h-5zM15 4h5v5h-5zM4 15h5v5H4z" />',
+  // (for the panels' buttons)
+  scene: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 16l5-5 4 4 3-3 6 6"/><circle cx="15.5" cy="9" r="1.6"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.8 5.6 3.8 9s-1.2 6.4-3.8 9c-2.6-2.6-3.8-5.6-3.8-9S9.4 5.6 12 3z"/>',
+  import: '<path d="M12 3.5v11M7.5 10l4.5 4.5 4.5-4.5"/><path d="M4 15.5v3.5a1.5 1.5 0 0 0 1.5 1.5h13a1.5 1.5 0 0 0 1.5-1.5v-3.5"/>',
+  folderplus: '<path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h5l2 2.2h8A1.5 1.5 0 0 1 21 9.7v8.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/><path d="M12 11.5v5M9.5 14h5"/>',
+  userplus: '<circle cx="10" cy="8.5" r="3.6"/><path d="M3.5 19.5c.8-3.5 3.5-5.4 6.5-5.4 1.4 0 2.7.4 3.8 1.1M18 13v6M15 16h6"/>',
+  crown: '<path d="M4 17.5 3 7.5l5 4 4-6.5 4 6.5 5-4-1 10z"/><path d="M4.5 20.5h15"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  usersgo: '<circle cx="8.5" cy="8.5" r="3"/><path d="M3 18.5c.7-3 2.8-4.6 5.5-4.6s4.8 1.6 5.5 4.6"/><path d="M15 9h6M18.5 6.5 21 9l-2.5 2.5"/>',
+  newcard: '<rect x="5" y="2.5" width="14" height="19" rx="2"/><path d="M12 8.5v7M8.5 12h7"/>',
+  link: '<path d="M10 14a4 4 0 0 0 5.7 0l3.3-3.3a4 4 0 0 0-5.7-5.7l-1.2 1.2"/><path d="M14 10a4 4 0 0 0-5.7 0L5 13.3A4 4 0 0 0 10.7 19l1.2-1.2"/>',
 };
 const icon = (k, cls) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'ic' + (cls ? ' ' + cls : '')); s.innerHTML = PATHS[k] || ''; return s; };
 V.icon = icon;
+// a button with an icon: with its words beside it, or (label null) the icon alone, its words as its tooltip
+V.ib = (k, label, props) => {
+  props = Object.assign({}, props || {}); const cls = (props.class || 'btn') + ' wi' + (label == null ? ' io' : '');
+  if (label == null && props.title && !props['aria-label']) props['aria-label'] = props.title;
+  return h('button', Object.assign(props, { class: cls }), icon(k), label == null ? null : label);
+};
 
 let hud = null;                  // { el, id, pop, rect, opts }
 const close = () => { if (hud) { hud.el.remove(); hud = null; } };
@@ -98,12 +117,15 @@ function render() {
       close();
     }) : null,
     mine ? btn('flame', 'Light', () => togglePop('light'), { pop: 'light', on: t.light && (t.light.dim > 0 || t.light.bright > 0) }) : null,
+    mine ? btn('flip', 'Flip it (face the other way)', () => setAll(tt => ({ flip: !tt.flip })), { on: !!t.flip }) : null,
   ].filter(Boolean);
   // ── right column
   const right = [
     mine && !t.item ? btn('status', 'Conditions', () => togglePop('cond'), { pop: 'cond', on: (t.conditions || []).length > 0 }) : null,
     gm ? btn('frame', 'Look: ring, picture size, pixel art', () => togglePop('look'), { pop: 'look' }) : null,
     gm ? btn(t.layer === 'gm' ? 'eyeoff' : 'eye', t.layer === 'gm' ? 'Hidden from players: show it' : 'Hide from players (GM layer)', () => setAll(tt => ({ layer: t.layer === 'gm' ? 'tokens' : 'gm' })), { on: t.layer === 'gm' }) : null,
+    gm && !t.prop ? btn('unknown', t.known === false ? 'Unknown to players: they see its name as ???. Click to make it known' : 'Known to players: click to hide its name (they’ll see ???)',
+      () => setAll(() => ({ known: t.known === false })), { on: t.known === false }) : null,
     gm && !hud.opts.world ? btn('layers', 'Order and layer: to front / to back, map, token or GM layer', () => togglePop('order'), { pop: 'order' }) : null,
     gm ? btn('copy', 'Copy it beside', () => { close(); const c = Object.assign({}, t); delete c.id; delete c._i; c.x += V.grid().size || 70; V.op({ t: 'token.create', scene: state.scene.id, token: c }); }) : null,
     gm ? btn('trash', 'Delete', () => { close(); const ids = state.sel.has(id) ? [...state.sel] : [id]; const ops = ids.map(x => ({ t: 'token.delete', scene: state.scene.id, id: x })); V.op(ops.length === 1 ? ops[0] : { t: 'batch', ops }); }, { danger: true }) : null,

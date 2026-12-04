@@ -1,0 +1,79 @@
+/* VOICE: a mapmaker's workbench, quiet and practical, the map does the talking
+   IDEA: a surveyor's field case: a slate of tiles beside a dark table where the land is laid out
+   PICTURE: the isometric map itself, edge to edge, lit against the black of the void
+   COLOUR and TYPE: moss green and lichen on charcoal; Alegreya Sans and its small caps
+   LAYOUT: toolbar on top, tile case at the left, the map filling the rest; stacked on phones */
+:root{color-scheme:light dark;--bg:light-dark(#eef0e6,#111310);--panel:light-dark(#f8f9f2,#191c17);--panel2:light-dark(#e3e7d6,#22271f);--ink:light-dark(#1d2117,#e6eadb);--soft:light-dark(#5b6450,#9aa38d);--line:light-dark(#cdd3bf,#30372b);--moss:light-dark(color-mix(in srgb,var(--acc,#c9a45c) 70%,#000),var(--acc,#c9a45c));--mossink:light-dark(#fff,#16130a)}
+/* (the accent: the colour each person picked for the site and the table, set from the page's head; gold if none) */
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 'Alegreya Sans',system-ui,sans-serif;overflow:hidden;display:grid;grid-template-rows:auto 1fr auto;grid-template-columns:300px minmax(0,1fr);grid-template-areas:"top top" "side map" "side foot"}
+header{grid-area:top;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+h1{font:700 21px/1 'Alegreya Sans SC',serif;margin:0 10px 0 2px;letter-spacing:.01em}
+h1 b{color:var(--moss)}
+.grow{flex:1}
+button,select,input{font:inherit;color:inherit}
+.btn{min-height:38px;padding:6px 12px;border-radius:7px;border:1px solid var(--line);background:var(--panel2);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.btn:hover{border-color:var(--moss)}.btn:focus-visible,.sw:focus-visible,.pal button:focus-visible{outline:2px solid var(--moss);outline-offset:2px}
+.btn.on{background:var(--moss);color:var(--mossink);border-color:var(--moss)}
+.btn.main{background:var(--moss);color:var(--mossink);border-color:var(--moss);font-weight:700}
+.btn:disabled{opacity:.45;cursor:default}
+aside{grid-area:side;background:var(--panel);border-right:1px solid var(--line);overflow:auto;padding:10px 12px 18px}
+.tabs{display:flex;gap:4px;margin-bottom:10px}.tabs .btn{flex:1;justify-content:center}
+h2{font:700 13px/1.2 'Alegreya Sans SC',serif;color:var(--soft);margin:14px 0 6px;letter-spacing:.02em}
+.sws{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.sw{border:1px solid var(--line);background:var(--panel2);border-radius:8px;padding:4px 2px 3px;cursor:pointer;display:flex;flex-direction:column;align-items:center;font-size:12.5px;gap:2px}
+.sw.on,.pal button.on{border-color:var(--moss);box-shadow:0 0 0 2px var(--moss) inset}
+.sw canvas{width:56px;height:34px}
+.pal{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.pal button{aspect-ratio:1;border:1px solid var(--line);background:var(--panel2);border-radius:8px;padding:2px;cursor:pointer;display:grid;place-items:center}
+.pal canvas{width:100%;height:100%}
+details.cat{border-top:1px solid var(--line);margin-top:6px}
+details.cat summary{cursor:pointer;list-style:none;padding:8px 0 4px;font:700 13px/1.2 'Alegreya Sans SC',serif;color:var(--soft)}
+details.cat summary::before{content:'▸ ';}details.cat[open] summary::before{content:'▾ '}
+.row{display:flex;align-items:center;gap:8px;margin:8px 0;flex-wrap:wrap}
+.row label{min-width:72px;color:var(--soft)}
+.row input[type=range]{flex:1}
+select,input[type=text]{min-height:38px;border:1px solid var(--line);background:var(--panel2);border-radius:7px;padding:4px 8px;font-size:16px}
+input[type=text]{width:130px}
+main{grid-area:map;position:relative;background:#000;overflow:hidden;touch-action:none}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+#cv.pan{cursor:grab}#cv.panning{cursor:grabbing}
+.hud{position:absolute;left:10px;bottom:10px;display:flex;gap:6px;flex-wrap:wrap}
+.hud .btn{background:rgba(20,24,18,.82);color:#e6eadb;border-color:#3a4334;min-height:36px}
+.tip{position:absolute;right:10px;top:10px;max-width:280px;background:rgba(20,24,18,.86);color:#e6eadb;border:1px solid #3a4334;border-radius:8px;padding:8px 10px;font-size:13.5px}
+footer{grid-area:foot;display:flex;gap:12px;flex-wrap:wrap;align-items:center;padding:5px 12px;font-size:13px;color:var(--soft);background:var(--panel);border-top:1px solid var(--line)}
+footer a{color:var(--moss)}
+.note{font-size:13px;color:var(--soft);margin:6px 0}
+#credwrap{position:relative}#credwrap summary{cursor:pointer;color:var(--moss)}#credits{position:absolute;right:0;bottom:calc(100% + 8px);width:min(420px,90vw);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;line-height:1.6;box-shadow:0 6px 24px rgba(0,0,0,.25);z-index:5}#credits div{margin:2px 0}
+
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--panel2)}
+.seg button{border:0;background:none;padding:7px 12px;min-height:38px;cursor:pointer;font:inherit;color:var(--soft)}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button.on{background:var(--moss);color:var(--mossink);font-weight:700}
+.seg button:disabled{opacity:.45;cursor:default}
+.seg button:focus-visible{outline:2px solid var(--moss);outline-offset:-2px}
+#ask{position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:20;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;box-shadow:0 10px 32px rgba(0,0,0,.35);width:min(520px,92vw)}
+#ask p{margin:0 0 8px}
+#search{width:100%;min-height:36px;margin:8px 0 2px}
+#toast{position:fixed;left:50%;bottom:46px;transform:translateX(-50%);background:#22271f;color:#eef2e2;border:1px solid #3a4334;padding:8px 14px;border-radius:8px;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.on{opacity:1}
+.embed-only{display:none}body.embed .embed-only{display:inline-flex}body.embed .solo-only{display:none}
+@media (prefers-reduced-motion:reduce){#toast{transition:none}}
+@media(max-width:760px){body{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) 42vh auto;grid-template-areas:"top" "map" "side" "foot"}aside{border-right:0;border-top:1px solid var(--line)}.pal{grid-template-columns:repeat(6,minmax(0,1fr))}.sws{grid-template-columns:repeat(5,minmax(0,1fr))}.tip{display:none}}
+/* the top-down side (topdown.html): floors as texture swatches, furniture as pictures */
+.tsw{display:block;width:56px;height:34px;border-radius:5px;background-size:cover;background-position:center;box-shadow:inset 0 0 0 1px rgba(0,0,0,.25)}
+.pal img{width:100%;height:100%;object-fit:contain;image-rendering:auto}
+.dk{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0}.dk .btn{min-height:32px;padding:4px 9px;font-size:13.5px}
+.chk{display:flex;align-items:center;gap:8px;margin:6px 0;color:var(--ink)}.chk input{width:18px;height:18px;accent-color:var(--moss)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:6px}.two select,.two input{width:100%}
+#genfo{font-size:13.5px;color:var(--soft);margin:6px 0}
+main.top{background:#0c0b0a}
+#season{width:auto;max-width:230px}
+/* the tools: an icon over each name */
+#tools .sw{display:grid;justify-items:center;gap:3px;padding:7px 2px!important;font-size:12.5px}
+#tools .sw .tic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#tools .sw.on .tic{color:var(--moss)}
+header .btn .tic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;margin-right:5px;vertical-align:-3px}

@@ -1,0 +1,73 @@
+{
+  "name": "valanar-vtt-desktop",
+  "productName": "Valanar VTT",
+  "version": "0.1.0",
+  "description": "The desktop app: the world atlas, wiki and virtual tabletop, with its server built in",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win --x64",
+    "dist:dir": "electron-builder --win --x64 --dir"
+  },
+  "devDependencies": {
+    "electron": "^39.0.0",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "net.valanar.vtt",
+    "productName": "Valanar VTT",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "starting.html",
+      "menu.html",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "..",
+        "to": "site",
+        "filter": [
+          "index.html",
+          "mapinfo.js",
+          "app/**",
+          "table/**",
+          "server/**",
+          "icons/**",
+          "leaflet/**",
+          "lib/**",
+          "data/**",
+          "tiles/**",
+          "LICENSE",
+          "THIRD-PARTY-NOTICES.md",
+          "!desktop/**",
+          "!vtt-data*/**",
+          "!**/*.psd",
+          "!tools/**",
+          "!deploy/**"
+        ]
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Valanar VTT",
+      "runAfterFinish": true
+    }
+  }
+}

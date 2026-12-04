@@ -155,7 +155,7 @@ function rollAttack(ch, at) {
     .catch(e => V.toast(e.message, true));
 }
 function srdSpell(name) {
-  const all = V.allSpells ? V.allSpells() : [];
+  const all = V.allSpells ? V.allSpells('all') : [];
   const n = name.toLowerCase();
   return all.find(s => s.name.toLowerCase() === n) || null;
 }

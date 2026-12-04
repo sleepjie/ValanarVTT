@@ -213,7 +213,7 @@ function drawTokens() {
     seen.add(t.id);
     const sl = slot.get(t.id), off = sl ? fanOffset(sl.i, sl.n, sl.r) : null;
     const owner = (t.owners || []).map(V.member).filter(Boolean)[0];
-    const html = `<div class="pic" style="--c:${owner ? owner.color : t.color || '#c9a45c'};${t.img ? `background-image:url('${String(t.img).replace(/['"()\\]/g, encodeURIComponent)}')` : `background-color:${t.color || '#555'}`}">${t.img ? '' : V.initials(t.name)}</div>${t.nameShown !== false || V.canControl(t) ? `<div class="nm">${String(t.name).replace(/[<&>"]/g, c => ({ '<': '&lt;', '&': '&amp;', '>': '&gt;', '"': '&quot;' })[c])}</div>` : ''}`;
+    const html = `<div class="pic" style="--c:${owner ? owner.color : t.color || '#c9a45c'};${t.img ? `background-image:url('${String(t.img).replace(/['"()\\]/g, encodeURIComponent)}')` : `background-color:${t.color || '#555'}`}">${t.img ? '' : V.initials(t.name)}</div>${t.nameShown !== false || V.canControl(t) ? `<div class="nm">${String(t.name).replace(/[<&>"]/g, c => ({ '<': '&lt;', '&': '&amp;', '>': '&gt;', '"': '&quot;' })[c])}${t.known === false && V.isGM() ? ' <i title="The players see ???">(???)</i>' : ''}</div>` : ''}`;
     const sig = html + (t.layer || '') + V.canControl(t) + (off ? off.join(',') : '');
     let mk = markers.get(t.id);
     if (mk && mk._sig !== sig) { layer.removeLayer(mk); mk = null; }
@@ -626,11 +626,39 @@ function renderEditSwitch() {
   editSw.querySelector('.lbl').textContent = worldScene() && state.scene.meta.atlas ? 'Edit this map' : 'Edit map';
   for (const f of [F.scene, F.site]) { const a = apiOf(f); if (a && a.editMode && a !== A) a.setEditMode(false); }
 }
+// A place with its own map (a town plan from Files, or a version of the world map): the GM takes the table there. It's
+// a scene of its own, made the first time (scene.place: the place's id, so the next time finds it) and named after the
+// place; the players are moved onto it and the GM goes with them. (Players only get “View map”: a look of their own.)
+const TABLE_HOOK = {
+  get gm() { return V.isGM(); },
+  async goToPlace(pl) {
+    if (!V.isGM() || !pl || !pl.map) return;
+    try {
+      const c = state.camp || {}, mp = pl.map;
+      let sid = ((c.scenes || []).find(s => s.place === pl.id) || {}).id;
+      if (!sid) {
+        let meta;
+        if (mp.kind === 'atlas') meta = { name: pl.name, kind: 'world', atlas: mp.id, place: pl.id };
+        else {
+          const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('That map’s picture couldn’t be loaded')); i.src = mp.url; });
+          meta = { name: pl.name, image: { url: mp.url, w: img.naturalWidth, h: img.naturalHeight }, grid: { type: 'none' }, place: pl.id };
+        }
+        const r = await V.op({ t: 'scene.create', scene: meta });
+        sid = r && r.op && r.op.scene && r.op.scene.id;
+        if (!sid) throw new Error('The scene couldn’t be made');
+      }
+      if (c.playerScene !== sid) await V.op({ t: 'campaign.update', patch: { playerScene: sid } });
+      V.viewScene(sid);
+      V.toast(`The table is at ${pl.name}. The world map is still in Scenes, to go back.`);
+    } catch (err) { V.toast(err.message, true); }
+  }
+};
 window.addEventListener('message', e => {
   if (e.origin !== location.origin || !e.data) return;
   const f = [F.scene, F.site].find(x => x && e.source === x.contentWindow); if (!f) return;
   if (e.data.t === 'mapReady') {
     f._ready = true; f._fresh = false;
+    try { f.contentWindow.VALANAR_TABLE = TABLE_HOOK; } catch (err) { /* not reachable */ }   // the place cards' “Take the table there”
     if (f === F.site) { f.classList.remove('warming'); f.hidden = !local; }   // loaded at full size out of sight: put away now
     if (f === F.site && local) update();   // a tab picked while it loaded
     if (f === F.scene) { resetScene(); f._ready = true; hookDrops(); hookFogTools(); pushClock(f); drawTokens(); drawFog(); restrictView(); applyTool(); drawJourneys(); drawAmb(); }

@@ -100,29 +100,68 @@ const SCHOOLS = { abjuration: ['#d6ecff', '#4f8fd6', '#123056'], conjuration: ['
   enchantment: ['#ffd6ef', '#d0569c', '#4e1036'], evocation: ['#ffd9b0', '#e2582c', '#5a1406'], illusion: ['#ecd6ff', '#9a5ad6', '#2e1050'],
   necromancy: ['#d8f0c0', '#6c9a48', '#1a2a10'], transmutation: ['#c8f5ea', '#2fa58c', '#0a3a30'] };
 V.SPELL_SCHOOLS = SCHOOLS;
-const PALETTES = Object.assign({ metal: ['#ffffff', '#b8bcc2', '#545a62'], warm: ['#fbecc4', '#c9984c', '#5e3c16'], blood: ['#ffc4b8', '#d0342c', '#4e0a08'] },
+const PALETTES = Object.assign({ metal: ['#ffffff', '#b8bcc2', '#545a62'], warm: ['#fbecc4', '#c9984c', '#5e3c16'], blood: ['#ffc4b8', '#d0342c', '#4e0a08'],
+  gold: ['#fff4c0', '#e0aa3a', '#6a420c'], paper: ['#fffaf0', '#e2cf9e', '#7a5e32'], herb: ['#e0f5c0', '#6fa840', '#1e3a10'], wood: ['#f0c890', '#9a6232', '#3e220c'],
+  leather: ['#e8c09a', '#a06838', '#3e2210'] },
   Object.fromEntries(Object.entries(GEMS).map(([k, v]) => ['r-' + k.replace(' ', '-'), v])),
   Object.fromEntries(Object.entries(SCHOOLS).map(([k, v]) => ['s-' + k, v])));
 const grad = k => { const [a, b, c] = PALETTES[k] || PALETTES.warm; return `<linearGradient id="gi-${k}" x1="0" y1="0" x2=".6" y2="1"><stop offset="0" stop-color="${a}"/><stop offset=".5" stop-color="${b}"/><stop offset="1" stop-color="${c}"/></linearGradient>`; };
 host.innerHTML = host.innerHTML.replace('</defs>', Object.keys(PALETTES).map(grad).join('') + '</defs>');
 const GI = () => window.GAME_ICONS || {};
-V.hasGameIcon = name => !!GI()[name];
-V.gameIconNames = () => Object.keys(GI());
-const paletteOf = it => it.gi === 'health-potion' ? 'blood' : it.school ? 's-' + it.school : it.rarity && it.rarity !== 'mundane' ? 'r-' + it.rarity.replace(' ', '-') : it.kind === 'weapon' || it.kind === 'armor' ? 'metal' : 'warm';
-const giInner = (name, pal) => (GI()[name] || GI().sparkles || []).map(d => `<path d="${d}" fill="url(#gi-${pal})" stroke="#14110d" stroke-width="16" stroke-linejoin="round" paint-order="stroke"/>`).join('');
+V.hasGameIcon = name => !!(GI()[name] || (window.GAME_ICONS_ALL || {})[name]);
+V.gameIconNames = () => Object.keys(window.GAME_ICONS_ALL || GI());
+V.gameIconPaths = name => pathsOf(name);
+// the whole set (a few MB), for the card editor's picture picker
+let allP = null;
+V.loadAllGameIcons = () => allP || (allP = new Promise((ok, bad) => { if (window.GAME_ICONS_ALL) return ok(); const sc = document.createElement('script'); sc.src = '/table/data/gameicons-all.js'; sc.onload = () => ok(); sc.onerror = () => { allP = null; bad(new Error('The pictures didn’t load')); }; document.head.append(sc); }));
+// the picture for a card that has none chosen: the same rules the SRD cards were given theirs by (tools/gameicons_rules.py)
+V.itemIconName = function (it) {
+  if (it.gi && pathsOf(it.gi, it)) return it.gi;
+  if (it.school) return V.spellIconName(it);
+  const R = window.GAME_ICON_RULES || {}, n = String(it.name || '').toLowerCase();
+  for (const [p, i] of R.item || []) if (GI()[i] && new RegExp(p).test(n)) return i;
+  const k = (R.itemKind || {})[it.kind];
+  return k && GI()[k] ? k : 'sparkles';
+};
+// what colour a picture is painted: a spell its school's; a magic item its rarity's; then by what the thing is made of
+const PAPER = /scroll|book|letter|map|parchment|paper|tome|journal|card|ink/, WOOD = /bow|club|staff|quarterstaff|torch|barrel|chest|crate|ladder|pole|cart|boat|wagon|log|plank|arrow|bolt/,
+  HERB = /herb|leaf|plant|food|ration|bread|meat|apple|berr|mushroom|flower|seed|nut|grain|fruit/, GOLD = /coin|gold|crown|ring|amulet|necklace|jewel|gem|goblet|chalice|idol|treasure|trinket/;
+const paletteOf = it => {
+  if (it.school) return 's-' + it.school;
+  const nm = (String(it.gi || '') + ' ' + String(it.name || '')).toLowerCase();
+  if (/health|healing|blood|heart/.test(nm)) return 'blood';
+  if (it.rarity && it.rarity !== 'mundane' && it.rarity !== 'common') return 'r-' + it.rarity.replace(' ', '-');
+  if (it.kind === 'treasure' || GOLD.test(nm)) return 'gold';
+  if (PAPER.test(nm)) return 'paper';
+  if (HERB.test(nm)) return 'herb';
+  if (it.kind === 'weapon' || it.kind === 'armor') return WOOD.test(nm) ? 'wood' : 'metal';
+  if (WOOD.test(nm)) return 'wood';
+  if (it.kind === 'mount') return 'leather';
+  return it.rarity === 'common' ? 'r-common' : 'warm';
+};
+// a picture's outline: the table's bundle, the card's own (picked from the whole set), or the whole set once it's loaded
+const pathsOf = (name, it) => GI()[name] || (it && it.gi === name && it.giPaths) || (window.GAME_ICONS_ALL || {})[name] || null;
+const giInner = (name, pal, it) => (pathsOf(name, it) || GI().sparkles || []).map(d => `<path d="${d}" fill="url(#gi-${pal})" stroke="#14110d" stroke-width="16" stroke-linejoin="round" paint-order="stroke"/>`).join('');
 // a game icon as an <svg>: name, and palette (or an item/spell to choose one)
 V.gameIcon = function (name, pal, cls) {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   s.setAttribute('viewBox', '-24 -24 560 560'); s.setAttribute('class', cls || 'iart gi');
-  s.innerHTML = giInner(name, typeof pal === 'string' ? pal : paletteOf(pal || {}));
+  s.innerHTML = giInner(name, typeof pal === 'string' ? pal : paletteOf(pal || {}), typeof pal === 'object' ? pal : null);
   return s;
 };
+// a tab with nothing in it yet: a picture, what goes here, and the buttons to start
+V.emptyState = function (o) {
+  const pic = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  pic.setAttribute('viewBox', '0 0 512 512'); pic.setAttribute('aria-hidden', 'true');
+  pic.innerHTML = (pathsOf(o.icon) || []).map(d => `<path d="${d}"/>`).join('');
+  return h('div', { class: 'vempty' + (o.cls ? ' ' + o.cls : '') }, h('div', { class: 'vepic' }, pic), h('h4', null, o.title), o.text ? h('p', null, o.text) : null,
+    o.actions && o.actions.filter(Boolean).length ? h('div', { class: 'veact' }, ...o.actions.filter(Boolean)) : null);
+};
 // the picture for an item or spell card: its own picture, its game icon, or one of the drawings above
+// (the card's own art if it has some; otherwise always a game-icons.net picture, never a drawing of ours)
 V.itemPic = function (it) {
   if (it.img) return h('img', { src: it.img, alt: '', draggable: 'false' });
-  const gi = it.gi || (it.school ? V.spellIconName(it) : null);
-  if (gi && GI()[gi]) return V.gameIcon(gi, it);
-  return V.itemArt(it.icon || 'sparkle', it.rarity);
+  return V.gameIcon(it.gi && pathsOf(it.gi, it) ? it.gi : it.kind || it.rarity || it.name ? V.itemIconName(it) : V.spellIconName(it), it);
 };
 // a spell brought in later has no icon chosen: the same rules as tools/gameicons_rules.py
 V.spellIconName = function (sp) {
@@ -151,20 +190,10 @@ V.itemArt = function (key, rarity) {
 V.ITEM_GEMS = GEMS;
 const urlCache = new Map();
 V.itemArtURL = function (item) {
-  const gi = item.gi || (item.school ? V.spellIconName(item) : null);
-  if (gi && GI()[gi]) {
-    const pal = paletteOf(item), key = 'gi|' + gi + '|' + pal;
-    if (urlCache.has(key)) return urlCache.get(key);
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-40 -40 592 592" width="256" height="256"><defs>${grad(pal)}</defs>${giInner(gi, pal)}</svg>`;
-    const url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
-    urlCache.set(key, url);
-    return url;
-  }
-  const key = (item.icon || 'sparkle') + '|' + (item.rarity || 'mundane');
+  if (item.img) return item.img;
+  const gi = V.itemIconName(item), pal = paletteOf(item), key = 'gi|' + gi + '|' + pal + (item.giPaths ? '|own' : '');
   if (urlCache.has(key)) return urlCache.get(key);
-  // a picture on its own: its own copy of the paints
-  const defs = DEFS.replace('</defs>', tinted(item.rarity) + '</defs>');
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -4 72 72" width="256" height="256">${defs}<g>${forRarity(ART[item.icon] || ART.sparkle, item.rarity)}</g></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-40 -40 592 592" width="256" height="256"><defs>${grad(pal)}</defs>${giInner(gi, pal, item)}</svg>`;
   const url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   urlCache.set(key, url);
   return url;

@@ -215,9 +215,9 @@ function render() {
     if (filter && !tracks.length) return null;
     const save = patch => send('list', { list: Object.assign({}, l, patch) });
     const live = CH.some(([ch]) => a.ch[ch].list === l.id && a.ch[ch].track && a.ch[ch].paused == null);
-    const head = h('div', { class: 'fhead' },
-      h('button', { class: 'tw', onclick: () => { open ? openF.delete(l.id) : openF.add(l.id); saveOpen(); render(); } }, open ? '▾' : '▸'),
-      h('span', { class: 'fic', html: SVG.folder }),
+    const head = h('div', { class: 'fhead', title: 'Right-click for the folder’s colour', oncontextmenu: e => { if (e.target.closest('input')) return; e.preventDefault(); VUI.colourPop({ x: e.clientX, y: e.clientY }, l.color, c => save({ color: c || '' })); } },
+      h('button', { class: 'tw', onclick: () => { open ? openF.delete(l.id) : openF.add(l.id); saveOpen(); render(); } }, VUI.chev(open)),
+      VUI.folder(l.color, 'fic'),
       renaming === l.id
         ? h('input', { type: 'text', value: l.name, class: 'grow', onkeydown: e => { if (e.key === 'Enter') e.target.blur(); if (e.key === 'Escape') { renaming = null; render(); } },
             onblur: e => { renaming = null; if (e.target.value.trim() && e.target.value !== l.name) save({ name: e.target.value.trim() }); else render(); } })
@@ -248,8 +248,8 @@ function render() {
         h('button', { class: 'btn sm', onclick: () => { if (!['music', 'ambience'].some(k => a.ch[k].track)) return V.toast('Play some music or ambience first', true); send('preset', { name: presetName || 'Scene ' + (a.presets.length + 1) }); presetName = ''; } }, 'Save scene'))),
     dropTarget(h('div', { class: 'asec lib' },
       h('div', { class: 'libhead' }, h('h3', null, 'Library'),
-        h('button', { class: 'btn sm', onclick: () => send('list', { list: { name: 'New folder', kind: 'music', tracks: [] } }).then(() => { const ls = audio().playlists; const nl = ls[ls.length - 1]; if (nl) { openF.add(nl.id); saveOpen(); renaming = nl.id; render(); } }) }, '+ Folder'),
-        h('button', { class: 'btn sm', onclick: () => fileIn.click() }, '+ Sounds'), fileIn),
+        V.ib('folderplus', null, { class: 'btn sm', title: 'A new folder of sounds', onclick: () => send('list', { list: { name: 'New folder', kind: 'music', tracks: [] } }).then(() => { const ls = audio().playlists; const nl = ls[ls.length - 1]; if (nl) { openF.add(nl.id); saveOpen(); renaming = nl.id; render(); } }) }),
+        V.ib('import', 'Sounds', { class: 'btn sm', title: 'Add sounds from your computer (or drop them here)', onclick: () => fileIn.click() }), fileIn),
       a.tracks.length > 6 ? h('input', { type: 'search', class: 'afilter', placeholder: 'Find a sound…', value: filter, oninput: e => { filter = e.target.value; render(); setTimeout(() => { const i = $('#tab-audio .afilter'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }); } }) : null,
       ...a.playlists.map(folder).filter(Boolean),
       h('div', { class: 'folder unsorted open' },

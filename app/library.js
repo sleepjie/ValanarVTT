@@ -27,8 +27,9 @@ window.ValanarLibrary = function (ctx) {
 
   // text with the wiki's names linked in it
   const linked = (text, cls) => { const el = h('p', { class: cls || null }, text); try { lore.autoLink(el.parentNode ? el : h('div', null, el), null); } catch (e) { /* plain */ } return el; };
-  const yearText = y => y == null ? '?' : y < 0 ? `${-y} BR` : y >= 2084 ? `${y} AV` : `${y} SR`;
-  const yearParts = y => y == null ? ['?', ''] : y < 0 ? [String(-y), 'BR'] : y >= 2084 ? [String(y), 'AV'] : [String(y), 'SR'];
+  // years in the world's own eras (app/lore.js: the ones set in the setup or the calendar, else Valanar's BR, SR and AV)
+  const yearText = y => y == null ? '?' : lore.eras.text(y);
+  const yearParts = y => lore.eras.parts(y);
 
   // ───────────────────────── the timeline ─────────────────────────
   function timeline(art, params) {
@@ -37,10 +38,12 @@ window.ValanarLibrary = function (ctx) {
     const all = () => (withPassing ? ix.events.concat(ix.passing) : ix.events).filter(e => e.year != null).slice().sort((a, b) => a.year - b.year || (a.passing ? 1 : 0) - (b.passing ? 1 : 0));
     ctx.renderTop(null, { label: 'Timeline' });
     if (!ix.events.length && !ix.passing.length) {
-      fill(art, h('h1', { class: 'ptitle' }, 'Timeline'), h('p', { class: 'muted' }, 'No dated events yet. Write them as list items on any page, like “- **1903BR** - *The Primordial Sacrifice*”, with what happened on the next line.'));
+      fill(art, h('h1', { class: 'ptitle' }, 'Timeline'), h('p', { class: 'muted' }, `No dated events yet. Write them as list items on any page, like “- **${lore.eras.text(Math.max(1, (lore.eras.list.find(e => e.start != null) || {}).start || 1) + 11)}** - *The Founding*”, with what happened on the next line.`));
       return;
     }
     let evs = all(), cur = 0;
+    if (!evs.length && !withPassing && ix.passing.some(e => e.year != null)) { withPassing = true; evs = all(); }   // (only dates in passing: show those)
+    if (!evs.length) { fill(art, h('h1', { class: 'ptitle' }, 'Timeline'), h('p', { class: 'muted' }, 'No dated events yet: an event needs a year, like “- **312 ' + (lore.eras ? lore.eras.fallback : 'AR') + '** - *What happened*”.')); return; }
     // a scale that gives crowded centuries room: part by how many events come before, part by the years themselves
     let ys, lo, hi;
     const setScale = () => { ys = [...new Set(evs.map(e => e.year))].sort((a, b) => a - b); lo = ys[0]; hi = Math.max(ys[ys.length - 1], lo + 1); };
@@ -936,7 +939,7 @@ window.ValanarLibrary = function (ctx) {
       const m = /\(([^()]*(?:\([^()]*\)[^()]*)*)\)/.exec(rest); if (!m) return {};
       const parts = lore.clean(m[1]).split(',').map(x => x.trim()).filter(Boolean);
       const last = parts[parts.length - 1] || '';
-      return /\d|\?\?\?/.test(last) && /(BR|SR|AV)/i.test(last) ? { author: parts.slice(0, -1).join(', '), date: last.replace(/\s+/g, '') } : { author: parts.join(', ') };
+      return /\d|\?\?\?/.test(last) && lore.eras.any.test(last) ? { author: parts.slice(0, -1).join(', '), date: last.replace(/\s+/g, '') } : { author: parts.join(', ') };
     };
     for (const raw of md.split('\n')) {
       const hm = /^#{1,6}\s+(.+)$/.exec(raw);

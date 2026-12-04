@@ -25,6 +25,58 @@ BASE_CSS.replaceSync(`
   table.sheet-rolltemplate-default td { padding: 3px 6px; border-top: 1px solid #ddd; vertical-align: top; }
   table.sheet-rolltemplate-default td:first-child { font-weight: bold; width: 40%; }
 `);
+// ── one look for 5e rolls: the Legacy sheet's cards (atk, dmg, simple…) are redrawn as the Community sheet's
+// banner card, and every banner is in the colour of the player who rolled
+const THEME_CSS = new CSSStyleSheet();
+THEME_CSS.replaceSync(`
+  .sheet-rolltemplate-5eDefault .sheet-rt-header[class] { background-color: color-mix(in srgb, var(--c, #5c5c5c) 72%, #1b1b1b); text-shadow: 0 1px 2px rgba(0,0,0,.55); }
+  .sheet-rolltemplate-5eDefault .sheet-rt-header[class]::before { border-right-color: color-mix(in srgb, var(--c, #5c5c5c) 40%, #000); }
+  .sheet-rolltemplate-5eDefault .sheet-rt-header[class]::after { border-left-color: color-mix(in srgb, var(--c, #5c5c5c) 40%, #000); }
+`);
+const LEGACY_CARDS = new Set(['simple', 'atk', 'atkdmg', 'dmg', 'npc', 'npcatk', 'npcdmg', 'npcaction', 'spell', 'traits', 'desc']);
+function fromLegacy(m) {
+  const rolls = m.rolls || [];
+  // a value: its links to other buttons made plain ("[Glaive](~…_dmg)" → "Glaive"), and nothing for a roll of a bare 0 (the sheet's empty bonuses)
+  const plain = v => v == null ? v : String(v).replace(/\[([^\]]*)\]\(~[^)]*\)/g, '$1');
+  const zero = v => { const mm = /^\s*\u0001(\d+)\u0002\s*$/.exec(v || ''), r = mm && rolls[+mm[1]]; return !!(r && +(r.computed != null ? r.computed : r.total) === 0 && !/d/i.test(r.expr || '')); };
+  const P = new Map((m.props || []).map(([k, v]) => [k, zero(v) ? '' : plain(v)])), g = k => P.get(k), has = k => { const v = g(k); return v != null && String(v).trim() !== ''; };
+  const out = [], put = (k, v) => { if (v != null && String(v).trim() !== '') out.push([k, String(v)]); };
+  const T = m.template, attack = ['atk', 'atkdmg', 'npcatk', 'npcaction'].includes(T);
+  const join = (...xs) => xs.filter(x => x && String(x).trim()).join(' ');
+  const dmgOf = (a, b, c, d, e, f) => [join(g(a), g(b)), join(g(c), g(d)), join(g(e), g(f))].filter(Boolean).join(' + ');
+  put('title', g('rname') || g('name') || (T === 'desc' ? m.from : ''));
+  // under the title: who, and what kind of roll (as the Community sheet has it: "Patch • Ranged attack")
+  const range = String(g('range') || ''), feet = Math.max(0, ...(range.match(/\d+/g) || ['0']).map(Number));
+  const kind = has('spelllevel') && String(g('spelllevel')) !== '' && !/^(0|)$/.test(String(g('spelllevel')).trim()) || has('innate') ? 'Spell attack'
+    : /\//.test(range) || feet > 10 ? 'Ranged attack' : 'Melee attack';
+  const who = g('charname') || (T.startsWith('npc') ? g('name') && g('rname') ? g('name') : '' : '') || m.from || '';
+  if (T === 'spell') put('subheader', g('level'));
+  else if (['atk', 'atkdmg', 'dmg', 'npcatk', 'npcaction', 'npcdmg'].includes(T)) { put('subheader', who); put('subheaderright', T === 'dmg' || T === 'npcdmg' ? (has('crit') ? 'Critical damage' : 'Damage') : kind); put('subheader2', range); }
+  else put('subheader', who || g('source') || (T.startsWith('npc') ? g('type') : ''));
+  if (['simple', 'npc', 'atk', 'atkdmg', 'npcatk', 'npcaction'].includes(T) && has('r1')) {
+    put('simple', '1'); put('rollname', attack ? 'Attack' : 'Result'); put('roll1', g('r1')); put('roll2', g('r2'));
+    if (has('advantage')) put('rollhasadv', '1'); else if (has('disadvantage')) put('rollhasdisadv', '1');
+    else if (has('always') && has('r2')) put('showadvroll', '1'); else put('noadvroll', '1');
+    if (attack) put('weapon', '1');
+    if (T === 'npcatk' || T === 'npcaction') { if (g('rname')) out.find(p => p[0] === 'title')[1] = plain(g('rname')); }
+  } else if (T === 'spell') put('spell', '1'); else put('ability', '1');
+  const dmg = dmgOf('dmg1', 'dmg1type', 'dmg2', 'dmg2type', 'globaldamage', 'globaldamagetype'), crit = [g('crit1'), g('crit2'), g('globaldamagecrit')].filter(x => x && String(x).trim()).join(' + ');
+  if (dmg && attack && has('r1')) { put('weapondamage', dmg); put('weaponcritdamage', crit); }
+  else if (dmg) { put('damage', dmg); if (has('crit') && crit) { put('roll', crit); put('rollname', 'Crit damage'); } }
+  if (has('hldmg')) { put('freetextname', 'At higher levels'); put('freetext', g('hldmg')); }
+  if (has('savedc')) { put('spellshowsavethrow', '1'); put('spellsavedc', g('savedc')); put('spellsavestat', g('saveattr')); put('spellsavesuccess', g('savedesc')); }
+  if (T === 'spell') {
+    put('spellshowinfoblock', '1'); put('spellcasttime', join(g('castingtime'), has('ritual') ? '(ritual)' : '')); put('spellduration', join(has('concentration') ? 'Concentration,' : '', g('duration')));
+    put('spelltarget', g('target')); put('spellrange', g('range')); put('spellgainedfrom', has('innate') ? 'Innate' : '—');
+    put('spellcomponents', [has('v') && 'V', has('s') && 'S', has('m') && 'M'].filter(Boolean).join(' ') + (has('material') ? ` (${g('material')})` : ''));
+    if (has('description')) { put('spellshowdesc', '1'); put('spelldescription', g('description')); }
+    if (has('athigherlevels')) { put('spellshowhigherlvl', '1'); put('spellhigherlevel', g('athigherlevels')); }
+  } else {
+    const text = g('desc') || g('description');
+    if (text && String(text).trim() && !out.some(p => p[0] === 'freetext')) { put('freetextname', T === 'traits' || T === 'desc' ? '' : 'Description'); put('freetext', text); }
+  }
+  return Object.assign({}, m, { sheet: 'dnd5e', template: '5eDefault', props: out });
+}
 const DEFAULT_TEMPLATE = '<table class="sheet-rolltemplate-default"><caption>{{name}}</caption>{{#allprops() name}}<tr><td>{{key}}</td><td>{{value}}</td></tr>{{/allprops() name}}</table>';
 function loadSheet(id) {
   if (!sheetCache.has(id)) sheetCache.set(id, (async () => {
@@ -40,13 +92,14 @@ function loadSheet(id) {
   return sheetCache.get(id);
 }
 V.r20MsgEl = function (m) {
+  if (m.sheet === 'dnd5e_legacy' && LEGACY_CARDS.has(m.template)) m = fromLegacy(m);
   const priv = m.gmOnly;
   const body = h('div', { class: 'r20body' });
   const shadow = body.attachShadow({ mode: 'open' });
   const el = h('div', { class: 'msg r20' + (priv ? ' private' : ''), style: `--c:${m.color || '#c9a45c'}` },
     h('div', { class: 'who' }, m.from, priv ? h('span', { class: 'tag' }, 'GM only') : null), body);
   const draw = (pack) => {
-    shadow.adoptedStyleSheets = pack ? [BASE_CSS, pack.css] : [BASE_CSS];
+    shadow.adoptedStyleSheets = pack ? [BASE_CSS, pack.css, THEME_CSS] : [BASE_CSS, THEME_CSS];
     const wrap = document.createElement('div');
     wrap.className = 'wrap';
     if (m.template) {
@@ -132,7 +185,7 @@ function otherCampaigns() {
     const k = 'oc:' + oc.id, o = !!folderOpen[k];
     return h('div', { class: 'cfold sub' + (o ? ' open' : '') },
       h('div', { class: 'cfh' }, h('button', { class: 'nm', onclick: () => { folderOpen[k] = !o; saveFolderOpen(); renderChars(); } },
-        h('span', { class: 'tw' }, o ? '▾' : '▸'), h('span', { class: 'fi' }, '📁'), h('b', null, oc.name), h('span', { class: 'muted small' }, ` ${oc.chars.length}`))),
+        h('span', { class: 'tw' }, VUI.chev(o)), VUI.folder(null, 'fi'), h('b', null, oc.name), h('span', { class: 'muted small' }, ` ${oc.chars.length}`))),
       o ? h('div', { class: 'cfb' }, ...oc.chars.map(ch => h('div', { class: 'crow2 elsewhere' },
         V.faceEl(ch),
         h('div', { class: 'nmwrap' }, h('button', { class: 'nm', title: `Open the sheet (in ${oc.name})`, onclick: () => framePanel('x:' + ch.id, `/table/sheet.html?c=${oc.id}&ch=${ch.id}&embed=1`, `${ch.name} · ${oc.name}`, { night: true }) }, h('b', null, ch.name)),
@@ -146,7 +199,7 @@ function otherCampaigns() {
   return h('div', { class: 'cfold elsefold' + (open ? ' open' : '') },
     h('div', { class: 'cfh' },
       h('button', { class: 'nm', onclick: () => { folderOpen['oc'] = !open; saveFolderOpen(); renderChars(); } },
-        h('span', { class: 'tw' }, open ? '▾' : '▸'), h('span', { class: 'fi' }, '🗂'), h('b', null, 'Other Campaigns'), h('span', { class: 'muted small' }, ` ${n}`)),
+        h('span', { class: 'tw' }, VUI.chev(open)), VUI.folder('#7d8794', 'fi'), h('b', null, 'Other Campaigns'), h('span', { class: 'muted small' }, ` ${n}`)),
       h('button', { class: 'btn sm', title: 'Look again', onclick: () => loadElsewhere(true) }, '↻')),
     open ? h('div', { class: 'cfb' }, ...elsewhere.map(sub)) : null);
 }
@@ -220,11 +273,12 @@ function renderChars() {
   const folderEl = f => {
     const kids = inFolder(f.id), hk = hoIn(f.id), subs = subOf(f.id), open = !!folderOpen[f.id];
     return dropInto(h('div', { class: 'cfold' + (open ? ' open' : '') },
-      h('div', { class: 'cfh', draggable: gm ? 'true' : null, title: gm ? 'Drag onto another folder to put it inside' : null,
+      h('div', { class: 'cfh', draggable: gm ? 'true' : null, title: gm ? 'Drag onto another folder to put it inside · right-click for its colour' : null,
+        oncontextmenu: gm ? e => { e.preventDefault(); VUI.colourPop({ x: e.clientX, y: e.clientY }, f.color, c => setFolderColour(f.id, c)); } : null,
         ondragstart: e => { e.stopPropagation(); dragFolder = f.id; e.dataTransfer.setData(FOLDER_TYPE, f.id); e.dataTransfer.setData('text/plain', f.name); e.dataTransfer.effectAllowed = 'move'; },
         ondragend: () => { dragFolder = null; document.querySelectorAll('#tab-chars .dropping').forEach(x => x.classList.remove('dropping')); } },
         h('button', { class: 'nm', onclick: () => { folderOpen[f.id] = !open; saveFolderOpen(); renderChars(); } },
-          h('span', { class: 'tw' }, open ? '▾' : '▸'), h('span', { class: 'fi' }, '📁'), h('b', null, f.name), h('span', { class: 'muted small' }, ` ${total(f.id)}`)),
+          h('span', { class: 'tw' }, VUI.chev(open)), VUI.folder(f.color, 'fi'), h('b', null, f.name), h('span', { class: 'muted small' }, ` ${total(f.id)}`)),
         gm ? h('button', { class: 'btn sm', title: 'Folder settings', onclick: () => folderSettings(f.id) }, '⋯') : null),
       open ? h('div', { class: 'cfb' }, kids.length || hk.length || subs.length ? [subs.map(folderEl), kids.map(row), hk.map(hrow)] : h('p', { class: 'muted small', style: 'margin:4px 8px' }, gm ? 'Empty. Drag characters or folders here.' : 'Empty.')) : null), f.id);
   };
@@ -239,15 +293,16 @@ function renderChars() {
       gm ? h('button', { class: 'btn wide', onclick: newFolder, title: 'A new folder' }, jIcon('folder'), 'Folder') : null,
       gm && sheets.length > 1 ? h('label', { class: 'jsheet' }, h('span', null, 'New characters get'), h('select', { id: 'newSheet', title: 'Sheet for new characters' }, ...sheets.map(([k, v]) => h('option', { value: k, selected: k === defSheet || null }, v.name)))) : null),
     h('h3', null, `Journal · ${list.length} character${list.length === 1 ? '' : 's'}` + (hos.length ? `, ${hos.length} handout${hos.length === 1 ? '' : 's'}` : '')),
-    list.length || folders.length || hos.length ? null : h('p', { class: 'muted' }, gm ? 'No characters yet. Make one, then give it to a player in its settings.' : 'You have no characters yet. Make one, or ask the GM to give you one.'),
+    list.length || folders.length || hos.length ? null : V.emptyState({ icon: 'hood', title: gm ? 'No characters yet' : 'No characters of yours yet',
+      text: gm ? 'Make one with the buttons above, then give it to a player in its settings. Quick NPC makes a statted one in a few clicks.' : 'Make one with the buttons above, or ask the GM to give you one.' }),
     ...subOf(null).map(folderEl),
     dropInto(h('div', { class: 'cloose' }, ...loose.map(row), ...looseH.map(hrow), gm && folders.length ? h('p', { class: 'muted small droptip' }, 'Drag a character or folder here to take it out of its folder.') : null), null),
     gm && list.length ? h('p', { class: 'muted small', style: 'margin-top:10px' }, 'Drag a character onto the map to place a token linked to its sheet.') : null,
     otherCampaigns(),
     !V.isGuest() ? h('div', { class: 'jimport' }, h('span', { class: 'muted small' }, 'Bring in from'),
-      V.openDDBImport ? h('button', { class: 'btn sm', title: 'A character from D&D Beyond, by its link', onclick: () => V.openDDBImport() }, 'D&D Beyond') : null,
-      gm && V.openRoll20Import ? h('button', { class: 'btn sm', title: 'Characters, handouts and pages exported from Roll20', onclick: () => V.openRoll20Import() }, 'Roll20') : null,
-      gm ? h('button', { class: 'btn sm', title: 'Scenes and characters from Foundry VTT', onclick: () => V.openFoundryImport() }, 'Foundry') : null) : null);
+      V.openDDBImport ? V.ib('import', 'D&D Beyond', { class: 'btn sm', title: 'A character from D&D Beyond, by its link', onclick: () => V.openDDBImport() }) : null,
+      gm && V.openRoll20Import ? V.ib('import', 'Roll20', { class: 'btn sm', title: 'Characters, handouts and pages exported from Roll20', onclick: () => V.openRoll20Import() }) : null,
+      gm ? V.ib('import', 'Foundry', { class: 'btn sm', title: 'Scenes and characters from Foundry VTT', onclick: () => V.openFoundryImport() }) : null) : null);
 }
 async function newHandout() {
   const r = await V.op({ t: 'handout.create', handout: { name: 'New handout' } }).catch(() => null);
@@ -259,6 +314,10 @@ function newFolder() {
   const id = 'd' + Math.random().toString(36).slice(2, 12);
   folderOpen[id] = true; saveFolderOpen();
   V.op({ t: 'folders.set', folders: fs.concat([{ id, name: n }]) }).then(() => folderSettings(id));
+}
+// a folder's colour (the Journal's folders: right-click one, or its ⋯)
+function setFolderColour(fid, colour) {
+  return V.op({ t: 'folders.set', folders: (state.camp.charFolders || []).map(f => f.id === fid ? Object.assign({}, f, { color: colour || undefined }) : f) }).catch(e => V.toast(e.message, true));
 }
 function folderSettings(fid) {
   const fs = (state.camp.charFolders || []).slice(), i = fs.findIndex(f => f.id === fid); if (i < 0) return;
@@ -272,6 +331,7 @@ function folderSettings(fid) {
   modal.replaceChildren(h('div', { class: 'dialog' },
     h('div', { class: 'dh' }, h('h2', null, 'Folder'), h('button', { onclick: close }, '×')),
     h('div', { class: 'db' }, h('label', null, 'Name'), name,
+      h('label', { style: 'margin-top:12px' }, 'Colour'), VUI.swatches(fs[i].color, c => { setFolderColour(fid, c); close(); }),
       h('div', { class: 'row', style: 'margin-top:10px' },
         h('button', { class: 'btn sm', disabled: at === 0 || null, onclick: () => move(-1) }, 'Move up'),
         h('button', { class: 'btn sm', disabled: at === sibs.length - 1 || null, onclick: () => move(1) }, 'Move down'),

@@ -168,7 +168,20 @@ on('meta', renderDice);
 function renderInit() {
   const box = $('#tab-init'), init = state.init, gm = V.isGM();
   const entries = init.entries || [];
-  const tokenOf = e => state.scene && e.tokenId && state.scene.tokens.get(e.tokenId);
+  // an entry's token here: by its id, or (rolled from a sheet with no token found) the token of the character of that name
+  const chars = state.camp.characters || [];
+  const charNamed = e => !e.tokenId && chars.find(c => c.name === e.name);
+  const tokenOf = e => {
+    if (!state.scene) return null;
+    if (e.tokenId) return state.scene.tokens.get(e.tokenId);
+    const ch = charNamed(e);
+    return ch ? [...state.scene.tokens.values()].find(t => t.sheet === ch.id) : null;
+  };
+  // its picture: the token's, else its character's portrait
+  const artOf = (e, t) => {
+    const ch = t && t.sheet ? chars.find(c => c.id === t.sheet) : charNamed(e);
+    return (t && (t.img || (t.item && V.itemArtURL ? V.itemArtURL(t.item) : null))) || (ch && (ch.token || ch.avatar)) || null;
+  };
   const setInit = fn => { const next = JSON.parse(JSON.stringify(state.init)); fn(next); return V.op({ t: 'init.set', init: next }); };
   const step = d => setInit(n => {
     if (!n.entries.length) return;
@@ -180,7 +193,7 @@ function renderInit() {
   const rows = entries.map((e, i) => {
     const t = tokenOf(e);
     return h('div', { class: 'irow' + (i === init.turn ? ' cur' : '') + (e.hidden ? ' hid' : ''), onclick: ev => { if (t && !ev.target.closest('input,button')) { V.setSel([t.id]); V.centreOn(t.x, t.y, true); } } },
-      h('span', { class: 'av', style: t && t.img ? `background-image:url("${t.img}")` : `background:${(t && t.color) || '#555'}` }),
+      (art => h('span', { class: 'av', style: art ? `background-image:url("${art.replace(/"/g, '%22')}")` : `background:${(t && t.color) || '#555'}` }))(artOf(e, t)),
       h('span', { class: 'nm', title: e.name }, e.name || '—'),
       gm ? h('input', { type: 'number', value: e.value, title: 'Initiative', onchange: ev => setInit(n => { const x = n.entries.find(y => y.id === e.id); if (x) x.value = +ev.target.value; }) })
          : h('span', { class: 'v' }, e.value),
@@ -238,6 +251,11 @@ const EMPTY_KEY = () => 'vtt-scene-folders-' + (state.camp ? state.camp.id : '')
 const FOLD_KEY = () => 'vtt-scene-open-' + (state.camp ? state.camp.id : '');
 let openFolds = null;
 const saveFolds = () => V.store.set(FOLD_KEY(), [...openFolds]);
+const SICON = { view: '<path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  move: '<circle cx="9" cy="7.5" r="3"/><path d="M3.5 20c0-3.3 2.5-5.5 5.5-5.5s5.5 2.2 5.5 5.5"/><path d="M15 12h6M18.5 9l3 3-3 3"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2.5 12h3M18.5 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>',
+  trash: '<path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13.5h9l1-13.5"/>' };
+const sic = (k, cls, title, onclick) => { const b = h('button', { class: 'sact' + (cls ? ' ' + cls : ''), title, 'aria-label': title, onclick }); b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${SICON[k]}</svg>`; return b; };
 function sceneFolders(c, viewing) {
   if (!openFolds || openFolds.camp !== c.id) { openFolds = new Set(V.store.get(FOLD_KEY(), [])); openFolds.camp = c.id; }
   const used = [...new Set(c.scenes.map(s => s.folder).filter(Boolean))];
@@ -258,14 +276,24 @@ function sceneFolders(c, viewing) {
       move(sc.id, v || null);
     } }, h('option', { value: '' }, 'No folder'), ...names.map(n => h('option', { value: n, selected: sc.folder === n || null }, n)), h('option', { value: '\u0000new' }, 'New folder…'));
     return h('div', { class: 'srow scn' + (sc.id === viewing ? ' viewing' : ''), draggable: 'true', ondragstart: e => { e.dataTransfer.setData(SCN, sc.id); e.dataTransfer.effectAllowed = 'move'; } },
-      sc.kind === 'world' ? h('div', { class: 'th world', title: sc.atlasName ? `The world map: ${sc.atlasName}` : 'The main world map' }, '🗺') : h('div', { class: 'th', style: sc.thumb ? `background-image:url("${sc.thumb}")` : '' }),
-      h('div', { class: 'nm' }, h('b', { title: sc.name }, sc.name),
-        h('span', { class: 'badge' }, [sc.id === c.playerScene ? 'Players are here' : '', sc.id === viewing ? 'You’re viewing' : ''].filter(Boolean).join(' · ')), sel),
+      // the picture: its thumbnail; a world map scene, the world map's own smallest tile (the sea under it)
+      sc.kind === 'world' ? h('div', { class: 'th world', title: sc.atlasName ? `The world map: ${sc.atlasName}` : 'The main world map',
+        style: `background-image:url("/tiles/0/0/0.webp"),url("/tiles/0/0/0.png")` }) : h('div', { class: 'th', style: sc.thumb ? `background-image:url("${sc.thumb}")` : '' }),
+      h('div', { class: 'nm', title: 'Double-click to view it', ondblclick: () => V.viewScene(sc.id) }, h('b', { title: sc.name }, sc.name),
+        h('span', { class: 'badge' }, [sc.id === c.playerScene ? 'Players here' : '', sc.id === viewing ? 'Viewing' : ''].filter(Boolean).join(' · '))),
       h('div', { class: 'acts' },
-        sc.id !== viewing ? h('button', { class: 'btn sm', onclick: () => V.viewScene(sc.id) }, 'View') : null,
-        sc.id !== c.playerScene ? h('button', { class: 'btn sm', title: 'Move the players to this scene', onclick: () => V.op({ t: 'campaign.update', patch: { playerScene: sc.id } }) }, 'Move players') : null,
-        h('button', { class: 'btn sm', onclick: () => sc.kind === 'world' ? worldSceneDialog(sc.id) : V.openWizard(sc.id) }, 'Settings'),
-        h('button', { class: 'btn sm danger', title: 'Delete (Ctrl+Z undoes it)', onclick: () => { if (confirm(`Delete "${sc.name}"? Undo brings it back.`)) V.op({ t: 'scene.delete', id: sc.id }); } }, 'Delete')));
+        sc.id !== viewing ? sic('view', 'go', 'View it (only you)', () => V.viewScene(sc.id)) : null,
+        sc.id !== c.playerScene ? sic('move', null, 'Move the players here', () => V.op({ t: 'campaign.update', patch: { playerScene: sc.id } })) : null,
+        sic('gear', null, 'Settings', () => sc.kind === 'world' ? worldSceneDialog(sc.id) : V.openWizard(sc.id)),
+        Object.assign(sel, { title: sc.folder ? `In the folder “${sc.folder}”: move it` : 'Put it in a folder' }),
+        sic('trash', 'danger', 'Delete (Ctrl+Z undoes it)', () => { if (confirm(`Delete "${sc.name}"? Undo brings it back.`)) V.op({ t: 'scene.delete', id: sc.id }); })));
+  };
+  // the folders' colours (right-click a folder), kept with the campaign by name: a renamed folder keeps its colour
+  const colours = c.sceneFolderColors || {};
+  const recolour = (n, col, renameTo) => {
+    const m = Object.assign({}, colours), was = m[n]; delete m[n];
+    if (renameTo) { if (was) m[renameTo] = was; } else if (col) m[n] = col;
+    V.op({ t: 'campaign.update', patch: { sceneFolderColors: m } }).catch(e => V.toast(e.message, true));
   };
   const out = names.map(n => {
     const list = c.scenes.filter(sc => sc.folder === n), open = openFolds.has(n);
@@ -274,6 +302,7 @@ function sceneFolders(c, viewing) {
       const nn = (prompt('Rename the folder', n) || '').trim(); if (!nn || nn === n) return;
       if (!list.length) { V.store.set(EMPTY_KEY(), V.store.get(EMPTY_KEY(), []).map(x => x === n ? nn : x)); renderScenes(); return; }
       V.op({ t: 'batch', ops: list.map(sc => ({ t: 'scene.update', id: sc.id, patch: { folder: nn } })) }).catch(e => V.toast(e.message, true));
+      if (colours[n]) recolour(n, null, nn);
       if (open) { openFolds.add(nn); saveFolds(); }
     };
     const ungroup = () => {
@@ -282,8 +311,8 @@ function sceneFolders(c, viewing) {
       V.op({ t: 'batch', ops: list.map(sc => ({ t: 'scene.update', id: sc.id, patch: { folder: null } })) }).catch(e => V.toast(e.message, true));
     };
     return drop(h('div', { class: 'sfolder' + (open ? ' open' : '') },
-      h('div', { class: 'sfhead', onclick: toggle },
-        h('span', { class: 'tw' }, open ? '▾' : '▸'), h('span', { class: 'fic', html: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" opacity="0.85"/></svg>' }),
+      h('div', { class: 'sfhead', onclick: toggle, title: 'Right-click for the folder’s colour', oncontextmenu: e => { e.preventDefault(); VUI.colourPop({ x: e.clientX, y: e.clientY }, colours[n], col => recolour(n, col)); } },
+        h('span', { class: 'tw' }, VUI.chev(open)), VUI.folder(colours[n], 'fic'),
         h('b', { class: 'fn' }, n), h('span', { class: 'muted small' }, ` ${list.length}`), h('span', { class: 'grow' }),
         h('button', { class: 'ib', title: 'Rename the folder', onclick: e => { e.stopPropagation(); rename(); } }, '✎'),
         h('button', { class: 'ib', title: 'Take the folder away (its scenes stay)', onclick: e => { e.stopPropagation(); ungroup(); } }, '×')),
@@ -299,20 +328,24 @@ function renderScenes() {
   if (!c || !V.isGM()) return;
   const viewing = state.scene && state.scene.id;
   box.replaceChildren(
-    h('div', { class: 'row' }, h('button', { class: 'btn primary', onclick: () => V.openWizard(null) }, 'New scene'),
-      h('button', { class: 'btn', title: 'Scenes and characters from Foundry VTT', onclick: () => V.openFoundryImport() }, 'Import from Foundry'),
-      h('button', { class: 'btn', title: 'The world map as a scene, with its own fog of war: the main map, or a version of it for this campaign’s time', onclick: () => worldSceneDialog(null) }, 'World map scene')),
-    h('h3', { class: 'scnhead' }, `Scenes · ${c.scenes.length}`, h('button', { class: 'btn sm', title: 'A folder to sort scenes into (drag scenes onto it)', onclick: () => {
+    h('div', { class: 'scntop' }, V.ib('scene', 'New scene', { class: 'btn primary', title: 'A new scene: a picture, a map you make in the map forge, or the world map', onclick: () => V.openWizard(null) }),
+      V.ib('globe', 'World map', { class: 'btn', title: 'The world map as a scene, with its own fog of war: the main map, or a version of it for this campaign’s time', onclick: () => worldSceneDialog(null) }),
+      V.ib('import', null, { class: 'btn', title: 'Bring in scenes and characters from Foundry VTT', onclick: () => V.openFoundryImport() })),
+    h('h3', { class: 'scnhead' }, `Scenes · ${c.scenes.length}`, V.ib('folderplus', null, { class: 'btn sm', title: 'A new folder to sort scenes into (drag scenes onto it)', onclick: () => {
       const n = (prompt('Name the folder') || '').trim(); if (!n) return;
       const extra = V.store.get(EMPTY_KEY(), []); if (!extra.includes(n)) extra.push(n); V.store.set(EMPTY_KEY(), extra); openFolds.add(n); saveFolds(); renderScenes();
-    } }, '+ Folder')),
+    } })),
     ...sceneFolders(c, viewing),
     h('h3', null, 'Campaign'),
-    h('label', null, 'Name'),
-    h('input', { value: c.name, style: 'width:100%', onchange: e => V.op({ t: 'campaign.update', patch: { name: e.target.value } }) }),
-    h('label', null, 'Game mode: picks the dice buttons and initiative roll (and later, the character sheet)'),
-    h('div', { class: 'seg' }, ...[['5e', 'D&D 5e'], ['2d6', '2D6']].map(([k, l]) => h('button', { class: c.mode === k ? 'on' : null, onclick: () => V.op({ t: 'campaign.update', patch: { mode: k } }) }, l))),
-    h('label', { class: 'inline', style: 'margin-top:12px', title: 'People who aren’t logged in can open this table and see what the players see. They can’t move, chat, roll or open private sheets.' },
+    h('div', { class: 'campgrid' },
+      h('span', null, 'Name'),
+      h('input', { value: c.name, onchange: e => V.op({ t: 'campaign.update', patch: { name: e.target.value } }) }),
+      h('span', { title: 'Picks the dice buttons, the initiative roll and the character sheet' }, 'Rules'),
+      h('div', { class: 'seg', title: 'Picks the dice buttons, the initiative roll and the character sheet' }, ...[['5e', 'D&D 5e'], ['2d6', '2D6']].map(([k, l]) => h('button', { class: c.mode === k ? 'on' : null, onclick: () => V.op({ t: 'campaign.update', patch: { mode: k } }) }, l))),
+      c.mode !== '2d6' ? h('span', { title: 'Which rules the Quick NPC and character creator use, and the Features and Spells lists show' }, 'Edition') : null,
+      c.mode !== '2d6' ? h('div', { class: 'seg', title: '2014: the SRD 5.1 and its books (PHB 2014, Xanathar’s, Tasha’s…). 2024: the 2024 Player’s Handbook and the books since. Homebrew fits both.' },
+        ...[['2014', '2014 rules'], ['2024', '2024 rules']].map(([k, l]) => h('button', { class: (V.edition ? V.edition() : '2014') === k ? 'on' : null, onclick: () => V.op({ t: 'campaign.update', patch: { edition: k } }) }, l))) : null),
+    h('label', { class: 'inline', style: 'margin-top:10px', title: 'People who aren’t logged in can open this table and see what the players see. They can’t move, chat, roll or open private sheets.' },
       h('input', { type: 'checkbox', checked: c.watch !== false, onchange: e => V.op({ t: 'campaign.update', patch: { watch: e.target.checked } }) }), ' Visitors can watch this table')
   );
 }
@@ -391,7 +424,7 @@ function renderSceneSel() {
     ...fnames.map(n => h('optgroup', { label: n }, ...c.scenes.filter(s => s.folder === n).map(opt))), ...c.scenes.filter(s => !s.folder).map(opt));
   sel.value = state.scene ? state.scene.id : '';
   box.replaceChildren(sel, state.scene && state.scene.id !== c.playerScene
-    ? h('button', { class: 'chip sm', title: 'Move the players to the scene you’re viewing', onclick: () => V.op({ t: 'campaign.update', patch: { playerScene: state.scene.id } }) }, 'Move players here')
+    ? V.ib('usersgo', 'Bring players here', { class: 'chip sm', title: 'Move the players to the scene you’re viewing', onclick: () => V.op({ t: 'campaign.update', patch: { playerScene: state.scene.id } }) })
     : h('span', { class: 'pl' }, 'Players are here'));
 }
 on('meta', renderSceneSel); on('scene', renderSceneSel);
@@ -420,16 +453,16 @@ async function renderPlayers() {
   const meUser = state.me;
   box.replaceChildren(
     h('h3', null, 'Players'),
-    mem.members.length ? h('div', null, ...mem.members.map(u => h('div', { class: 'prow' }, h('span', { class: 'dot', style: `background:${u.color}` }), h('span', { class: 'nm' }, u.name), h('span', { class: 'muted small', title: 'Hours with the site or the table open' }, hoursText((state.camp.playedAll || {})[u.id])),
+    mem.members.length ? h('div', null, ...mem.members.map(u => h('div', { class: 'prow' }, window.VUI && VUI.avatar ? VUI.avatar(u.name, u.color, false, u.pic) : h('span', { class: 'dot', style: `background:${u.color}` }), h('span', { class: 'nm' }, u.name), h('span', { class: 'muted small', title: 'Hours with the site or the table open' }, hoursText((state.camp.playedAll || {})[u.id])),
       u.account === 'gm' && u.id !== state.me.id ? h('select', { class: 'sm', title: 'Their account is a GM’s (they help run the world). In this campaign:', onchange: async e => { try { await V.api(`/api/campaigns/${state.camp.id}/members/${u.id}`, { method: 'PUT', body: { role: e.target.value } }); V.toast(`${u.name} is ${e.target.value === 'gm' ? 'a GM' : 'a player'} here now`); renderPlayers(); } catch (err) { V.toast(err.message, true); } } },
         h('option', { value: 'player', selected: u.here === 'player' || null }, 'Player here'), h('option', { value: 'gm', selected: u.here === 'gm' || null }, 'GM here')) : null,
-      h('button', { class: 'btn sm danger', onclick: async () => { if (!confirm(`Remove ${u.name} from this campaign?`)) return; await V.api(`/api/campaigns/${state.camp.id}/members/${u.id}`, { method: 'DELETE' }); renderPlayers(); } }, 'Remove'))))
+      V.ib('trash', null, { class: 'btn sm danger', title: `Take ${u.name} out of this campaign`, onclick: async () => { if (!confirm(`Remove ${u.name} from this campaign?`)) return; await V.api(`/api/campaigns/${state.camp.id}/members/${u.id}`, { method: 'DELETE' }); renderPlayers(); } }))))
       : h('p', { class: 'muted' }, 'No players yet. Send one an invite link.'),
     h('h3', null, 'Invite links'),
     h('p', { class: 'muted small' }, 'Each link works once: the player opens it, picks a name and password, and lands in this campaign.'),
     h('div', { class: 'row' },
-      h('button', { class: 'btn primary', onclick: async () => { await V.api(`/api/campaigns/${state.camp.id}/invites`, { method: 'POST', body: { role: 'player' } }); renderPlayers(); } }, 'New player invite'),
-      h('button', { class: 'btn', title: 'A second GM with full control', onclick: async () => { await V.api(`/api/campaigns/${state.camp.id}/invites`, { method: 'POST', body: { role: 'gm' } }); renderPlayers(); } }, 'GM invite')),
+      V.ib('userplus', 'Invite a player', { class: 'btn primary', title: 'A new invite link for a player (each link works once)', onclick: async () => { await V.api(`/api/campaigns/${state.camp.id}/invites`, { method: 'POST', body: { role: 'player' } }); renderPlayers(); } }),
+      V.ib('crown', 'Invite a GM', { class: 'btn', title: 'A second GM with full control', onclick: async () => { await V.api(`/api/campaigns/${state.camp.id}/invites`, { method: 'POST', body: { role: 'gm' } }); renderPlayers(); } })),
     ...inv.invites.map(i => h('div', { class: 'link' },
       h('input', { value: linkFor(i.token), readonly: true, onfocus: e => e.target.select() }),
       h('button', { class: 'btn sm', onclick: () => copy(linkFor(i.token)) }, 'Copy'),
@@ -526,6 +559,8 @@ function fillTokenPanel(p, id) {
         state.camp.members.some(m => m.role !== 'gm') ? null : h('span', { class: 'muted small' }, 'No players yet.')),
       t.prop ? null : h('label', { class: 'inline' }, h('input', { type: 'checkbox', checked: t.barsPublic, onchange: e => set({ barsPublic: e.target.checked }) }), 'Everyone sees its bars'),
       h('label', { class: 'inline' }, h('input', { type: 'checkbox', checked: t.nameShown, onchange: e => set({ nameShown: e.target.checked }) }), 'Everyone sees its name'),
+      t.prop ? null : h('label', { class: 'inline', title: 'Off: the players see its name as ??? (on the map and in the turn order) until you make it known' },
+        h('input', { type: 'checkbox', checked: t.known !== false, onchange: e => set({ known: e.target.checked }) }), 'Known to players'),
       h('div', { class: 'row', style: 'margin-top:12px' },
         h('button', { class: 'btn sm', onclick: () => V.op({ t: 'token.order', scene: state.scene.id, id, to: 'front' }) }, 'To front'),
         h('button', { class: 'btn sm', onclick: () => V.op({ t: 'token.order', scene: state.scene.id, id, to: 'back' }) }, 'To back'),

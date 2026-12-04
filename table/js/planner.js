@@ -149,7 +149,7 @@ V.toolHandlers.plan = {
     if (!scenePlan()) {
       const iso = state.scene && state.scene.meta.iso;
       box.append(b('Start a plan here', false, startBlank, 'Draw this scene’s map yourself, square by square (any picture it has is put aside)'),
-        b(iso ? 'Change the isometric map…' : 'Make a map…', false, () => openGenerator({ view: iso ? 'iso' : undefined }), iso ? 'This scene’s map, in the map forge' : 'A dungeon, a cave, a building or a place outdoors, generated (top-down, or isometric in the map forge)'));
+        b(iso ? 'Change the isometric map…' : 'Make a map…', false, () => openGenerator({ view: iso ? 'iso' : undefined }), iso ? 'This scene’s map, in the map forge' : 'The map forge: build a map by hand or generate one (a dungeon, caves, a building or a place outdoors), top-down or isometric'));
       return;
     }
     ensureWork();
@@ -163,7 +163,7 @@ V.toolHandlers.plan = {
     setTimeout(drawPalette, 0);
     box.append(h('div', { class: 'sep' }),
       b('Number rooms', false, numberRooms, 'Put a number in each room (rooms are split by doors and inner walls)'),
-      b('Generate…', false, () => openGenerator(), 'Make a dungeon here, or in a new scene'),
+      b('Map forge…', false, () => openGenerator({ view: 'top' }), 'This map in the map forge: build on it, or generate another'),
       b('Plan…', false, planSettings, 'Size, look, export'),
       b('History…', false, planHistory, 'Every change to this map, who made it and when; put any version back'));
   },
@@ -208,7 +208,7 @@ function numberRooms() {
 // ───── the palette on the left: floors as swatches, furniture as pictures ─────
 let pal = null;
 const SWATCH = { water: 'linear-gradient(135deg,#2c6670,#1d4a52)', lava: 'linear-gradient(135deg,#ff8a2a,#7a1c06)', chasm: 'radial-gradient(#000 40%,#3a3632)' };
-const MAT_TEX = { flagstone: 'flagstone', cobble: 'cobble', planks: 'planks', oldplanks: 'oldplanks', dirt: 'dirt', grass: 'grass', cave: 'rock', gravel: 'gravel', marble: 'marble', tiles: 'tiles', sand: 'sand', snow: 'snow', carpet: 'cloth', mossy: 'mossycobble', earth: 'earth' };
+const MAT_TEX = { flagstone: 'flagstone', cobble: 'cobble', planks: 'planks', oldplanks: 'oldplanks', dirt: 'trail', grass: 'meadow', cave: 'rock', gravel: 'gravel', marble: 'marble', tiles: 'tiles', sand: 'sand', snow: 'snow', carpet: 'cloth', mossy: 'mossycobble', earth: 'forest' };
 function drawPalette() {
   const show = state.tool === 'plan' && !!work && ['room', 'floor', 'fill', 'furnish'].includes(mode);
   if (!pal && !show) return;
@@ -314,9 +314,7 @@ function planSettings() {
   modal.hidden = false;
 }
 
-// ───────────────────────── the generator ─────────────────────────
-let genOpts = { kind: 'rooms', size: 'medium', theme: 'tomb', density: 0.5, loops: 0.3, water: 0.3, dark: true, seed: '', style: 'painted', containers: true, weather: false, season: null };
-const OUT_NAMES = { road: 'A road through the country', crossroads: 'A crossroads', clearing: 'A clearing in the woods', camp: 'A camp in the woods', alley: 'An alley in town', market: 'A market square', bridge: 'A bridge over a river', graveyard: 'A churchyard' };
+// ───────────────────────── making a map ─────────────────────────
 const SEASON_NAMES = { spring: 'Spring', summer: 'Summer', autumn: 'Autumn', winter: 'Winter (bare trees, frost)', snow: 'Winter (snow)' };
 // the season choices: the clock's (and what it says now), or a fixed one
 function seasonChoices() {
@@ -324,99 +322,46 @@ function seasonChoices() {
   if (state.calendar && state.calendar.cal) out.push(['clock', `Follow the clock (now ${(SEASON_NAMES[V.planSeason({ season: 'clock' })] || '').toLowerCase()})`]);
   return out.concat(Object.entries(SEASON_NAMES));
 }
-// o.back: opened from the new scene wizard (a button goes back to it); o.name: the name typed there
-// o.view: 'top' (a plan, seen from above: this generator) or 'iso' (an isometric map: the map forge, iso.js), the window's two sides
-let genView = 'top';
+// The map forge (table/iso): one window for making a map by hand or generating one, drawn top-down (topdown.js: these
+// plans) or isometric (forge.html), with a switch at its top between them. o.back: opened from the new scene wizard (a
+// button goes back to it); o.name: the name typed there; o.view: 'top' or 'iso' (else as the scene's map is, or as last time)
 function openGenerator(o) {
   o = o || {};
-  if (o.view) genView = o.view;
   const modal = $('#modal'), close = () => { if (V.closeForge) V.closeForge(true); modal.hidden = true; modal.replaceChildren(); };
   if (V.closeForge) V.closeForge(true);
-  const views = h('div', { class: 'genviews', role: 'tablist' }, ...[['top', 'Top-down map', 'A plan seen from above: a dungeon, caves, a building or a place outdoors, generated with walls, doors, lights and loot'],
-    ['iso', 'Isometric map', 'The map forge: an isometric map, built by hand or generated (outdoors, underground or indoors); trees and walls stand up and creatures behind them show through']]
-    .map(([v, l, t]) => h('button', { class: 'btn sm' + (genView === v ? ' primary' : ''), role: 'tab', 'aria-selected': String(genView === v), title: t, onclick: () => { if (genView !== v) openGenerator(Object.assign({}, o, { view: v })); } }, l)));
-  if (genView === 'iso' && V.openForge) {
-    // the forge's own buttons make the scene (or put it on this one), and go back
-    const box = h('div', { class: 'genforge' });
-    modal.replaceChildren(h('div', { class: 'dialog gendlg', style: 'width:min(1500px,100%)' },
-      h('div', { class: 'dh' }, h('h2', null, o.back ? 'New scene: make a map' : 'Make a map'), views, h('button', { onclick: close }, '×')),
-      h('div', { class: 'db', style: 'padding:6px' }, box)));
-    modal.hidden = false;
-    V.openForge({ mount: box, fresh: !!o.back, name: o.name, back: o.back, done: () => { modal.hidden = true; modal.replaceChildren(); } });
-    return;
-  }
-  let result = null;
-  const pv = h('div', { class: 'genpv' }), info = h('div', { class: 'genfo small' });
-  const seedIn = h('input', { value: genOpts.seed, placeholder: 'random', style: 'width:100%', onchange: e => { genOpts.seed = e.target.value.trim(); run(); } });
-  const sel = (k, list, label) => h('div', null, h('label', null, label), h('select', { style: 'width:100%', onchange: e => { genOpts[k] = e.target.value; run(); } }, ...list.map(([v, l]) => h('option', { value: v, selected: genOpts[k] === v || null }, l))));
-  const rng = (k, label, title) => h('div', null, h('label', { title }, label), h('input', { type: 'range', min: 0, max: 1, step: 0.05, value: genOpts[k], style: 'width:100%', onchange: e => { genOpts[k] = +e.target.value; run(); } }));
-  function run(newSeed) {
-    if (newSeed || !seedIn.value) seedIn.value = Math.random().toString(36).slice(2, 8);   // (changing an option keeps the map's seed: ↻ for another)
-    const seed = seedIn.value;
-    if (!genOpts.season) genOpts.season = state.calendar && state.calendar.cal ? 'clock' : 'summer';
-    result = Plan.generate(Object.assign({}, genOpts, { seed }));
-    const cv = V.planCanvas(result.plan, 900, { labels: true });
-    pv.replaceChildren(cv || h('p', null, 'No preview'));
-    const nl = Plan.lights(result.plan).length, nc = (result.containers || []).length;
-    info.replaceChildren(h('b', null, result.name), ` · ${result.rooms.length} ${result.outdoor ? 'places of note' : 'rooms'} · ${result.plan.cols}×${result.plan.rows} squares · ${nl} light${nl === 1 ? '' : 's'}${nc ? ` · ${nc} container${nc === 1 ? '' : 's'}` : ''}`);
-  }
-  const make = async (into) => {
-    if (!result) return;
-    const g = V.grid(), size = into ? g.size : 100;
-    const building = genOpts.kind === 'building' || genOpts.kind === 'outdoor';
-    const meta = { name: result.name, plan: result.plan, area: { cols: result.plan.cols, rows: result.plan.rows }, bg: result.plan.style.render === 'ink' ? result.plan.style.paper : '#0c0b0a', notes: Plan.notes(result),
-      grid: { type: 'square', size, ox: 0, oy: 0, alpha: 0, feet: g.feet || 5, units: g.units || 'ft', diagonal: g.diagonal || 'one' }, vision: !!genOpts.dark, darkness: genOpts.dark ? 1 : 0, image: null,
-      weather: building && !!genOpts.weather, clock: building && !!genOpts.weather };   // (outdoors: the weather, and the light of the hour)
-    let sid = into ? state.scene.id : null;
-    try {
-      if (into) await V.op({ t: 'scene.update', id: sid, patch: meta });
-      else { const r = await V.op({ t: 'scene.create', scene: meta }); sid = r.op && r.op.scene && r.op.scene.id; }
-      // (the lights come with the plan: the server lights every torch, lantern and fire on it)
-      // the chests, barrels and crates: props on the token layer, off the grid, filled from their loot table when first opened
-      const boxes = (genOpts.containers ? result.containers || [] : []).map(b => ({ t: 'token.create', scene: sid, token: {
-        name: b.name, img: b.img, prop: true, w: b.w, h: b.h, size: 1, x: Math.round(b.x * size * 10) / 10, y: Math.round(b.y * size * 10) / 10, rot: b.rot || 0,
-        layer: 'tokens', nameShown: false, ring: false, snap: false, container: { items: [], table: b.table, rolled: false, locked: !!b.locked } } }));
-      if (sid && boxes.length) await V.op({ t: 'batch', ops: boxes });
-    } catch (e) { return; }
-    close();
-    if (sid && V.makeSceneThumb) V.makeSceneThumb(sid, result.plan);
-    if (!into && sid && V.viewScene) V.viewScene(sid);
-    V.toast(`${result.name}: the room descriptions are in the scene’s notes${genOpts.containers && (result.containers || []).length ? '; the chests and barrels fill from their loot tables when first opened' : ''}`);
-  };
-  const outdoor = genOpts.kind === 'outdoor', above = outdoor || genOpts.kind === 'building';
-  const themes = outdoor ? Plan.OUTDOORS.map(t => [t, OUT_NAMES[t] || t]) : (genOpts.kind === 'building' ? Plan.BUILDINGS : Plan.THEMES).map(t => [t, t[0].toUpperCase() + t.slice(1)]);
-  modal.replaceChildren(h('div', { class: 'dialog gendlg', style: 'width:min(980px,100%)' },
-    h('div', { class: 'dh' }, h('h2', null, (o.back ? 'New scene: ' : '') + (outdoor ? 'generate a place outdoors' : genOpts.kind === 'building' ? 'generate a building' : 'generate a dungeon').replace(/^g/, o.back ? 'g' : 'G')), views, h('button', { onclick: close }, '×')),
-    h('div', { class: 'db genwrap' },
-      h('div', { class: 'genctl' },
-        h('div', null, h('label', null, 'Kind'), h('select', { style: 'width:100%', onchange: e => {
-          genOpts.kind = e.target.value;
-          if (genOpts.kind === 'building' && !Plan.BUILDINGS.includes(genOpts.theme)) { genOpts.theme = 'tavern'; genOpts.dark = false; }
-          if (genOpts.kind === 'outdoor' && !Plan.OUTDOORS.includes(genOpts.theme)) { genOpts.theme = 'road'; genOpts.dark = false; genOpts.weather = true; }
-          if (genOpts.kind !== 'building' && genOpts.kind !== 'outdoor' && !Plan.THEMES.includes(genOpts.theme)) { genOpts.theme = 'tomb'; genOpts.dark = true; }
-          openGenerator(o);
-        } }, ...[['rooms', 'Dungeon: rooms and corridors'], ['caves', 'Caves'], ['mixed', 'Both: halls into caves'], ['building', 'A building: tavern, house, shop…'], ['outdoor', 'Outdoors: a road, a clearing, an alley, a market…']].map(([v, l]) => h('option', { value: v, selected: genOpts.kind === v || null }, l)))),
-        sel('size', [['small', 'Small'], ['medium', 'Medium'], ['large', 'Large']], 'Size'),
-        sel('theme', themes, above ? 'What it is' : 'What it was'),
-        above ? sel('season', seasonChoices(), 'Season') : null,
-        sel('style', [['painted', 'Painted (textures, shadows)'], ['ink', 'Ink on parchment']], 'Look'),
-        above ? null : [rng('density', 'Crowded', 'More rooms, packed tighter'), rng('loops', 'Loops', 'More than one way round'), rng('water', 'Water', 'Pools and flooding')],
-        h('label', { class: 'inline' }, h('input', { type: 'checkbox', checked: genOpts.dark, onchange: e => { genOpts.dark = e.target.checked; } }), above ? 'Night: sight on, lit by its fires and lanterns' : 'Dark: sight on, lit by its torches and fires'),
-        h('label', { class: 'inline', title: 'Chests, barrels, crates and sacks to suit each room (a storeroom’s crates, a bedroom’s chest, a treasury’s locked coffers), as objects on the token layer: move them, open them, take from them. Each fills from a loot table the first time it’s opened.' },
-          h('input', { type: 'checkbox', checked: genOpts.containers, onchange: e => { genOpts.containers = e.target.checked; run(); } }), 'Containers with loot'),
-        above ? h('label', { class: 'inline', title: 'From the clock in the top bar: rain, snow and fog outside (not indoors), the light and its colour following the time of day (gold at sunset, blue at night, grey under cloud), and dark at night but for its fires and lanterns' }, h('input', { type: 'checkbox', checked: genOpts.weather, onchange: e => { genOpts.weather = e.target.checked; } }), 'Weather and time of day') : null,
-        h('label', null, 'Seed'), h('div', { class: 'row' }, seedIn, h('button', { class: 'btn sm', title: 'Another one', onclick: () => run(true) }, '↻')),
-        info,
-        h('p', { class: 'muted small' }, 'Walls, doors and secret doors come with it, and a description of each room goes in the scene’s notes. Tweak anything afterwards with the plan tool.')),
-      pv),
-    h('div', { class: 'df' }, o.back ? h('button', { class: 'btn', onclick: () => o.back() }, '← Back') : null, h('div', { class: 'grow' }),
-      h('button', { class: 'btn', onclick: close }, 'Cancel'),
-      !o.back && state.scene && state.scene.meta.kind !== 'world' ? h('button', { class: 'btn', title: 'Put it in this scene instead of its map (its tokens stay)', onclick: () => { if (!scenePlan() && !(state.scene.meta.image) || confirm('Replace this scene’s map with the dungeon?')) make(true); } }, 'Use this scene') : null,
-      h('button', { class: 'btn primary', onclick: () => make(false) }, 'Make a new scene'))));
+  if (!V.openForge) return;
+  const box = h('div', { class: 'genforge' });
+  modal.replaceChildren(h('div', { class: 'dialog gendlg', style: 'width:min(1500px,100%)' },
+    h('div', { class: 'dh' }, h('h2', null, o.back ? 'New scene: make a map' : 'Make a map'), h('div', { class: 'grow' }), h('button', { onclick: close }, '×')),
+    h('div', { class: 'db', style: 'padding:6px' }, box)));
   modal.hidden = false;
-  pv.replaceChildren(h('p', { class: 'muted' }, 'Drawing…'));
-  (V.planTexturesReady ? V.planTexturesReady() : Promise.resolve()).then(() => run(!genOpts.seed));
+  V.openForge({ mount: box, fresh: !!o.back, name: o.name, back: o.back, view: o.view, done: () => { modal.hidden = true; modal.replaceChildren(); } });
 }
+// a top-down map from the forge onto a scene: d { plan, name, notes, containers, dark, weather }; into: this scene, else a new one
+V.planToScene = async function (d, into) {
+  const g = V.grid(), size = into ? g.size : 100, P = Plan.unpack(d.plan), outside = P.style.outside && P.style.outside !== 'rock' && P.style.outside !== 'black';
+  const meta = { plan: d.plan, area: { cols: P.cols, rows: P.rows }, bg: P.style.render === 'ink' ? P.style.paper : '#0c0b0a',
+    grid: { type: 'square', size, ox: 0, oy: 0, alpha: 0, feet: g.feet || 5, units: g.units || 'ft', diagonal: g.diagonal || 'one' }, image: null, iso: null,
+    vision: !!d.dark, darkness: d.dark ? 1 : 0, weather: outside && !!d.weather, clock: outside && !!d.weather };   // (outdoors: the weather, and the light of the hour)
+  if (d.notes) meta.notes = d.notes;
+  if (!into) meta.name = d.name || 'A new map';
+  let sid = into ? state.scene.id : null;
+  try {
+    if (into) await V.op({ t: 'scene.update', id: sid, patch: meta });
+    else { const r = await V.op({ t: 'scene.create', scene: meta }); sid = r.op && r.op.scene && r.op.scene.id; }
+    // the chests, barrels and crates: props on the token layer, off the grid, filled from their loot table when first opened
+    const boxes = (d.containers || []).map(b => ({ t: 'token.create', scene: sid, token: {
+      name: b.name, img: b.img, prop: true, w: b.w, h: b.h, size: 1, x: Math.round(b.x * size * 10) / 10, y: Math.round(b.y * size * 10) / 10, rot: b.rot || 0,
+      layer: 'tokens', nameShown: false, ring: false, snap: false, container: { items: [], table: b.table, rolled: false, locked: !!b.locked } } }));
+    if (sid && boxes.length) await V.op({ t: 'batch', ops: boxes });
+  } catch (e) { V.toast('Couldn’t make the scene: ' + (e && e.message || e), true); return false; }
+  work = null; ensureWork();
+  if (sid && V.makeSceneThumb) V.makeSceneThumb(sid, d.plan);
+  if (!into && sid && V.viewScene) V.viewScene(sid);
+  try { localStorage.setItem('vtt-forge-view', 'top'); } catch (e) { /* not kept */ }
+  V.toast(into ? 'The map is on the scene' + (d.notes ? '; the room descriptions are in its notes' : '') : `${meta.name}: made${d.notes ? '; the room descriptions are in the scene’s notes' : ''}${(d.containers || []).length ? '; the chests and barrels fill from their loot tables when first opened' : ''}`);
+  return true;
+};
 V.openDungeonGenerator = openGenerator;
 
 // ───────────────────────── editing the map on the map layer ─────────────────────────

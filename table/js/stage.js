@@ -10,7 +10,7 @@ const texCache = new Map();     // url -> texture | 'loading' | 'error'
 const others = new Map();       // uid -> { g, label } for other people's rulers
 let hoverTok = null;             // the token under the pointer (its name shows)
 const hexNum = c => parseInt(String(c || '#888888').slice(1), 16);
-const S = () => world.scale.x;
+const S = () => world ? world.scale.x : 1;   // (1 before the stage exists: the campaign list)
 const gs = () => V.grid().size || 100;
 
 // ───────────────────────── set up ─────────────────────────
@@ -407,7 +407,7 @@ function drawToken(t) {
   });
   // name: shown while the pointer is over the token, or while it's selected
   if (t.name && (t.nameShown || V.canControl(t))) {
-    const nm = new PIXI.Text(t.name, textStyle(V.clamp(gs() * 0.25 * Math.max(1, Math.sqrt(t.size || 1)), 11, 64)));
+    const nm = new PIXI.Text(t.known === false && V.isGM() ? t.name + '  (players see ???)' : t.name, textStyle(V.clamp(gs() * 0.25 * Math.max(1, Math.sqrt(t.size || 1)), 11, 64)));
     nm.anchor.set(0.5, 0); nm.position.set(0, bottom + 2); nm.resolution = 2;
     if (!t.nameShown) nm.alpha = 0.6;
     nm.visible = !!sel || hoverTok === t.id;
@@ -611,7 +611,9 @@ function hud(extra) {
     fog: state.fogShape === 'rect' ? `Drag a box to ${state.fogMode}` : `Click points to ${state.fogMode}; double-click or Enter to finish`
   };
   const ext = V.toolHandlers[state.tool];
-  $('#hud').textContent = extra || (ext && ext.hud ? ext.hud() : tips[state.tool]) || '';
+  const el = $('#hud'), text = extra || (ext && ext.hud ? ext.hud() : tips[state.tool]) || '';
+  // a hint shows when it changes, then fades away after a few seconds (it's back with the next tool)
+  if (el.textContent !== text) { el.textContent = text; el.classList.add('fresh'); clearTimeout(hud.t); hud.t = setTimeout(() => el.classList.remove('fresh'), extra ? 9000 : 6000); }
 }
 V.renderSubtools = () => renderSubtools();
 V.hud = hud;
@@ -978,7 +980,7 @@ async function onDropFiles(e) {
     if (!cid || !state.scene) return;
     e.preventDefault();
     const ch = (state.camp.characters || []).find(x => x.id === cid); if (!ch) return;
-    if ((state.scene.tokens || []).some(t => t.sheet === ch.id)) return V.toast(`${ch.name} is already on this map`, true);
+    if ([...state.scene.tokens.values()].some(t => t.sheet === ch.id)) return V.toast(`${ch.name} is already on this map`, true);
     const p = V.worldAt(e.clientX, e.clientY), [x, y] = Geom.snap(V.grid(), p.x, p.y, 1);
     const res = await V.op({ t: 'token.create', scene: state.scene.id, token: { name: ch.name, sheet: ch.id, img: (await V.charTokenImg(ch)) || null, x, y, size: 1, layer: 'tokens' } }).catch(() => null);
     if (res && res.op && res.op.token) setSel([res.op.token.id]);

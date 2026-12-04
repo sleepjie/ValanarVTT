@@ -17274,6 +17274,18 @@
         /* */
     });
  //# sourceURL=dnd5e.js
+
+// (Valanar VTT) once per character: attacks roll their damage with them, and the cards name whose they are, the
+// same as the Community sheet's (the setting stays the player's to change back on the Settings page)
+on("sheet:opened", function() {
+    getAttrs(["vtt_rolls_v1"], function(v) {
+        if (v.vtt_rolls_v1) return;
+        setAttrs({ dtype: "full", charname_output: "{{charname=@{character_name}}}", vtt_rolls_v1: "1" }, { silent: true }, function() {
+            update_attacks("all");
+            update_npc_action("all");
+        });
+    });
+});
 </script><charmancer class="sheet-repeating-topbar">
     <div class="sheet-topbar-container">
         <div class="sheet-attr-container">

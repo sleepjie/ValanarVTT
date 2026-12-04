@@ -16,8 +16,10 @@ works, each under its own licence; their licence files sit beside them.
 | Spell cards: text from the System Reference Document 5.1 by Wizards of the Coast LLC, via [5e-database](https://github.com/5e-bits/5e-database) | `table/data/spells-srd.json` | CC-BY-4.0 (SRD 5.1) and MIT (5e-database), `table/data/ITEMS-LICENSE.txt` |
 | Feature cards: class features, racial traits and feats from the System Reference Document 5.1 by Wizards of the Coast LLC, via [5e-database](https://github.com/5e-bits/5e-database) | `table/data/features-srd.json` | CC-BY-4.0 (SRD 5.1) and MIT (5e-database), `table/data/ITEMS-LICENSE.txt` |
 | Charges for coats of arms (beasts, birds, monsters, plants, things) from [game-icons.net](https://game-icons.net) by Lorc, Delapouite and others (authors listed at the top of the file) | `app/heraldry-charges.js` | CC-BY-3.0 |
-| Icons for items, spells, features and the side bar from [game-icons.net](https://game-icons.net) by Lorc, Delapouite and others (authors listed in the licence file) | `table/data/gameicons.js` | CC-BY-3.0, `table/data/ICONS-LICENSE.txt` |
-| Floor, wall and material textures for the room planner's painted style, photographs from [ambientCG](https://ambientcg.com) via the [OSM2World default style](https://github.com/tordanik/osm2world-default-style) | `table/data/plantex/` | CC0-1.0, `table/data/plantex/LICENSE.txt` |
+| Pictures for item, spell and feature cards (where a card has no art of its own), the card editor's picture picker and the side bar, from [game-icons.net](https://game-icons.net) by Lorc, Delapouite and others (authors listed in the licence file) | `table/data/gameicons.js`, `table/data/gameicons-all.js` | CC-BY-3.0, `table/data/ICONS-LICENSE.txt` |
+| Floor, wall and material textures for the room planner's painted style, photographs from [ambientCG](https://ambientcg.com) via the [OSM2World default style](https://github.com/tordanik/osm2world-default-style), and ground textures (meadow, forest floor, trail, fallen leaves) from [Poly Haven](https://polyhaven.com) | `table/data/plantex/` | CC0-1.0, `table/data/plantex/LICENSE.txt` |
+| Tree tops for the room planner's painted style: "Stylized Textures of Shrubs and Tree Tops" by FabinhoSC, from [OpenGameArt](https://opengameart.org/content/stylized-textures-of-shrubs-and-tree-tops) | `table/data/plantex/trees/` | CC0-1.0, `table/data/plantex/trees/LICENSE.txt` |
+| Map Forge tiles and props (tile sheets, houses, trees, furniture, ground cover), from [OpenGameArt](https://opengameart.org) and [Kenney](https://kenney.nl): Flare's tilesets, rubberduck, m7600, Cethiel, Bleed, Hansjörg Malthaner, Lukas Küstenmacher, Screaming Brain Studios and others | `table/iso/` | CC0, CC-BY 3.0/4.0 and CC-BY-SA 3.0, each listed in `table/iso/CREDITS.txt` |
 | Container pictures (chest, barrel, crate, sacks), drawn by the room planner's own code with the textures above | `table/data/props/` | CC0-1.0 (the textures), the project's licence (the drawing) |
 | Item cards: text from the System Reference Document 5.1 by Wizards of the Coast LLC, via [5e-database](https://github.com/5e-bits/5e-database) | `table/data/items-srd.json` | CC-BY-4.0 (SRD 5.1) and MIT (5e-database), `table/data/ITEMS-LICENSE.txt` |
 
@@ -27,5 +29,6 @@ The SRD 5.1 is licensed under the Creative Commons Attribution 4.0 International
 https://creativecommons.org/licenses/by/4.0/legalcode.
 
 The 2D6 system sheet (`table/sheets/2d6`), the example world, the map icons in `icons/default` and the item card
-frames are part of this project and under its licence. This project isn't affiliated with Wizards of the Coast,
+frames are part of this project and under its licence. The hand-drawn map icons in `icons/1` to `icons/5` are dedicated to the public domain
+(CC0 1.0): use them however you like, no credit needed. This project isn't affiliated with Wizards of the Coast,
 Roll20 or Foundry Gaming.

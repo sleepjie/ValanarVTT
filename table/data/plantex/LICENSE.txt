@@ -13,3 +13,8 @@ Taken from the OSM2World default style (https://github.com/tordanik/osm2world-de
   thatch.jpg       ThatchedRoof001A   slate.jpg        RoofingTiles003    plaster.jpg      Plaster002
   brick.jpg        Bricks029          tiles.jpg        Tiles036 (recoloured)
   planks.jpg       boards cut and arranged from Wood026 (also CC0)
+
+Also CC0 1.0, from Poly Haven (https://polyhaven.com), resized to 512 px (meadow.jpg also made a little greener):
+  meadow.jpg       forrest_ground_01  forest.jpg       forest_leaves_02  trail.jpg        rocky_trail
+  leaves.jpg       forest_floor
+Tree tops in trees/: see trees/LICENSE.txt

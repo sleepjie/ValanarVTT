@@ -55,3 +55,12 @@ The sheets were re-encoded as WebP and the props cropped and packed into one she
 rubberduck's wall and floor sheets with m7600's floors. Apart from what is noted above, the art is unchanged.
 Under CC-BY-SA, these sheets (and changes to them) stay CC-BY-SA.
 The tile layout rules (banks, cliffs, cave walls) were learned from Flare's own maps (flare-game, CC-BY-SA 3.0).
+
+Added later (props.webp):
+                 rubberduck's "isometric log cabins" (a shed, a thatched cabin, a log cabin and a log house, four turns
+                   each; shrunk to the grid). CC0 · https://opengameart.org/content/isometric-log-cabins
+                 rubberduck's "Isometric ground tiles" (grass, dry grass, forest floor, dirt, dark earth, sand, stony
+                   ground: the whole tiles, laid as ground cover). CC0 · https://opengameart.org/content/isometric-ground-tiles
+                 Screaming Brain Studios' "1000 Isometric Floor Tiles" (the small 128x64 set, shrunk to 64x32: tiled and
+                   wooden floors, carpets, and wild, dry and rocky ground). CC0
+                   https://opengameart.org/content/1000-isometric-floor-tiles

@@ -3,7 +3,12 @@
  *  - an accent: set on every page as --gold, with a darker and a lighter shade, kept as "valanar-accent".
  * Both live in this browser (localStorage). Loaded in <head> so a page never flashes the old colours.
  * A theme sets --k0 (the deepest background) and --k1 (the most raised), which the stylesheets mix between,
- * --fg (text), --hi (the light used for hovers and edges) and --fg-hi (text at its brightest). */
+ * --fg (text), --hi (the light used for hovers and edges) and --fg-hi (text at its brightest).
+ * Fonts too: one for headings and names (--serif), one for everything else (--sans), from the fonts every Windows, Mac
+ * and Linux computer has, kept as "valanar-serif" and "valanar-sans".
+ * And the frame round the page, the same on the website, the tabletop and the desktop app: the tool bar down the left
+ * folds away (kept as "valanar-rail"), and in full screen the top bar slides out of the way until the pointer goes up
+ * to the top edge. */
 'use strict';
 (function () {
   const KEY = 'valanar-accent', DEF = '#c9a45c', BKEY = 'valanar-base', BDEF = 'night';
@@ -18,6 +23,16 @@
     parchment: { name: 'Parchment', k0: '#d6c9ad', k1: '#fdf9f0', fg: '#2b2217', hi: '#3b2a14', fgHi: '#000000', light: true },
     linen:     { name: 'Linen',     k0: '#cdd2d9', k1: '#fcfdfe', fg: '#1d232b', hi: '#1d2a3c', fgHi: '#000000', light: true }
   };
+  // fonts: [id, name, the CSS list (installed fonts first, then a fallback that every computer has)]
+  const SERIFS = [['classic', 'Palatino', '"Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif'], ['georgia', 'Georgia', 'Georgia, "Times New Roman", serif'],
+    ['garamond', 'Garamond', 'Garamond, "EB Garamond", "Palatino Linotype", Georgia, serif'], ['cambria', 'Cambria', 'Cambria, Georgia, serif'],
+    ['constantia', 'Constantia', 'Constantia, Georgia, serif'], ['times', 'Times', '"Times New Roman", Times, serif'],
+    ['trebuchet', 'Trebuchet', '"Trebuchet MS", "Segoe UI", sans-serif'], ['plain', 'Same as text', 'var(--sans)']];
+  const SANSES = [['segoe', 'Segoe UI', '"Segoe UI", system-ui, sans-serif'], ['system', 'System', 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'],
+    ['verdana', 'Verdana', 'Verdana, Geneva, sans-serif'], ['tahoma', 'Tahoma', 'Tahoma, Verdana, sans-serif'], ['trebuchet', 'Trebuchet', '"Trebuchet MS", sans-serif'],
+    ['calibri', 'Calibri', 'Calibri, Carlito, "Segoe UI", sans-serif'], ['arial', 'Arial', 'Arial, Helvetica, sans-serif'], ['georgia', 'Georgia', 'Georgia, serif'],
+    ['mono', 'Typewriter', '"Courier New", Courier, monospace']];
+  const SKEY = 'valanar-serif', TKEY = 'valanar-sans';
   const store = (k, v, def) => { try { if (!v || v === def) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* not kept */ } };
   const load = (k, def) => { try { return localStorage.getItem(k) || def; } catch (e) { return def; } };
   const get = () => load(KEY, DEF);
@@ -53,8 +68,16 @@
     try { fetch('/api/me/color', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ color: shown }) }).catch(() => {}); } catch (e) { /* offline */ }
   }
   function setBase(id) { store(BKEY, id, BDEF); applyBase(id); apply(get()); }
-  applyBase(getBase()); apply(get());
-  window.addEventListener('storage', e => { if (e.key === KEY || e.key === BKEY) { applyBase(getBase()); apply(get()); } });   // another tab changed it
+  const fontOf = (list, id) => (list.find(f => f[0] === id) || list[0]);
+  function applyFonts() {
+    const s = document.documentElement.style, se = load(SKEY, 'classic'), sa = load(TKEY, 'segoe');
+    // (the defaults stay the stylesheets' own: nothing set)
+    if (se === 'classic') s.removeProperty('--serif'); else s.setProperty('--serif', fontOf(SERIFS, se)[2]);
+    if (sa === 'segoe') s.removeProperty('--sans'); else s.setProperty('--sans', fontOf(SANSES, sa)[2]);
+  }
+  const setFont = (which, id) => { store(which === 'serif' ? SKEY : TKEY, id, which === 'serif' ? 'classic' : 'segoe'); applyFonts(); };
+  applyBase(getBase()); apply(get()); applyFonts();
+  window.addEventListener('storage', e => { if (e.key === KEY || e.key === BKEY) { applyBase(getBase()); apply(get()); } if (e.key === SKEY || e.key === TKEY) applyFonts(); if (e.key === RKEY) rail(); });   // another tab changed it
 
   // the palette button, next to the full-screen one in the top bar
   function button() {
@@ -64,17 +87,20 @@
 .accentpop b { display: block; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: color-mix(in srgb, var(--fg) 65%, transparent); margin: 0 0 8px; }
 .accentpop b + .sw + b { margin-top: 14px; }
 .accentpop .sw { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-.accentpop .sw button { height: 30px; border-radius: 50%; border: 2px solid rgba(0,0,0,.35); cursor: pointer; padding: 0; }
-.accentpop .sw.bases button { border-radius: 6px; height: 34px; font: 600 9.5px/1 'Segoe UI', system-ui, sans-serif; letter-spacing: .02em; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 4px; }
+.accentpop .sw button { width: 30px; height: 30px; justify-self: center; border-radius: 50%; border: 2px solid rgba(0,0,0,.35); cursor: pointer; padding: 0; }
+.accentpop .sw.bases button { width: auto; justify-self: stretch; border-radius: 6px; height: 34px; font: 600 9.5px/1 'Segoe UI', system-ui, sans-serif; letter-spacing: .02em; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 4px; }
 .accentpop .sw button.on { box-shadow: 0 0 0 2px var(--fg); }
 .accentpop label { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; }
+.accentpop .fonts { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; margin-top: 14px; }
+.accentpop .fonts span { color: color-mix(in srgb, var(--fg) 65%, transparent); }
+.accentpop .fonts select { width: 100%; padding: 4px 6px; border-radius: 4px; border: 1px solid color-mix(in srgb, var(--fg) 22%, transparent); background: var(--k0); color: var(--fg); font: 13px var(--sans); }
 .accentpop input { width: 44px; height: 26px; border: 0; padding: 0; background: none; cursor: pointer; }`;
       document.head.append(st);
     }
     const fs = document.getElementById('fsBtn');
     if (!fs || document.getElementById('accentBtn')) return;
     const b = document.createElement('button');
-    b.id = 'accentBtn'; b.className = 'fsbtn'; b.title = 'Colours: the site’s theme and accent, for you';
+    b.id = 'accentBtn'; b.className = 'fsbtn'; b.title = 'How it looks for you: theme, accent colour and fonts';
     b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.8 1.6-1.6 0-.5-.2-.8-.5-1.2-.3-.4-.5-.7-.5-1.2 0-.9.7-1.6 1.6-1.6H16a5 5 0 0 0 5-5c0-4-4-7.4-9-7.4z"/><circle cx="7.5" cy="11" r="1" fill="currentColor"/><circle cx="10" cy="7" r="1" fill="currentColor"/><circle cx="15" cy="7" r="1" fill="currentColor"/></svg>';
     fs.parentNode.insertBefore(b, fs);
     let pop = null;
@@ -85,7 +111,9 @@
       pop = document.createElement('div'); pop.className = 'accentpop';
       const draw = () => {
         const now = get().toLowerCase(), base = getBase();
-        pop.innerHTML = '<b>Theme</b><div class="sw bases"></div><b>Accent colour</b><div class="sw acc"></div><label>Your own <input type="color"></label>';
+        pop.innerHTML = '<b>Theme</b><div class="sw bases"></div><b>Accent colour</b><div class="sw acc"></div><label>Your own <input type="color"></label><div class="fonts"><span>Headings</span><select class="fse"></select><span>Text</span><select class="fsa"></select></div>';
+        const fillF = (sel, list, cur, which) => { for (const [id, name, css] of list) { const o = document.createElement('option'); o.value = id; o.textContent = name; o.style.fontFamily = css.startsWith('var(') ? '' : css; if (id === cur) o.selected = true; sel.append(o); } sel.onchange = () => setFont(which, sel.value); };
+        fillF(pop.querySelector('.fse'), SERIFS, load(SKEY, 'classic'), 'serif'); fillF(pop.querySelector('.fsa'), SANSES, load(TKEY, 'segoe'), 'sans');
         const bs = pop.querySelector('.bases');
         for (const [id, t] of Object.entries(BASES)) {
           const x = document.createElement('button'); x.title = t.name + (t.light ? ' (light)' : ''); x.textContent = t.name;
@@ -108,6 +136,56 @@
       document.addEventListener('pointerdown', away, true);
     });
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', button); else button();
-  window.ValanarTheme = { set, get, apply, setBase, getBase, bases: BASES };
+  // ───── the frame: the tool bar down the left, and the top bar in full screen
+  const RKEY = 'valanar-rail';
+  const CHEV = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
+  function rail() { document.documentElement.classList.toggle('railclosed', load(RKEY, '') === 'closed'); }
+  rail();
+  function railButtons() {
+    if (document.getElementById('railFold')) return;
+    const bar = document.getElementById('tools') || document.getElementById('hotbar');   // (the tabletop's, or the map's)
+    if (!bar) return;
+    bar.classList.add('siderail');
+    const st = document.createElement('style'); st.id = 'frameCss';
+    st.textContent = `#railFold { margin-top: auto !important; margin-bottom: 8px !important; opacity: .55; }
+#railFold:hover { opacity: 1; }
+#railOpen { position: fixed; z-index: 2049; left: 0; top: calc(var(--bar) + 50%); transform: translateY(-50%); width: 16px; height: 56px; padding: 0; border: 1px solid var(--chrome-line, rgba(255,255,255,.15)); border-left: 0; border-radius: 0 8px 8px 0;
+  background: color-mix(in srgb, var(--k1) 19.5%, var(--k0)); color: var(--fg); cursor: pointer; display: none; align-items: center; justify-content: center; opacity: .7; box-shadow: 2px 0 8px rgba(0,0,0,.35); }
+#railOpen:hover { opacity: 1; width: 20px; }
+#railOpen svg { width: 14px; height: 14px; }
+html.railclosed #railOpen { display: flex; }
+html.railclosed .siderail { visibility: hidden; }`;
+    document.head.append(st);
+    const fold = document.createElement('button'); fold.id = 'railFold'; fold.type = 'button'; fold.title = 'Fold the tool bar away'; fold.innerHTML = CHEV('M15 6l-6 6 6 6');
+    fold.onclick = () => { store(RKEY, 'closed', ''); rail(); setTimeout(() => window.dispatchEvent(new Event('resize')), 260); };
+    bar.append(fold);
+    const open = document.createElement('button'); open.id = 'railOpen'; open.type = 'button'; open.title = 'Show the tool bar'; open.innerHTML = CHEV('M9 6l6 6-6 6');
+    open.onclick = () => { store(RKEY, '', ''); rail(); setTimeout(() => window.dispatchEvent(new Event('resize')), 260); };
+    document.body.append(open);
+  }
+  // full screen: the top bar out of the way; the pointer at the top edge brings it back while it's over it
+  function fullscreenBar() {
+    const html = document.documentElement;
+    const on = () => { const fs = !!document.fullscreenElement; html.classList.toggle('fsauto', fs); if (!fs) html.classList.remove('barpeek'); setTimeout(() => window.dispatchEvent(new Event('resize')), 260); };
+    document.addEventListener('fullscreenchange', on);
+    document.addEventListener('pointermove', e => {
+      if (!html.classList.contains('fsauto')) return;
+      const bar = document.getElementById('topbar'), h = bar ? bar.offsetHeight : 48;
+      if (e.clientY <= 4) html.classList.add('barpeek');
+      else if (e.clientY > h + 24 && !(document.querySelector('.accentpop'))) html.classList.remove('barpeek');
+    }, { passive: true });
+  }
+  // in the desktop app (desktop/preload.js): a way back to its main menu, at the left of the top bar's buttons
+  function menuButton() {
+    const D = window.desktop, fs = document.getElementById('accentBtn') || document.getElementById('fsBtn');
+    if (!D || !D.mainMenu || !fs || document.getElementById('mainMenuBtn')) return;
+    const b = document.createElement('button');
+    b.id = 'mainMenuBtn'; b.className = 'fsbtn'; b.title = 'Main menu: other worlds, and where this one opens (Ctrl+Shift+M)';
+    b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg>';
+    b.onclick = () => D.mainMenu();
+    fs.parentNode.insertBefore(b, fs);
+  }
+  const ready = () => { button(); menuButton(); railButtons(); fullscreenBar(); };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ready); else ready();
+  window.ValanarTheme = { set, get, apply, setBase, getBase, bases: BASES, setFont, serifs: SERIFS, sanses: SANSES };
 })();

@@ -9,15 +9,30 @@
 (function () {
 const { $, h, state, on } = V;
 
-let data = null, srd = null, extra = [], loadP = null;
+let data = null, srd = null, extra = [], loadP = null, byEd = {};
+// the rules' edition: 2014 (the SRD 5.1 and the books written for it: PHB, Xanathar's, Tasha's…) or 2024 (the 2024
+// Player's Handbook and the books since). The campaign's choice (its settings), or a wizard's own; homebrew fits both.
+const ED2024 = /^(XPHB|XDMG|XMM|EFA|FRHOF|XSRD|SRD52|SRD5\.2)$/i;
+V.editionOf = x => {
+  const src = String((x && x.source) || '').trim(), id = String((x && x.id) || '');
+  if (ED2024.test(src)) return '2024';
+  if (/^srd/.test(id) || /^srd$/i.test(src) || /^unknown$/i.test(src) || BOOKS[src.toUpperCase()]) return '2014';
+  return '';
+};
+V.fitsEdition = (x, ed) => { const e = V.editionOf(x); return !e || !ed || e === ed; };
+V.hasEdition2024 = () => extra.some(f => f.kind === 'class' && V.editionOf(f) === '2024');
+V.edition = () => { const e = state.camp && state.camp.edition; return e === '2014' || e === '2024' ? e : V.hasEdition2024() ? '2024' : '2014'; };
 // the SRD's subclasses are "Champion (Martial Archetype)", 5etools' just "Champion"; "Life" is "Life Domain"
 const subBase = s => String(s || '').replace(/\s*\(.*\)$/, '').toLowerCase();
 const sameSub = (a, b) => { a = subBase(a); b = subBase(b); return a === b || (!!a && !!b && (a.includes(b) || b.includes(a))); };
 const short = f => (f.name.includes(': ') ? f.name.slice(f.name.indexOf(': ') + 2) : f.name).toLowerCase();
-function mergeFeatures() {
+function mergeFeatures(ed) {
+  const extraEd = extra.filter(f => V.fitsEdition(f, ed));
+  // 2024: the SRD 5.1's own cards only when no 2024 book has been brought in (there'd be no classes otherwise)
+  const srdToo = ed !== '2024' || !extraEd.some(f => f.kind === 'class' && V.editionOf(f) === '2024');
   // the same option from two books (Blind Fighting is in Tasha's and the 2024 Player's Handbook): one, the newer book's
   const seen = new Map();
-  for (const f of extra) {
+  for (const f of extraEd) {
     const k = [f.kind, f.cls || '', f.sub || '', f.parent || '', (f.races || []).join(','), f.name.toLowerCase(), f.parent || f.kind !== 'class' ? '' : f.level].join('|');
     const o = seen.get(k); if (!o || (f.source === 'XPHB' && o.source !== 'XPHB')) seen.set(k, f);
   }
@@ -32,23 +47,27 @@ function mergeFeatures() {
       const covered = new Set(twins.flatMap(f => f.races || []));
       for (const f of twins) if (!f.gi && s.gi) f.gi = s.gi;
       const left = (s.races || []).filter(r => !covered.has(r));
-      if (left.length < (s.races || []).length) { if (left.length) kept.push(Object.assign({}, s, { races: left })); continue; }
+      if (left.length < (s.races || []).length) { if (left.length && srdToo) kept.push(Object.assign({}, s, { races: left })); continue; }
     }
     const twin = s.kind === 'race' ? null : twins.find(f => s.kind === 'class' ? sameSub(f.sub, s.sub) && (!!f.sub === !!s.sub) : true);
     if (twin) { if (!twin.gi && s.gi) twin.gi = s.gi; continue; }
+    if (!srdToo) continue;
     // an SRD subclass feature the book's copy didn't match: under the book's name for that subclass all the same
     const sub = s.sub && [...(subs.get(s.cls) || [])].find(x => sameSub(x, s.sub));
     kept.push(sub ? Object.assign({}, s, { sub }) : s);
   }
-  data = { credit: srd.credit, features: extraU.concat(kept) };
   for (const f of extraU) if (f.cls && !CLASSES.includes(f.cls)) CLASSES.push(f.cls);
+  return { credit: srd.credit, features: extraU.concat(kept), ed };
 }
+// the features for an edition (the campaign's when none is given)
+const dataFor = ed => { if (!srd) return null; ed = ed || V.edition(); return byEd[ed] || (byEd[ed] = mergeFeatures(ed)); };
 V.loadFeatures = (force) => (!force && loadP) || (loadP = Promise.all([
   srd ? Promise.resolve(srd) : fetch('/table/data/features-srd.json').then(r => r.json()),
   fetch('/api/compendium/features', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : { features: [] }).catch(() => ({ features: [] }))
-]).then(([d, x]) => { srd = d; extra = x.features || []; mergeFeatures(); V.emit('featuresLoaded'); return data; }).catch(e => { loadP = null; throw e; }));
+]).then(([d, x]) => { srd = d; extra = x.features || []; byEd = {}; data = dataFor(); V.emit('featuresLoaded'); return data; }).catch(e => { loadP = null; throw e; }));
 V.importedFeatures = () => extra;
-V.allFeatures = () => (data ? data.features : []);
+V.allFeatures = ed => { const d = dataFor(ed); return d ? d.features : []; };
+on('meta', () => { if (srd && data && data.ed !== V.edition()) { data = dataFor(); V.emit('featuresLoaded'); } });   // (the campaign's edition changed)
 
 const ORD = n => { n = +n; const s = n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'; return n + s; };
 const USE = { action: 'Action', bonus: 'Bonus action', reaction: 'Reaction', free: 'No action' };
@@ -273,7 +292,8 @@ V.classesOf = function (a) {
 };
 // "Hill Dwarf" is a dwarf; a "Half-Orc" isn't an orc (the 2024 book's Orc), nor a "Half-Elf" an elf
 const raceHas = (race, r) => new RegExp('(^|[^a-z-])' + r.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '($|[^a-z-])').test(race);
-V.featuresFor = function (a) {
+V.featuresFor = function (a, ed) {
+  const data = dataFor(ed);
   if (!data) return [];
   a = a || {};
   const classes = V.classesOf(a), sub = String(a.subclass || a.subclass_display || '').toLowerCase();
@@ -309,7 +329,7 @@ function fold(key, label, kids, q, nested) {
   const open = q ? true : !!filt.open[key];
   return h('div', { class: 'fold' + (open ? ' open' : '') },
     h('button', { class: 'fhead', onclick: () => { if (q) return; filt.open[key] = !filt.open[key]; keep(); if (redraw) redraw(); } },
-      h('span', { class: 'tw' }, open ? '▾' : '▸'), V.folderIcon(), h('b', null, label), h('span', { class: 'fn' }, String(nested ? nested : kids.length))),
+      h('span', { class: 'tw' }, VUI.chev(open)), V.folderIcon(), h('b', null, label), h('span', { class: 'fn' }, String(nested ? nested : kids.length))),
     open ? h('div', { class: 'fkids' }, ...kids) : null);
 }
 // a feature with its choices under it (Fighting Style → Archery, Defense…)
@@ -360,7 +380,7 @@ V.renderFeatures = function (box, head) {
   const cls = filt.kind === 'class' ? h('select', { class: 'irar', onchange: e => { filt.cls = e.target.value; keep(); V.renderSpellsTab(); } },
     h('option', { value: '' }, 'Every class'), ...CLASSES.map(c => h('option', { value: c, selected: filt.cls === c || null }, c))) : null;
   box.replaceChildren(head, h('div', { class: 'ihead' }, search,
-      V.isGM() && V.compendiumImport ? h('button', { class: 'btn sm', title: 'Bring in class features, subclasses, races, feats and invocations from other books (5etools files)', onclick: () => V.compendiumImport('features') }, 'Import') : null),
+      V.isGM() && V.compendiumImport ? V.ib('import', null, { class: 'btn sm', title: 'Bring in class features, subclasses, races, feats and invocations from other books (5etools files)', onclick: () => V.compendiumImport('features') }) : null),
     h('div', { class: 'row', style: 'margin:6px 0;gap:6px;flex-wrap:wrap' }, kind, cls), list,
     h('p', { class: 'muted small icredit', title: data.credit }, 'SRD 5.1 features by Wizards of the Coast, CC-BY-4.0' + (extra.length ? `, plus ${extra.length} brought in` : '') + '. Pictures from game-icons.net, CC BY 3.0.'));
 };

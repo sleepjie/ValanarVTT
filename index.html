@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="leaflet/leaflet.css">
 <link rel="stylesheet" href="app/style.css">
 <script src="/table/shared/theme.js"></script><!-- the accent colour each person picks -->
+<script src="/table/shared/ui.js"></script><!-- folder colours and other shared bits -->
 </head>
 <body>
 <div id="map"></div>
@@ -52,20 +53,23 @@
 </nav>
 
 <div id="editbar" hidden>
-  <div class="group" id="palette" aria-label="Place a new icon"></div>
-  <div class="sep"></div>
-  <button class="tool" id="btnUnplaced" title="Settlements imported from your sheet that aren't on the map yet">Unplaced <b id="unplacedCount">0</b></button>
-  <button class="tool" id="btnImport" title="Import a CSV downloaded from the Settlement Sheet">Import CSV</button>
-  <button class="tool" id="btnTypes" title="Icon types: default icon, size, fields, and the zoom they appear at">Types</button>
-  <button class="tool" id="btnBorders" title="Nations and borders: draw borders, claim land, colours">Borders</button>
-  <button class="tool" id="btnRoutes" title="Routes: sea lanes, river passages, roads and trade routes">Routes</button>
-  <button class="tool" id="btnNames" title="Names along a curve: seas, lakes and rivers, mountain ranges, forests and regions">Names</button>
-  <button class="tool" id="btnArmies" title="Armies: bands, companies and hosts on the map, and how fast they march">Armies</button>
-  <button class="tool icon" id="btnSettings" title="Map settings: the sea, rivers, lettering, icons, night, the view, units"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/></svg></button>
-  <div class="sep"></div>
-  <button class="tool icon" id="btnUndo" title="Undo (Ctrl+Z)">&#8630;</button>
-  <button class="tool icon" id="btnRedo" title="Redo (Ctrl+Y)">&#8631;</button>
-  <div class="sep"></div>
+  <div class="ebg ebplace"><span class="ebl">Place</span><div class="group" id="palette" aria-label="Place a new icon"></div></div>
+  <div class="ebg"><span class="ebl">Draw</span><div class="ebrow">
+    <button class="tool" id="btnBorders" title="Nations and borders: draw borders, claim land, colours"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5 9 3.5l6 2 5-2v15l-5 2-6-2-5 2z"/><path d="M9 3.5v15M15 5.5v15" stroke-dasharray="2 2.2"/></svg>Borders</button>
+    <button class="tool" id="btnRoutes" title="Routes: sea lanes, river passages, roads and trade routes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="18.5" r="2"/><circle cx="18.5" cy="5.5" r="2"/><path d="M7.3 17.4C12 15.5 7 10.5 12 9c3.2-1 3.8-1.6 5-2.4" stroke-dasharray="2.4 2.2"/></svg>Routes</button>
+    <button class="tool" id="btnNames" title="Names along a curve: seas, lakes and rivers, mountain ranges, forests and regions"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 17c4-5 13-5 17 0"/><path d="M7.5 11.5 9.6 6l2.1 5.5M8.3 9.8h2.6M14 11.5V6h2a1.4 1.4 0 0 1 0 2.8h-2 2.4a1.4 1.4 0 0 1 0 2.7H14z"/></svg>Names</button>
+    <button class="tool" id="btnArmies" title="Armies: bands, companies and hosts on the map, and how fast they march"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 21V3.5"/><path d="M6 4h11l-2.5 3.5L17 11H6"/></svg>Armies</button>
+  </div></div>
+  <div class="ebg"><span class="ebl">Places</span><div class="ebrow">
+    <button class="tool" id="btnTypes" title="Icon types: default icon, size, fields, and the zoom they appear at"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><circle cx="17" cy="7" r="3.5"/><path d="M7 13.5l3.8 7H3.2zM13.5 14h7v6.5h-7z"/></svg>Types</button>
+    <button class="tool" id="btnUnplaced" title="Settlements imported from your sheet that aren't on the map yet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg>Unplaced <b id="unplacedCount">0</b></button>
+    <button class="tool" id="btnImport" title="Import a CSV downloaded from the Settlement Sheet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v11M7.5 10 12 14.5 16.5 10"/><path d="M4.5 16.5v4h15v-4"/></svg>Import CSV</button>
+  </div></div>
+  <div class="ebg"><span class="ebl">Map</span><div class="ebrow">
+    <button class="tool icon" id="btnSettings" title="Map settings: the sea, rivers, lettering, icons, night, the view, units"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/></svg></button>
+    <button class="tool icon" id="btnUndo" title="Undo (Ctrl+Z)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4.5 9.5 9 5"/><path d="M4.5 9.5H14a5.5 5.5 0 0 1 0 11h-3"/></svg></button>
+    <button class="tool icon" id="btnRedo" title="Redo (Ctrl+Y)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 4.5-4.5L15 5"/><path d="M19.5 9.5H10a5.5 5.5 0 0 0 0 11h3"/></svg></button>
+  </div></div>
   <div id="status"></div>
   <input id="fileCsv" type="file" accept=".csv,text/csv" multiple hidden>
 </div>
@@ -170,5 +174,6 @@
 <script src="app/postcard.js"></script>
 <script src="/table/shared/merge.js"></script>
 <script src="app/app.js"></script>
+<script src="app/setup.js"></script><!-- a new world's first-time setup, and the Guide -->
 </body>
 </html>

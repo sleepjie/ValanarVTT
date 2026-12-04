@@ -40,6 +40,11 @@ V.isoTexture = function (iso) {
   const tex = PIXI.Texture.from(cv, { mipmap: PIXI.MIPMAP_MODES.ON });
   if (cache.tex && cache.tex !== tex) { const old = cache.tex; setTimeout(() => { if (V.stage.L.map.texture !== old) old.destroy(true); }, 3000); }
   cache = { key, tex, m, standing: C.standing(m, { ox: b.ox, oy: b.oy }), bucket: null };
+  // the scenes list's picture of it: made here, the first time the GM sees the map as it now is
+  if (V.isGM() && state.scene && state.scene.meta.iso === iso && V.sceneThumbFrom) {
+    const entry = (state.camp.scenes || []).find(x => x.id === state.scene.id);
+    if (entry && !entry.hasThumb) { const id = state.scene.id; setTimeout(() => V.sceneThumbFrom(id, cv, '#000000'), 1500); }
+  }
   indexStanding();
   setTimeout(() => V.lightingRefresh && V.lightingRefresh(), 0);
   return tex;
@@ -122,7 +127,12 @@ function openForge(o) {
   if (!o.fresh && (!state.scene || state.scene.meta.kind === 'world')) o = Object.assign({}, o, { fresh: true });   // (no scene of its own to go on: a new one)
   if (frame) closeForge(true);
   fresh = o.fresh ? o : null; opts = o;
-  frame = h('iframe', { src: BASE + 'forge.html?embed=1' + (fresh ? '&new=1' : ''), title: 'Map forge' });
+  // drawn isometric (forge.html) or top-down (topdown.js): as the scene's map is, or as asked, or as last time
+  const meta = !fresh && state.scene ? state.scene.meta : {};
+  let view = o.view || (meta.iso ? 'iso' : meta.plan ? 'top' : null);
+  if (!view) try { view = localStorage.getItem('vtt-forge-view'); } catch (e) { /* none kept */ }
+  view = view === 'iso' ? 'iso' : 'top';
+  frame = h('iframe', { src: BASE + (view === 'top' ? 'topdown.html' : 'forge.html') + '?embed=1' + (fresh ? '&new=1' : ''), title: 'Map forge' });
   if (o.mount) { holder = null; o.mount.replaceChildren(frame); }
   else { holder = h('div', { class: 'isoforge', role: 'dialog', 'aria-label': 'Map forge' }, frame); document.body.append(holder); }
 }
@@ -139,10 +149,18 @@ addEventListener('message', e => {
   if (!frame || e.source !== frame.contentWindow || e.origin !== location.origin || !e.data) return;
   const d = e.data;
   if (d.type === 'iso-ready') frame.contentWindow.postMessage({ type: 'iso-load', map: !fresh && state.scene && state.scene.meta.iso || null }, location.origin);
+  else if (d.type === 'plan-ready') frame.contentWindow.postMessage({ type: 'plan-load', plan: !fresh && state.scene && state.scene.meta.plan || null, name: fresh ? (fresh.name && fresh.name !== 'New scene' ? fresh.name : '') : '' }, location.origin);
+  else if (d.type === 'forge-view') { try { localStorage.setItem('vtt-forge-view', d.view === 'iso' ? 'iso' : 'top'); } catch (err) { /* not kept */ } }
+  else if (d.type === 'plan-use' && d.plan) {
+    // a top-down map: a new scene for it, or onto this one (planner.js makes the scene)
+    const into = !fresh && !!state.scene;
+    if (fresh && fresh.name && fresh.name !== 'New scene') d.name = fresh.name;
+    V.planToScene(d, into).then(ok => { if (ok) closeForge(); });
+  }
   else if (d.type === 'iso-close') { const o = opts; closeForge(); if (o && o.back) o.back(); }
   else if (d.type === 'iso-use' && d.map && fresh) {
     // a new scene for it: made plain, then the map put on (so its walls go up as for any forge map)
-    const b = IsoCore.bounds(d.map), name = fresh.name && fresh.name !== 'New scene' ? fresh.name : 'Forge map';
+    const b = IsoCore.bounds(d.map), name = fresh.name && fresh.name !== 'New scene' ? fresh.name : forgeName(d.map.biome);
     const grid = { type: 'iso', size: 64, ox: b.ox, oy: b.oy, alpha: 0.15, feet: 5, units: 'ft', diagonal: 'one' };
     const kind = IsoCore.kindOf(d.map.biome), dark = kind === 'under', out = kind === 'out';
     const climate = /snow|ice/.test(d.map.biome) ? 'cold' : /desert/.test(d.map.biome) ? 'desert' : 'temperate';
@@ -150,6 +168,7 @@ addEventListener('message', e => {
       const r = await V.op({ t: 'scene.create', scene: Object.assign({ name, image: null, bg: '#000000', grid, vision: dark || out, darkness: dark ? 1 : 0 }, out ? { clock: true, weather: true, climate } : {}) });
       const sid = r.op && r.op.scene && r.op.scene.id; if (!sid) throw new Error('No scene');
       await V.op({ t: 'scene.update', id: sid, patch: { iso: d.map, grid } });
+      try { localStorage.setItem('vtt-forge-view', 'iso'); } catch (err) { /* not kept */ }
       closeForge(); if (V.viewScene) V.viewScene(sid); V.toast('The scene is made');
     })().catch(e => V.toast('Couldn’t make the scene: ' + (e && e.message || e), true));
   }
@@ -163,6 +182,24 @@ addEventListener('message', e => {
   }
 });
 V.openForge = openForge;
+// a name for a new forge map, in the spirit of its land: "The Mossy Ford", "Ashen Barrow", "The Crooked Lantern"
+function forgeName(biome) {
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const L = {
+    grass: [['Mossy', 'Green', 'Quiet', 'Windy', 'Hollow', 'Bramble', 'Old', 'Lonely', 'Golden', 'Thistle'], ['Ford', 'Meadow', 'Crossing', 'Vale', 'Glade', 'Hill', 'Copse', 'Field', 'Bridge', 'Barrow']],
+    snow: [['Frozen', 'White', 'Bitter', 'Frostbitten', 'Silent', 'Pale', 'Wolf', 'Iron'], ['Pass', 'Drift', 'Ridge', 'Hollow', 'Waste', 'Crossing', 'Tarn', 'Fell']],
+    desert: [['Red', 'Sunken', 'Burning', 'Dry', 'Shifting', 'Bleached', 'Dust'], ['Dunes', 'Oasis', 'Waste', 'Mesa', 'Wells', 'Ruins', 'Road']],
+    ruins: [['Forgotten', 'Sunken', 'Black', 'Drowned', 'Silent', 'Broken', 'Old King’s'], ['Vault', 'Halls', 'Catacombs', 'Undercroft', 'Deeps', 'Tombs', 'Warrens']],
+    ruins_ice: [['Frozen', 'Rimed', 'Glacial', 'Silent', 'Pale'], ['Vault', 'Halls', 'Crypt', 'Deeps', 'Tombs']],
+    cave: [['Dripping', 'Echoing', 'Glowworm', 'Bat', 'Deep', 'Crooked', 'Smugglers’'], ['Caves', 'Grotto', 'Hollow', 'Den', 'Tunnels', 'Lair']],
+    keep: [['Grey', 'Broken', 'Raven', 'Iron', 'Old', 'Weeping', 'High'], ['Keep', 'Tower', 'Hold', 'Bastion', 'Citadel', 'Watch']],
+    hall: [['Gilded', 'Long', 'Elder', 'Moot', 'Pillared', 'Ashen'], ['Hall', 'Chapter House', 'Mead Hall', 'Temple', 'Court']],
+    house: [['Crooked', 'Drunken', 'Golden', 'Prancing', 'Sleeping', 'Rusty', 'Laughing'], ['Lantern', 'Goose', 'Stag', 'Kettle', 'Anchor', 'Boar', 'Fox']]
+  };
+  const [a, n] = L[biome] || L.grass;
+  return (Math.random() < 0.6 ? 'The ' : '') + pick(a) + ' ' + pick(n);
+}
+V.forgeName = forgeName;
 // an isometric map has no use for the room planner (its squares are the forge's): its tool goes while one's up
 function planTool() {
   const b = document.querySelector('#tools [data-tool=plan]'); if (!b) return;

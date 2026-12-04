@@ -156,14 +156,69 @@ V.quickNPC = async function () {
   let rolled = null, scores = null;   // scores: rolled 3d6+2 (in ABIL order), or null for the stat line's own
   // 5e: the race and class (from the Features: the SRD and the GM's books), the level, their kit and spells
   if (mode === '5e') await V.loadFeatures().catch(() => null);
-  const feats = mode === '5e' && V.allFeatures ? V.allFeatures() : [];
-  const RACES = [...new Set(feats.filter(f => f.kind === 'race').flatMap(f => f.races || []))].sort();
-  const CLASSES = [...new Set(feats.filter(f => f.kind === 'class' && f.cls).map(f => f.cls))].sort();
-  const raceSel = h('select', { title: 'Their people: the racial traits go on the sheet', style: 'flex:1' }, h('option', { value: '' }, 'Race: none'),
-    ...RACES.map(r => h('option', { value: r, selected: remembered.race === r || null }, r)));
-  const clsSel = h('select', { title: 'The class on their sheet (its features at their level go on too)', style: 'flex:1', onchange: () => { if (scores) scores = arrange(scores.slice().sort((a, b) => b - a)); draw(); } },
-    h('option', { value: '' }, 'Class: none'), ...CLASSES.map(c => h('option', { value: c }, c)));
+  // the rules: 2014 or 2024 (the campaign's, unless picked here); races, classes, subclasses, features and spells all from that edition
+  let ed = mode === '5e' && V.edition ? V.edition() : '';
+  let feats = [], RACES = [], CLASSES = [];
+  const raceSel = h('select', { title: 'Their people: the racial traits go on the sheet', style: 'flex:1', onchange: () => draw() });
+  const clsSel = h('select', { title: 'The class on their sheet (its features at their level go on too)', style: 'flex:1', onchange: () => { subPicked = null; if (scores) scores = arrange(scores.slice().sort((a, b) => b - a)); draw(); } });
+  const useEdition = () => {
+    feats = mode === '5e' && V.allFeatures ? V.allFeatures(ed) : [];
+    RACES = [...new Set(feats.filter(f => f.kind === 'race').flatMap(f => f.races || []))].sort();
+    CLASSES = [...new Set(feats.filter(f => f.kind === 'class' && f.cls).map(f => f.cls))].sort();
+    const r = raceSel.value || remembered.race, c = clsSel.value;
+    raceSel.replaceChildren(h('option', { value: '' }, 'Race: none'), ...RACES.map(x => h('option', { value: x, selected: x === r || null }, x)));
+    clsSel.replaceChildren(h('option', { value: '' }, 'Class: none'), ...CLASSES.map(x => h('option', { value: x, selected: x === c || null }, x)));
+    if (!RACES.includes(r)) raceSel.value = '';
+  };
+  useEdition();
+  const edSeg = mode === '5e' ? h('div', { class: 'seg npced', title: 'The rules they’re made by: 2014 (the SRD 5.1, PHB 2014, Xanathar’s, Tasha’s…) or 2024 (the 2024 Player’s Handbook and since)' },
+    ...['2014', '2024'].map(k => h('button', { class: ed === k ? 'on' : null, onclick: e => {
+      ed = k; for (const b of e.currentTarget.parentNode.children) b.classList.toggle('on', b === e.currentTarget);
+      subPicked = null; dropped.clear(); added.length = 0; useEdition(); draw(); } }, k + ' rules'))) : null;
   const lvIn = h('input', { type: 'number', min: 1, max: 20, value: 1, style: 'width:64px', title: 'Their level', oninput: () => draw() });
+  // the subclass, once they're of a level to have one: the SRD's by default, or any the GM's books add (or none)
+  const subsOf = cls => [...new Set(feats.filter(f => f.kind === 'class' && f.cls === cls && f.sub).map(f => f.sub))];
+  const subLevel = cls => Math.min(...feats.filter(f => f.kind === 'class' && f.cls === cls && f.sub).map(f => f.level || 99), 99);
+  const subSel = h('select', { title: 'Their subclass: its features at their level go on too', style: 'flex:1', onchange: () => { subPicked = subSel.value; draw(); } });
+  let subPicked = null;   // null: the default (the SRD's); '' none
+  const fillSubs = () => {
+    const cls = clsSel.value, subs = subsOf(cls), can = cls && subs.length && (+lvIn.value || 1) >= subLevel(cls);
+    subSel.hidden = !can;
+    if (!can) { subSel.replaceChildren(); return ''; }
+    const want = subPicked == null ? (subs.find(x => feats.some(f => f.sub === x && /^srdf:/.test(String(f.id || '')))) || subs[0]) : subPicked;
+    subSel.replaceChildren(h('option', { value: '' }, 'Subclass: none'), ...subs.map(x => h('option', { value: x, selected: x === want || null }, x)));
+    subSel.value = subs.includes(want) ? want : '';
+    return subSel.value;
+  };
+  // their features: everything their race, class, subclass and level give, each one ticked; untick to leave one off,
+  // or add any other feature from the list
+  const dropped = new Set(), added = [];
+  const featList = h('div', { class: 'npcfeats' });
+  const featKey = f => f.id || f.name;
+  const baseFeatures = () => {
+    if (!V.featuresFor) return [];
+    const lv = Math.max(1, Math.min(20, +lvIn.value || 1)), cls = clsSel.value, sub = subSel.hidden ? '' : subSel.value;
+    return V.featuresFor({ class: cls, base_level: lv, race: raceSel.value }, ed)
+      .concat(sub ? feats.filter(f => f.kind === 'class' && f.cls === cls && f.sub === sub && !f.parent && (f.level || 1) <= lv).sort((a, b) => (a.level || 0) - (b.level || 0)) : [])
+      .filter(f => !/^(ability score improvement|epic boon)$/i.test(f.name) && !/ Subclass$/.test(f.name))
+      .filter(f => !(sub && !f.sub && f.cls === cls && sub.toLowerCase().includes('(' + f.name.toLowerCase() + ')')));   // (the "choose an archetype" feature, once one's chosen)
+  };
+  const fname = f => V.featureShortName ? V.featureShortName(f) : f.name;
+  const addSel = h('select', { title: 'Give them any other feature: a feat, an option, another class’s feature', onchange: e => {
+    const f = feats.find(x => featKey(x) === e.target.value); e.target.value = '';
+    if (f && !added.includes(f)) { added.push(f); dropped.delete(featKey(f)); drawFeats(); } } });
+  const drawFeats = () => {
+    if (mode !== '5e') return;
+    const base = baseFeatures(), all = base.concat(added.filter(f => !base.includes(f)));
+    featList.replaceChildren(...(all.length ? all.map(f => h('label', { class: 'npcfeat', title: (f.text || '').slice(0, 400) },
+      h('input', { type: 'checkbox', checked: !dropped.has(featKey(f)) || null, onchange: e => { e.target.checked ? dropped.delete(featKey(f)) : dropped.add(featKey(f)); } }),
+      h('span', null, fname(f)), h('small', null, f.kind === 'race' ? 'race' : f.sub ? f.sub.replace(/\s*\(.*\)$/, '') + ' ' + f.level : f.kind === 'class' ? (f.cls + ' ' + (f.level || '')) : f.kind))) : [h('span', { class: 'muted small' }, 'No features: pick a race or a class.')]));
+    const have = new Set(all.map(featKey));
+    addSel.replaceChildren(h('option', { value: '' }, '+ Add a feature…'),
+      ...['feat', 'option', 'class', 'race'].map(k => { const list = feats.filter(f => (f.kind === k || (k === 'option' && f.parent)) && !have.has(featKey(f))).sort((a, b) => fname(a).localeCompare(fname(b)));
+        return list.length ? h('optgroup', { label: { feat: 'Feats', option: 'Options (styles, invocations…)', class: 'Class features', race: 'Racial traits' }[k] }, ...list.slice(0, 400).map(f => h('option', { value: featKey(f) }, fname(f) + (f.cls ? ` (${f.cls}${f.level ? ' ' + f.level : ''})` : '')))) : null; }).filter(Boolean));
+  };
+  const chosenFeatures = () => { const base = baseFeatures(); return base.concat(added.filter(f => !base.includes(f))).filter(f => !dropped.has(featKey(f))); };
   const kitBox = h('input', { type: 'checkbox', checked: remembered.kit !== false || null });
   const spellBox = h('input', { type: 'checkbox', checked: remembered.spells !== false || null });
   const fitRole = () => { const k = kinds[kind], c = ROLE_CLASS[k[0]] || ''; clsSel.value = CLASSES.includes(c) ? c : ''; lvIn.value = CR_LEVEL[k[3]] || 1; };
@@ -174,6 +229,7 @@ V.quickNPC = async function () {
   const abil = () => scores || kinds[kind][4];
   const draw = () => {
     const k = kinds[kind];
+    if (mode === '5e') { fillSubs(); drawFeats(); }
     if (mode === '2d6') { statLine.textContent = `${k[1]} HP · armour ${k[2]} · attributes about ${k[3]} · ${k[4]}`; return; }
     const hp = rolled == null ? average(k[2]) : rolled, a = abil(), sp = spellPlan(clsSel.value, +lvIn.value || 1);
     const chip = (lab, v, sub) => h('div', { class: 'npcchip' }, h('span', null, lab), h('b', null, v), sub ? h('small', null, sub) : null);
@@ -192,10 +248,31 @@ V.quickNPC = async function () {
   const canPlace = !!state.scene;
   const place = h('input', { type: 'checkbox', checked: canPlace && remembered.place !== false || null, disabled: !canPlace || null });
   const hidden = h('input', { type: 'checkbox', checked: remembered.hidden || null, disabled: !canPlace || null });
+  const known = h('input', { type: 'checkbox', checked: remembered.known !== false || null, disabled: !canPlace || null });
   const openIt = h('input', { type: 'checkbox', checked: remembered.open || null });
+  // their picture: their portrait in the Journal, and their token's face (framed for them) when one is placed
+  let portrait = null;
+  const pic = h('div', { class: 'npcpic', title: 'Their portrait: click to choose one (or drop a picture here)', tabindex: 0,
+    onclick: e => { if (e.target.closest('button')) return; V.pickImage(url => { portrait = url; drawPic(); }); },
+    onkeydown: e => { if (e.key === 'Enter') V.pickImage(url => { portrait = url; drawPic(); }); },
+    ondragover: e => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); pic.classList.add('over'); } },
+    ondragleave: () => pic.classList.remove('over'),
+    ondrop: async e => {
+      e.preventDefault(); pic.classList.remove('over');
+      const f = [...e.dataTransfer.files].find(x => /^image\/(png|jpeg|webp|gif)$/.test(x.type)); if (!f) return V.toast('A PNG, JPG, WebP or GIF', true);
+      try { portrait = await V.upload(f); drawPic(); } catch (err) { V.toast(err.message, true); }
+    } });
+  const drawPic = () => {
+    pic.classList.toggle('has', !!portrait);
+    pic.style.backgroundImage = portrait ? `url("${portrait}")` : '';
+    pic.replaceChildren(...(portrait ? [h('button', { class: 'btn sm npcpicx', title: 'No picture', onclick: () => { portrait = null; drawPic(); } }, '×')]
+      : [h('span', { class: 'npcpicic', html: '<svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m4 17.5 5-5 4 4 2.5-2.5 4.5 4.5"/></svg>' }),
+        h('b', null, 'Add a portrait'), h('span', null, 'Click to choose one, or drop a picture here')]));
+  };
+  drawPic();
   const make = async () => {
     const k = kinds[kind], nm = name.value.trim() || plainName();
-    V.store.set('vtt-npc-last', { kind: k[0], people: PEOPLE[+people.value] ? PEOPLE[+people.value].key : '', place: place.checked, hidden: hidden.checked, open: openIt.checked,
+    V.store.set('vtt-npc-last', { kind: k[0], people: PEOPLE[+people.value] ? PEOPLE[+people.value].key : '', place: place.checked, hidden: hidden.checked, known: known.checked, open: openIt.checked,
       race: raceSel.value, kit: kitBox.checked, spells: spellBox.checked });
     go.disabled = true; go.textContent = 'Making them…';
     try {
@@ -222,13 +299,15 @@ V.quickNPC = async function () {
       // in the Journal's NPCs folder
       let f = (c.charFolders || []).find(x => /^npcs?$/i.test(x.name));
       if (!f) { await V.op({ t: 'folders.set', folders: (c.charFolders || []).concat([{ id: 'npcs', name: 'NPCs' }]) }).catch(() => null); f = { id: 'npcs' }; }
-      await V.op({ t: 'char.update', id: cid, patch: { folder: f.id } }).catch(() => null);
+      await V.op({ t: 'char.update', id: cid, patch: portrait ? { folder: f.id, avatar: portrait } : { folder: f.id } }).catch(() => null);
+      let img = null;
+      if (portrait && V.charTokenImg) { const ch = (state.camp.characters || []).find(x => x.id === cid); img = await V.charTokenImg(Object.assign({}, ch, { avatar: portrait })).catch(() => portrait); }
       // a token on the scene, in the middle of the view
       if (place.checked && state.scene) {
         const p = V.viewCenter(), g = V.grid ? V.grid() : null;
         const [x, y] = window.Geom && g ? Geom.snap(g, p.x, p.y, 1) : [p.x, p.y];
         const hpv = +set.hp || 1;
-        const tr = await V.op({ t: 'token.create', scene: state.scene.id, token: { name: nm, sheet: cid, x, y, size: 1, layer: hidden.checked ? 'gm' : (state.layer === 'gm' ? 'gm' : 'tokens'), hp: { v: hpv, max: hpv } } }).catch(() => null);
+        const tr = await V.op({ t: 'token.create', scene: state.scene.id, token: { name: nm, sheet: cid, img: img || undefined, x, y, size: 1, layer: hidden.checked ? 'gm' : (state.layer === 'gm' ? 'gm' : 'tokens'), known: known.checked, hp: { v: hpv, max: hpv } } }).catch(() => null);
         if (tr && tr.op && tr.op.token && V.setSel) V.setSel([tr.op.token.id]);
       }
       close();
@@ -241,10 +320,9 @@ V.quickNPC = async function () {
   async function make5e(nm, k) {
     const cls = clsSel.value, level = Math.max(1, Math.min(20, +lvIn.value || 1)), race = raceSel.value, a = abil();
     const hp = rolled == null ? average(k[2]) : rolled, abilities = {}; SHORT2.forEach((x, i) => { abilities[x] = a[i]; });
-    const features = V.featuresFor ? V.featuresFor({ class: cls, base_level: level, race })
-      .filter(f => !/^(ability score improvement|epic boon)$/i.test(f.name) && !/ Subclass$/.test(f.name))
-      .map(f => ({ name: V.featureShortName ? V.featureShortName(f) : f.name, text: f.text, kind: f.kind })) : [];
-    const r = await V.send({ t: 'createChar5e', char: { name: nm, sheet, level, cls, race, abilities, saves: SAVES[cls] || [], skills: (SKILLS[cls] || SKILLS['']).split(' '), hp, features } });
+    const features = chosenFeatures().map(f => ({ name: fname(f), text: f.text, kind: f.kind }));
+    const sub = subSel.hidden ? '' : subSel.value.replace(/\s*\(.*\)$/, '');
+    const r = await V.send({ t: 'createChar5e', char: { name: nm, sheet, level, cls, race, sub, abilities, saves: SAVES[cls] || [], skills: (SKILLS[cls] || SKILLS['']).split(' '), hp, features } });
     const cid = r && r.id; if (!cid) throw new Error('No character made');
     for (let i = 0; i < 40 && !(state.camp.characters || []).some(x => x.id === cid); i++) await new Promise(res => setTimeout(res, 100));
     const extra = { ac: k[1], npc_ac: k[1] }; if (who.value.trim()) extra.personality_traits = who.value.trim();
@@ -264,7 +342,7 @@ V.quickNPC = async function () {
     const plan = spellBox.checked ? spellPlan(cls, level) : null;
     if (plan) {
       await V.loadSpells().catch(() => null);
-      const all = V.allSpells ? V.allSpells() : [], mine = all.filter(x => (x.classes || []).some(cc => norm(cc) === norm(cls)));
+      const all = V.allSpells ? V.allSpells(ed) : [], mine = all.filter(x => (x.classes || []).some(cc => norm(cc) === norm(cls)));
       const likes = (LIKES[cls] || []).map(norm), picked = [];
       for (let l = 0; l <= plan.top; l++) {
         const want = l === 0 ? plan.cantrips : plan.per(l); if (!want) continue;
@@ -289,13 +367,18 @@ V.quickNPC = async function () {
     sect('On the table',
       toggle(place, 'Put a token in the middle of the scene', canPlace ? '' : 'Open a scene first'),
       toggle(hidden, 'Hidden from the players (the GM layer)'),
-      toggle(openIt, 'Open their sheet afterwards')));
+      toggle(known, 'Known to the players', 'Untick and the players see their name as ??? until you make them known (right-click the token)'),
+      toggle(openIt, 'Open their sheet afterwards')),
+    h('section', { class: 'npcsec npcpicsec' }, h('h3', null, 'Portrait'), pic));
   const whatCol = h('div', { class: 'npccol' },
     sect(mode === '2d6' ? 'What they are (2D6)' : 'What they are',
+      edSeg,
       kindSel,
       mode === '5e' ? h('div', { class: 'npcbuild' }, raceSel, clsSel, h('label', { class: 'inline', title: 'Their level' }, 'Lv', lvIn)) : null,
+      mode === '5e' ? h('div', { class: 'npcbuild' }, subSel) : null,
       statLine,
       h('div', { class: 'npcrolls' }, rollAb, resetAb, rollHP)),
+    mode === '5e' ? sect('Features', featList, h('div', { class: 'row', style: 'margin-top:6px' }, addSel)) : null,
     mode === '5e' ? sect('Gear and magic',
       toggle(kitBox, 'Their class’s kit, in their inventory', 'Their class’s starting kit (or the stat line’s gear, with no class)'),
       toggle(spellBox, 'Spells, if they cast', 'A caster’s cantrips and spells, by class and level')) : null);

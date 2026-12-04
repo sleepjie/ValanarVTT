@@ -1,0 +1,11 @@
+The interface sounds (sfx.mp3)
+
+Every sound in sfx.mp3 comes from three packs by Kenney (www.kenney.nl), released under
+Creative Commons Zero (CC0 1.0): https://creativecommons.org/publicdomain/zero/1.0/
+
+  Interface Sounds (1.0)  clicks, toggles, opening and closing, confirmations, errors, plucks
+  RPG Audio               books and pages, coins, leather and cloth, doors, latches, blades, creaks
+  Impact Sounds           knocks for placing tokens, the bell for a new round; the dice are built
+                          from its light wood, plate and generic knocks (tools/make_sfx.py)
+
+They were trimmed, levelled and joined into one file. CC0 asks for nothing, but thank you, Kenney.

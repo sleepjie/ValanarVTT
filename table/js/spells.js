@@ -18,9 +18,14 @@ V.loadSpells = (force) => (!force && loadP) || (loadP = Promise.all([
   srd ? Promise.resolve(srd) : fetch('/table/data/spells-srd.json').then(r => r.json()),
   fetch('/api/compendium/spells', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : { spells: [] }).catch(() => ({ spells: [] }))
 ]).then(([s, x]) => { srd = s; extra = x.spells || []; V.emit('spellsLoaded'); }).catch(e => { loadP = null; throw e; }));
-function allSpells() {
-  const brought = new Set(extra.map(s => s.name.toLowerCase()));
-  return extra.concat(srd ? srd.spells.filter(s => !brought.has(s.name.toLowerCase())) : [])
+// the spells of an edition (the campaign's, V.edition, when none is given): a book's spell takes the place of the
+// SRD's of the same name; under the 2024 rules the SRD 5.1's own only when no 2024 book's spells have been brought in
+function allSpells(ed) {
+  ed = ed || (V.edition ? V.edition() : '');
+  const fits = x => ed === 'all' || !V.fitsEdition || V.fitsEdition(x, ed), mine = extra.filter(fits);   // ('all': every book's, as before)
+  const brought = new Set(mine.map(s => s.name.toLowerCase()));
+  const srdToo = ed !== '2024' || !mine.some(x => V.editionOf(x) === '2024');
+  return mine.concat(srd && srdToo ? srd.spells.filter(s => !brought.has(s.name.toLowerCase())) : [])
     .sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
 }
 V.allSpells = allSpells;
@@ -125,7 +130,7 @@ let filt = { q: '', cls: '', open: { 0: true } };
 try { Object.assign(filt, JSON.parse(localStorage.getItem('vtt-spells-filter') || '{}')); } catch (e) { /* not kept */ }
 const keep = () => { try { localStorage.setItem('vtt-spells-filter', JSON.stringify(filt)); } catch (e) { /* not kept */ } };
 const FOLDER = '<svg viewBox="0 0 24 24"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.2l2 2.2h8.8A1.5 1.5 0 0 1 21 8.7v9.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z" fill="currentColor"/></svg>';
-V.folderIcon = () => { const s = h('span', { class: 'fic' }); s.innerHTML = FOLDER; return s; };
+V.folderIcon = colour => { if (window.VUI) return VUI.folder(colour, 'fic'); const s = h('span', { class: 'fic' }); s.innerHTML = FOLDER; return s; };
 function spellRow(sp) {
   return h('div', { class: `irow srow s-${sp.school}`, draggable: 'true', title: 'Click for the card · drag onto a character to learn it',
       onclick: () => V.showSpellCard(sp), ondragstart: e => setDrag(e, sp) },
@@ -153,7 +158,7 @@ function renderSpells() {
       const kids = by.get(lv);
       return h('div', { class: 'fold' + (open ? ' open' : '') },
         h('button', { class: 'fhead', onclick: () => { if (q) return; filt.open[lv] = !filt.open[lv]; keep(); draw(); } },
-          h('span', { class: 'tw' }, open ? '▾' : '▸'), V.folderIcon(), h('b', null, levelName(lv)), h('span', { class: 'fn' }, kids.length)),
+          h('span', { class: 'tw' }, VUI.chev(open)), V.folderIcon(), h('b', null, levelName(lv)), h('span', { class: 'fn' }, kids.length)),
         open ? h('div', { class: 'fkids' }, ...kids.slice(0, q ? 80 : 400).map(spellRow)) : null);
     }), match.length ? null : h('p', { class: 'muted small', style: 'padding:8px' }, 'No spells match.'));
   };
@@ -163,7 +168,7 @@ function renderSpells() {
   const sources = [...new Set(extra.map(s => s.source || 'Homebrew'))];
   draw();
   box.replaceChildren(side,
-    h('div', { class: 'ihead' }, search, gm ? h('button', { class: 'btn sm', title: 'Bring in spells, items and features from other books (5etools files)', onclick: importDialog }, 'Import') : null,
+    h('div', { class: 'ihead' }, search, gm ? V.ib('import', null, { class: 'btn sm', title: 'Bring in spells, items and features from other books (5etools files)', onclick: importDialog }) : null,
       gm ? h('button', { class: 'btn sm primary', onclick: () => editSpell({}) }, 'New') : null),
     h('div', { class: 'row', style: 'margin:6px 0' }, cls, h('span', { class: 'muted small' }, sources.length ? 'SRD + ' + sources.join(', ') : 'SRD 5.1')),
     list,

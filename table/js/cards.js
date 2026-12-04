@@ -285,7 +285,7 @@ function renderItems() {
       const open = q ? true : !!filt.open[key];
       return h('div', { class: 'fold' + (open ? ' open' : '') },
         h('button', { class: 'fhead', onclick: () => { if (q) return; filt.open[key] = !filt.open[key]; save(); draw(); } },
-          h('span', { class: 'tw' }, open ? '▾' : '▸'), V.folderIcon ? V.folderIcon() : null, h('b', null, label), h('span', { class: 'fn' }, n)),
+          h('span', { class: 'tw' }, VUI.chev(open)), V.folderIcon ? V.folderIcon() : null, h('b', null, label), h('span', { class: 'fn' }, n)),
         open ? h('div', { class: 'fkids' }, ...kids()) : null);
     };
     tree.replaceChildren(...TOP_ORDER.filter(t => tops.has(t)).map(t => {
@@ -302,8 +302,8 @@ function renderItems() {
     h('option', { value: '' }, 'Any rarity'), ...Object.entries(RARITY).map(([k, l]) => h('option', { value: k, selected: filt.rarity === k || null }, l || 'Mundane')));
   draw();
   box.replaceChildren(
-    h('div', { class: 'ihead' }, search, gm ? h('button', { class: 'btn sm primary', onclick: () => V.editItem({}) }, 'New card') : null,
-      gm ? h('button', { class: 'btn sm', title: 'Bring in items from other books (5etools files), or a file of cards for this campaign', onclick: () => V.compendiumImport('items') }, 'Import') : null),
+    h('div', { class: 'ihead' }, search, gm ? V.ib('newcard', 'New', { class: 'btn sm primary', title: 'A new item card', onclick: () => V.editItem({}) }) : null,
+      gm ? V.ib('import', null, { class: 'btn sm', title: 'Bring in items from other books (5etools files), or a file of cards for this campaign', onclick: () => V.compendiumImport('items') }) : null),
     h('div', { class: 'row', style: 'margin:6px 0' }, rar, count),
     tree,
     h('p', { class: 'muted small icredit', title: srd.credit }, 'Items from the SRD 5.1 by Wizards of the Coast, CC-BY-4.0' + (extra.length ? `, plus ${extra.length} brought in` : '') + '. Pictures from game-icons.net, CC BY 3.0.'));
@@ -394,10 +394,12 @@ V.editItem = function (src) {
   const drawIcons = (q) => {
     const names = V.gameIconNames().filter(k => !q || k.includes(q.toLowerCase().replace(/\s+/g, '-')));
     icons.replaceChildren(...names.slice(0, 240).map(k => h('button', { class: it.gi === k && !it.img ? 'on' : null, title: k.replace(/-/g, ' '), 'data-k': k,
-      onclick: e => { it.gi = k; delete it.icon; delete it.img; for (const x of icons.children) x.classList.toggle('on', x === e.currentTarget); draw(); } }, V.gameIcon(k, it))));
+      onclick: e => { it.gi = k; delete it.icon; delete it.img; if (window.GAME_ICONS && window.GAME_ICONS[k]) delete it.giPaths; else it.giPaths = V.gameIconPaths(k); for (const x of icons.children) x.classList.toggle('on', x === e.currentTarget); draw(); } }, V.gameIcon(k, it))));
   };
   const iconSearch = h('input', { type: 'search', placeholder: 'Search pictures: sword, potion, skull…', oninput: e => drawIcons(e.target.value.trim()), style: 'flex:1' });
   drawIcons('');
+  // the whole game-icons.net set (4,000 pictures) once it's loaded; the table's own few hundred until then
+  if (V.loadAllGameIcons) V.loadAllGameIcons().then(() => drawIcons(iconSearch.value.trim())).catch(() => {});
   const pic = h('button', { class: 'btn sm', onclick: () => {
     const inp = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/gif' });
     inp.onchange = async () => { const f = inp.files[0]; if (!f) return; try { it.img = await V.upload(f); draw(); } catch (e) { V.toast(e.message, true); } };

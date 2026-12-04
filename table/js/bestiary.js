@@ -45,11 +45,10 @@ function render() {
   if (editing) return box.replaceChildren(editor());
   if (open) return box.replaceChildren(detail(open));
   const all = monsters;
-  if (!all.length) return box.replaceChildren(h('div', { class: 'bsempty' },
-    h('p', null, 'No monsters yet.'),
-    h('p', { class: 'muted small' }, 'Bring a book’s monsters in with Import (the file made from your Monster Manual), and every creature is here to search, open and drop onto a map.'),
-    h('button', { class: 'btn primary', onclick: () => V.compendiumImport && V.compendiumImport('monsters') }, 'Import…'), ' ',
-    h('button', { class: 'btn', title: 'A creature of your own: fill in its stat block (or paste one)', onclick: newCreature }, '+ New creature')));
+  if (!all.length) return box.replaceChildren(V.emptyState({ icon: 'dragon-head', title: 'No monsters yet',
+    text: 'Bring a book’s monsters in with Import (the file made from your Monster Manual), and every creature is here to search, open and drop onto a map.',
+    actions: [h('button', { class: 'btn primary', onclick: () => V.compendiumImport && V.compendiumImport('monsters') }, 'Import…'),
+      h('button', { class: 'btn', title: 'A creature of your own: fill in its stat block (or paste one)', onclick: newCreature }, '+ New creature')] }));
   const uniq = (f, sort) => { const s = new Set(); for (const m of all) for (const v of [].concat(f(m) || [])) if (v) s.add(v); return [...s].sort(sort); };
   const sel = (key, label, values, fmt) => h('select', { class: 'bsf' + (filt[key] ? ' on' : ''), title: label, onchange: e => { filt[key] = e.target.value; keep(); render(); } },
     h('option', { value: '' }, label), ...values.map(v => h('option', { value: v, selected: filt[key] === String(v) || null }, fmt ? fmt(v) : v)));
@@ -73,7 +72,7 @@ function render() {
       h('div', { class: 'bscount muted small' }, `${list.length} of ${all.length}`,
         anyF || q ? h('button', { class: 'linkbtn', onclick: () => { Object.assign(filt, { q: '', kind: '', cr: '', habitat: '', size: '', family: '' }); keep(); render(); } }, 'Clear filters') : null,
         h('span', { class: 'grow' }), h('span', null, 'Drag one onto the map'),
-        h('button', { class: 'btn sm', style: 'margin-left:8px', title: 'Bring in more creatures from a file', onclick: () => V.compendiumImport && V.compendiumImport('monsters') }, 'Import'),
+        V.ib('import', null, { class: 'btn sm', style: 'margin-left:8px', title: 'Bring in more creatures from a file', onclick: () => V.compendiumImport && V.compendiumImport('monsters') }),
         h('button', { class: 'btn sm primary', style: 'margin-left:4px', title: 'A creature of your own: fill in its stat block (or paste one)', onclick: newCreature }, '+ New'))),
     h('div', { class: 'bslist' }, rows.length ? rows : h('p', { class: 'muted small', style: 'margin:10px' }, 'Nothing matches.'),
       list.length > 400 ? h('p', { class: 'muted small', style: 'margin:8px 10px' }, `…and ${list.length - 400} more: narrow it down.`) : null));

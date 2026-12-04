@@ -93,6 +93,28 @@ ITEM_RULES = [
     (r'horse|pony|warhorse', 'horse-head'), (r'keelboat|sailing ship', 'shooner-sailboat'), (r'rowboat', 'small-fishing-sailboat'), (r'mastiff', 'sitting-dog'),
     (r'saddlebags', 'saddle'), (r'saddle', 'saddle'), (r'sled', 'old-wagon'), (r'stabling', 'barn'),
 ]
+# cards the GM makes or brings in later: a word anywhere in the name (after the SRD's own rules above find nothing)
+ITEM_WORDS = [
+    (r'\bring\b', 'ring'), (r'\bmap\b|\bchart\b', 'treasure-map'), (r'\bscroll\b', 'scroll-unfurled'), (r'\bletter\b|\bnote\b|\benvelope\b', 'envelope'),
+    (r'\bbook\b|\btome\b|journal|diary|grimoire', 'book-cover'), (r'\bquill\b|\bink\b', 'quill-ink'), (r'\bkey\b', 'key'), (r'\block\b|padlock', 'padlock'),
+    (r'lantern', 'lantern-flame'), (r'\btorch', 'torch'), (r'candle', 'candle-light'), (r'\bcoins?\b|\bpurse\b|\bgold\b|\bsilver\b|copper', 'coins'),
+    (r'amulet|pendant|talisman', 'gem-pendant'), (r'necklace', 'necklace'), (r'crown|circlet|tiara', 'crown'), (r'\bgem|jewel|diamond|ruby|emerald|sapphire', 'cut-diamond'),
+    (r'crystal', 'crystal-growth'), (r'\borb\b|crystal ball', 'crystal-ball'), (r'feather|plume', 'feather'), (r'\brope\b', 'rope-coil'),
+    (r'\bshield\b', 'round-shield'), (r'\bhelm', 'visored-helm'), (r'\bboots?\b', 'boots'), (r'\bcloak\b|\bcape\b|\bmantle\b', 'cape'), (r'\brobes?\b', 'robe'),
+    (r'\bhat\b|\bhood\b', 'pointy-hat'), (r'gloves|gauntlets?', 'gauntlet'), (r'\bflask\b|\bvial\b|\bphial\b|tincture|draught|elixir|tonic', 'standing-potion'),
+    (r'bottle|\bwine\b', 'wine-bottle'), (r'\bale\b|\bbeer\b|\bmead\b|stein|tankard', 'beer-stein'), (r'\bpoison|venom', 'poison-bottle'), (r'\boil\b', 'oil-drum'),
+    (r'\bmeat\b|jerky|\bham\b|sausage', 'meat'), (r'\bbread\b|\bloaf\b', 'sliced-bread'), (r'\bapple', 'shiny-apple'), (r'cheese', 'cheese-wedge'), (r'carrot|turnip|vegetable', 'carrot'),
+    (r'mushroom|fungus|toadstool', 'mushroom'), (r'\bherbs?\b|\bleaf\b|\bleaves\b|\broot\b|flower|petal', 'herbs-bundle'), (r'\bfish\b', 'fish-cooked'),
+    (r'\bskull', 'skull'), (r'\bbones?\b', 'crossed-bones'), (r'\bclaw', 'claw'), (r'fang|tooth|teeth', 'fangs'), (r'\bhide\b|\bpelt\b|\bfur\b|leather', 'animal-hide'),
+    (r'\begg', 'egg-clutch'), (r'\beye\b', 'eyeball'), (r'\bheart\b', 'heart-organ'), (r'cloth|silk|linen|wool|fabric', 'rolled-cloth'),
+    (r'\bstaff\b|\bstave\b', 'wizard-staff'), (r'\bwand\b|\brod\b', 'fairy-wand'), (r'chest|coffer|strongbox', 'locked-chest'), (r'\btent\b', 'camping-tent'),
+    (r'chalice|\bcup\b|goblet|grail', 'chalice-drops'), (r'\bdrum\b', 'drum'), (r'flute|pipes|whistle', 'flute'), (r'\bcards?\b|deck', 'card-random'), (r'\bdice\b', 'rolling-dices'),
+    (r'compass', 'compass'), (r'spyglass|telescope', 'spyglass'), (r'\bwatch\b|\bclock\b', 'pocket-watch'), (r'\bnet\b', 'fishing-net'), (r'fishing', 'fishing-pole'),
+    (r'\bsword\b|\bblade\b|sabre|saber', 'broadsword'), (r'dagger|knife|dirk', 'daggers'), (r'\baxe\b', 'hatchet'), (r'\bspear|\bpike\b|lance', 'spears'), (r'\bhammer\b', 'warhammer'),
+    (r'\bmace\b|\bclub\b', 'mace-head'), (r'\bwhip\b', 'whip'), (r'\bflail\b', 'flail'), (r'\bsling\b', 'sling'), (r'crossbow', 'crossbow'), (r'\bbow\b', 'bow-arrow'),
+    (r'\bpick\b|pickaxe|mattock', 'war-pick'), (r'\bsickle\b', 'sickle'), (r'scythe', 'scythe'), (r'anvil', 'anvil'), (r'cauldron|\bpot\b', 'cauldron'),
+    (r'\bbag\b|\bsack\b|satchel|pouch', 'swap-bag'), (r'backpack|\bpack\b', 'backpack'), (r'\btools?\b|\bkit\b', 'hammer-nails'), (r'\bmoney\b|\bcoin purse\b', 'money-stack'),
+]
 ITEM_FALLBACK = {'weapon': 'sword-brandish', 'armor': 'chest-armor', 'gear': 'knapsack', 'tool': 'toolbox', 'mount': 'horse-head', 'magic': 'sparkles'}
 
 # spells: name keywords first, then the damage type, then the school
