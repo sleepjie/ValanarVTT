@@ -1,0 +1,467 @@
+{
+ "name": "Ranger",
+ "desc": "The Ranger class from the SRD 5.1 (CC-BY-4.0, Wizards of the Coast), with its SRD subclass. Make your own from the classes you've brought in: Skill trees › Make from a class.",
+ "system": "5e",
+ "cls": "Ranger",
+ "edition": "2014",
+ "levels": 20,
+ "cols": 4,
+ "branches": [
+  {
+   "col": 0,
+   "name": "Ranger"
+  },
+  {
+   "col": 2,
+   "name": "Hunter"
+  }
+ ],
+ "groups": [
+  {
+   "id": "gt743ogpl",
+   "name": "Ranger Archetype",
+   "pick": 1,
+   "at": []
+  }
+ ],
+ "nodes": [
+  {
+   "id": "nas5c5gao",
+   "name": "Favored Enemy",
+   "text": "Beginning at 1st level, you have significant experience studying, tracking, hunting, and even talking to a certain type of enemy.\n\nChoose a type of favored enemy: aberrations, beasts, celestials, constructs, dragons, elementals, fey, fiends, giants, monstrosities, oozes, plants, or undead. Alternatively, you can select two races of humanoid (such as gnolls and orcs) as favored enemies.\n\nYou have advantage on Wisdom (Survival) checks to track your favored enemies, as well as on Intelligence checks to recall information about them.\n\nWhen you gain this feature, you also learn one language of your choice that is spoken by your favored enemies, if they speak one at all.\n\nYou choose one additional favored enemy, as well as an associated language, at 6th and 14th level. As you gain levels, your choices should reflect the types of monsters you have encountered on your adventures.",
+   "icon": "target-arrows",
+   "x": 0,
+   "level": 1,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Ranger",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "n51o68m5u",
+   "name": "Natural Explorer",
+   "text": "You are particularly familiar with one type of natural environment and are adept at traveling and surviving in such regions. Choose one type of favored terrain: arctic, coast, desert, forest, grassland, mountain, or swamp. When you make an Intelligence or Wisdom check related to your favored terrain, your proficiency bonus is doubled if you are using a skill that you're proficient in.\n\nWhile traveling for an hour or more in your favored terrain, you gain the following benefits:\n\n- Difficult terrain doesn't slow your group's travel.\n- Your group can't become lost except by magical means.\n- Even when you are engaged in another activity while traveling (such as foraging, navigating, or tracking), you remain alert to danger.\n- If you are traveling alone, you can move stealthily at a normal pace.\n- When you forage, you find twice as much food as you normally would.\n- While tracking other creatures, you also learn their exact number, their sizes, and how long ago they passed through the area.\n\nYou choose additional favored terrain types at 6th and 10th level.",
+   "icon": "footprint",
+   "x": 1,
+   "level": 1,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Ranger",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "nrj2cy9aa",
+   "name": "Fighting Style",
+   "text": "At 2nd level, you adopt a particular style of fighting as your specialty. Choose one of the following options. You can't take a Fighting Style option more than once, even if you later get to choose again.",
+   "icon": "sword-brandish",
+   "x": 0,
+   "level": 2,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Ranger",
+    "sub": "",
+    "source": ""
+   },
+   "options": [
+    {
+     "name": "Archery",
+     "text": "You gain a +2 bonus to attack rolls you make with ranged weapons."
+    },
+    {
+     "name": "Defense",
+     "text": "While you are wearing armor, you gain a +1 bonus to AC."
+    },
+    {
+     "name": "Dueling",
+     "text": "When you are wielding a melee weapon in one hand and no other weapons, you gain a +2 bonus to damage rolls with that weapon."
+    },
+    {
+     "name": "Two-Weapon Fighting",
+     "text": "When you engage in two-weapon fighting, you can add your ability modifier to the damage of the second attack."
+    }
+   ],
+   "pickAt": [
+    [
+     2,
+     1
+    ]
+   ],
+   "pick": 1
+  },
+  {
+   "id": "n1mqf9oxa",
+   "name": "Spellcasting: Ranger",
+   "text": "By the time you reach 2nd level, you have learned to use the magical essence of nature to cast spells, much as a druid does.",
+   "icon": "spell-book",
+   "x": 1,
+   "level": 2,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Ranger",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "n461kiynm",
+   "name": "Primeval Awareness",
+   "text": "Beginning at 3rd level, you can use your action and expend one ranger spell slot to focus your awareness on the region around you. For 1 minute per level of the spell slot you expend, you can sense whether the following types of creatures are present within 1 mile of you (or within up to 6 miles if you are in your favored terrain): aberrations, celestials, dragons, elementals, fey, fiends, and undead. This feature doesn't reveal the creatures' location or number.",
+   "icon": "footprint",
+   "x": 0,
+   "level": 3,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Ranger",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "nzsv6vh2j",
+   "name": "Ranger Archetype",
+   "text": "At 3rd level, you choose an archetype that you strive to emulate, such as the Hunter. Your choice grants you features at 3rd level and again at 7th, 11th, and 15th level.",
+   "icon": "bow-arrow",
+   "x": 1,
+   "level": 3,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Ranger",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "nuyola6j9",
+   "name": "Ability Score Improvement",
+   "text": "When you reach 4th level, and again at 8th, 12th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can't increase an ability score above 20 using this feature.",
+   "icon": "muscle-up",
+   "x": 0,
+   "level": 4,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "note",
+   "card": {
+    "kind": "class",
+    "cls": "Ranger",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "ncvt9opkb",
+   "name": "Extra Attack",
+   "text": "Beginning at 5th level, you can attack twice, instead of once, whenever you take the Attack action on your turn.",
+   "icon": "crossed-swords",
+   "x": 0,
+   "level": 5,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Ranger",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "nnjxl49mx",
+   "name": "Land's Stride",
+   "text": "Starting at 8th level, moving through nonmagical difficult terrain costs you no extra movement. You can also pass through nonmagical plants without being slowed by them and without taking damage from them if they have thorns, spines, or a similar hazard.\n\nIn addition, you have advantage on saving throws against plants that are magically created or manipulated to impede movement, such those created by the entangle spell.",
+   "icon": "oak-leaf",
+   "x": 0,
+   "level": 8,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Ranger",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "nw35qkjww",
+   "name": "Hide in Plain Sight",
+   "text": "Starting at 10th level, you can spend 1 minute creating camouflage for yourself. You must have access to fresh mud, dirt, plants, soot, and other naturally occurring materials with which to create your camouflage.\n\nOnce you are camouflaged in this way, you can try to hide by pressing yourself up against a solid surface, such as a tree or wall, that is at least as tall and wide as you are. You gain a +10 bonus to Dexterity (Stealth) checks as long as you remain there without moving or taking actions. Once you move or take an action or a reaction, you must camouflage yourself again to gain this benefit.",
+   "icon": "hood",
+   "x": 0,
+   "level": 10,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Ranger",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "nl8u9yd7w",
+   "name": "Vanish",
+   "text": "Starting at 14th level, you can use the Hide action as a bonus action on your turn. Also, you can't be tracked by nonmagical means, unless you choose to leave a trail.",
+   "icon": "hood",
+   "x": 0,
+   "level": 14,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Ranger",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "n1p42gaog",
+   "name": "Feral Senses",
+   "text": "At 18th level, you gain preternatural senses that help you fight creatures you can't see. When you attack a creature you can't see, your inability to see it doesn't impose disadvantage on your attack rolls against it.\n\nYou are also aware of the location of any invisible creature within 30 feet of you, provided that the creature isn't hidden from you and you aren't blinded or deafened.",
+   "icon": "paw",
+   "x": 0,
+   "level": 18,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Ranger",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "nj48vebhd",
+   "name": "Foe Slayer",
+   "text": "At 20th level, you become an unparalleled hunter of your enemies. Once on each of your turns, you can add your Wisdom modifier to the attack roll or the damage roll of an attack you make against one of your favored enemies. You can choose to use this feature before or after the roll, but before any effects of the roll are applied.",
+   "icon": "target-arrows",
+   "x": 0,
+   "level": 20,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Ranger",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "nomrdt15x",
+   "name": "Hunter",
+   "text": "The Hunter ranger archetype: its features come at the levels below.\n\nAt 3rd level, you gain one of the following features of your choice.",
+   "icon": "target-arrows",
+   "x": 2,
+   "level": 3,
+   "needs": [
+    "nzsv6vh2j"
+   ],
+   "group": "gt743ogpl",
+   "auto": false,
+   "kind": "subclass",
+   "card": {
+    "kind": "class",
+    "cls": "Ranger",
+    "sub": "Hunter (Ranger Archetype)"
+   }
+  },
+  {
+   "id": "n22znmlv9",
+   "name": "Hunter's Prey",
+   "text": "At 3rd level, you gain one of the following features of your choice.\n\nColossus Slayer\n\nGiant Killer\n\nHorde Breaker",
+   "icon": "target-arrows",
+   "x": 3,
+   "level": 3,
+   "needs": [
+    "nomrdt15x"
+   ],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Ranger",
+    "sub": "Hunter (Ranger Archetype)",
+    "source": ""
+   },
+   "options": [
+    {
+     "name": "Colossus Slayer",
+     "text": "Your tenacity can wear down the most potent foes. When you hit a creature with a weapon attack, the creature takes an extra 1d8 damage if it's below its hit point maximum. You can deal this extra damage only once per turn."
+    },
+    {
+     "name": "Giant Killer",
+     "text": "When a Large or larger creature within 5 feet of you hits or misses you with an attack, you can use your reaction to attack that creature immediately after its attack, provided that you can see the creature."
+    },
+    {
+     "name": "Horde Breaker",
+     "text": "Once on each of your turns when you make a weapon attack, you can make another attack with the same weapon against a different creature that is within 5 feet of the original target and within range of your weapon."
+    }
+   ],
+   "pickAt": [
+    [
+     3,
+     1
+    ]
+   ],
+   "pick": 1
+  },
+  {
+   "id": "ncx7abxdh",
+   "name": "Defensive Tactics",
+   "text": "At 7th level, you gain one of the following features of your choice.\n\nEscape the Horde\n\nMultiattack Defense\n\nSteel Will",
+   "icon": "dodge",
+   "x": 2,
+   "level": 7,
+   "needs": [
+    "nomrdt15x"
+   ],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Ranger",
+    "sub": "Hunter (Ranger Archetype)",
+    "source": ""
+   },
+   "options": [
+    {
+     "name": "Escape the Horde",
+     "text": "Opportunity attacks against you are made with disadvantage."
+    },
+    {
+     "name": "Multiattack Defense",
+     "text": "When a creature hits you with an attack, you gain a +4 bonus to AC against all subsequent attacks made by that creature for the rest of the turn."
+    },
+    {
+     "name": "Steel Will",
+     "text": "You have advantage on saving throws against being frightened."
+    }
+   ],
+   "pickAt": [
+    [
+     7,
+     1
+    ]
+   ],
+   "pick": 1
+  },
+  {
+   "id": "n8njbkrx2",
+   "name": "Multiattack",
+   "text": "At 11th level, you gain one of the following features of your choice.\n\nVolley\n\nWhirlwind Attack",
+   "icon": "crossed-swords",
+   "x": 2,
+   "level": 11,
+   "needs": [
+    "nomrdt15x"
+   ],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Ranger",
+    "sub": "Hunter (Ranger Archetype)",
+    "source": ""
+   },
+   "options": [
+    {
+     "name": "Volley",
+     "text": "You can use your action to make a ranged attack against any number of creatures within 10 feet of a point you can see within your weapon's range. You must have ammunition for each target, as normal, and you make a separate attack roll for each target."
+    },
+    {
+     "name": "Whirlwind Attack",
+     "text": "You can use your action to make a melee attack against any number of creatures within 5 feet of you, with a separate attack roll for each target."
+    }
+   ],
+   "pickAt": [
+    [
+     11,
+     1
+    ]
+   ],
+   "pick": 1
+  },
+  {
+   "id": "noh27csm5",
+   "name": "Superior Hunter's Defense",
+   "text": "At 15th level, you gain one of the following features of your choice.\n\nEvasion\n\nStand Against the Tide\n\nUncanny Dodge",
+   "icon": "dodge",
+   "x": 2,
+   "level": 15,
+   "needs": [
+    "nomrdt15x"
+   ],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Ranger",
+    "sub": "Hunter (Ranger Archetype)",
+    "source": ""
+   },
+   "options": [
+    {
+     "name": "Evasion",
+     "text": "When you are subjected to an effect, such as a red dragon's fiery breath or a lightning bolt spell, that allows you to make a Dexterity saving throw to take only half damage, you instead take no damage if you succeed on the saving throw, and only half damage if you fail."
+    },
+    {
+     "name": "Stand Against the Tide",
+     "text": "When a hostile creature misses you with a melee attack, you can use your reaction to force that creature to repeat the same attack against another creature (other than itself) of your choice."
+    },
+    {
+     "name": "Uncanny Dodge",
+     "text": "When an attacker that you can see hits you with an attack, you can use your reaction to halve the attack's damage against you."
+    }
+   ],
+   "pickAt": [
+    [
+     15,
+     1
+    ]
+   ],
+   "pick": 1
+  }
+ ]
+}

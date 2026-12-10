@@ -17,6 +17,56 @@ const WALL_KINDS = [['wall', 'Wall', 0xe8e2d0], ['door', 'Door', 0xd9a441], ['se
 const kindCol = k => (WALL_KINDS.find(x => x[0] === k) || WALL_KINDS[0])[2];
 const ANIMS = [['none', 'Steady'], ['torch', 'Torch'], ['candle', 'Candle'], ['pulse', 'Pulse'], ['fairy', 'Fairy'], ['sunbeam', 'Sunbeam']];
 
+// ───────────────────────── light presets ─────────────────────────
+// The campaign's presets (the GM's own, kept with the campaign), else these. They're for both a token's light and the
+// lights placed on a map.
+const DEFAULT_PRESETS = [
+  { id: 'candle', name: 'Candle', icon: 'candle', bright: 5, dim: 10, color: '#ffc477', intensity: 0.5, anim: 'candle' },
+  { id: 'torch', name: 'Torch', icon: 'torch', bright: 20, dim: 40, color: '#ffb35c', intensity: 0.5, anim: 'torch' },
+  { id: 'lamp', name: 'Lamp', icon: 'lantern', bright: 15, dim: 45, color: '#ffd08a', intensity: 0.45, anim: 'candle' },
+  { id: 'lantern', name: 'Lantern', icon: 'lantern', bright: 30, dim: 60, color: '#ffc477', intensity: 0.5, anim: 'torch' },
+  { id: 'bullseye', name: 'Bullseye', icon: 'lantern', bright: 60, dim: 120, color: '#ffd08a', intensity: 0.5, anim: 'none', angle: 60 },
+  { id: 'campfire', name: 'Campfire', icon: 'flame', bright: 20, dim: 40, color: '#ff9a3c', intensity: 0.6, anim: 'torch' },
+  { id: 'light', name: 'Light spell', icon: 'status', bright: 20, dim: 40, color: '#fff3d6', intensity: 0.3, anim: 'none' },
+  { id: 'daylight', name: 'Daylight', icon: 'status', bright: 60, dim: 120, color: '#fffbe8', intensity: 0.2, anim: 'none' },
+  { id: 'moon', name: 'Moonlight', icon: 'eyedark', bright: 0, dim: 30, color: '#9fb6ff', intensity: 0.5, anim: 'none' },
+  { id: 'faerie', name: 'Faerie fire', icon: 'status', bright: 0, dim: 10, color: '#c58cff', intensity: 0.7, anim: 'fairy' },
+];
+V.lightPresets = () => (state.camp && state.camp.lightPresets) || DEFAULT_PRESETS;
+const LIGHT_KEYS = ['bright', 'dim', 'color', 'intensity', 'angle', 'dir', 'anim'];
+V.lightFromPreset = pr => ({ bright: pr.bright || 0, dim: pr.dim || 0, color: pr.color || '#ffc477', intensity: pr.intensity ?? 0.5, angle: pr.angle || 360, dir: pr.dir || 0, anim: pr.anim || 'none' });
+const samePreset = (l, pr) => !!l && LIGHT_KEYS.every(k => k === 'dir' || (l[k] ?? V.lightFromPreset(pr)[k]) === V.lightFromPreset(pr)[k]);
+V.lightPresetOf = l => V.lightPresets().find(pr => samePreset(l, pr)) || null;
+// a light kept as a preset (asked for its name); the campaign's list (from the defaults, the first time)
+V.saveLightPreset = function (l) {
+  const name = prompt('Call this light…', (V.lightPresetOf(l) || {}).name || 'My light'); if (!name || !name.trim()) return;
+  const list = V.lightPresets().map(x => Object.assign({}, x)), same = list.find(x => x.name.toLowerCase() === name.trim().toLowerCase());
+  const pr = Object.assign({ id: same ? same.id : 'p' + Date.now().toString(36), name: name.trim().slice(0, 40), icon: same ? same.icon : (l.anim === 'candle' ? 'candle' : l.anim === 'torch' ? 'torch' : 'flame') }, V.lightFromPreset(l));
+  if (same) Object.assign(same, pr); else list.push(pr);
+  V.op({ t: 'lightPresets.set', presets: list }).then(() => V.toast(`${pr.name}: in the light presets`)).catch(() => {});
+};
+// the presets, to rename, reorder or take away (or put the defaults back)
+V.openLightPresets = function () {
+  const modal = $('#modal'), close = () => { modal.hidden = true; modal.replaceChildren(); };
+  let list = V.lightPresets().map(x => Object.assign({}, x));
+  const save = () => V.op({ t: 'lightPresets.set', presets: list }).catch(() => {});
+  const body = h('div', { class: 'db lpres' });
+  const draw = () => body.replaceChildren(
+    h('p', { class: 'muted small' }, 'For tokens’ lights and the lights you place on maps. Make one from any light: its settings › Save as a preset.'),
+    ...list.map((pr, i) => h('div', { class: 'lprow' },
+      h('i', { class: 'lpsw', style: `background:${pr.color};box-shadow:0 0 10px ${pr.color}` }),
+      h('input', { value: pr.name, onchange: e => { pr.name = e.target.value.trim().slice(0, 40) || pr.name; save(); } }),
+      h('span', { class: 'muted small' }, `${pr.bright}/${pr.dim} ft${pr.angle && pr.angle < 360 ? ' · ' + pr.angle + '°' : ''}`),
+      h('button', { class: 'btn sm', title: 'Up', disabled: !i || null, onclick: () => { [list[i - 1], list[i]] = [list[i], list[i - 1]]; save(); draw(); } }, '↑'),
+      h('button', { class: 'btn sm danger', title: 'Take it away', onclick: () => { list.splice(i, 1); save(); draw(); } }, '×'))));
+  modal.replaceChildren(h('div', { class: 'dialog', style: 'width:min(520px,100%)' },
+    h('div', { class: 'dh' }, h('h2', null, 'Light presets'), h('button', { onclick: close }, '×')), body,
+    h('div', { class: 'df' }, h('button', { class: 'btn', onclick: () => { if (confirm('Put back the default light presets?')) { V.op({ t: 'lightPresets.set', presets: null }).then(() => { list = DEFAULT_PRESETS.map(x => Object.assign({}, x)); draw(); }); } } }, 'Defaults'),
+      h('div', { class: 'grow' }), h('button', { class: 'btn primary', onclick: close }, 'Done'))));
+  draw(); modal.hidden = false;
+};
+let nextPreset = null, lightClip = null, lastP = null;   // the preset the next light placed takes; a copied light; the pointer
+
 // ───────────────────────── what to draw ─────────────────────────
 
 const walls = () => state.scene ? [...state.scene.walls.values()] : [];
@@ -339,9 +389,24 @@ function loadExplored() {
   const { w, h } = V.sceneSize(); fit(EXP, w, h, Math.min(0.35, 600 / Math.max(w, h)));
   EXP.ctx.clearRect(0, 0, EXP.c.width, EXP.c.height);
   const url = V.store.get(key, null);
-  if (url) { const img = new Image(); img.onload = () => { if (expKey === key) { EXP.ctx.setTransform(1, 0, 0, 1, 0, 0); EXP.ctx.drawImage(img, 0, 0, EXP.c.width, EXP.c.height); schedule(); } }; img.src = url; }
+  expBox = null;
+  if (url) { const img = new Image(); img.onload = () => { if (expKey === key) { EXP.ctx.setTransform(1, 0, 0, 1, 0, 0); EXP.ctx.drawImage(img, 0, 0, EXP.c.width, EXP.c.height); schedule(); measureExplored(); } }; img.src = url; }
 }
+// how far a player's explored map reaches (scene units): the view keeps to it (stage.js). Measured now and then.
+let expBox = null, expMeasT = 0;
+V.exploredBox = () => expBox;
+function measureExplored() {
+  const c = EXP.c; if (c.width <= 2 || !EXP.k) { expBox = null; return; }
+  let d; try { d = EXP.ctx.getImageData(0, 0, c.width, c.height).data; } catch (e) { return; }
+  let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
+  for (let y = 0, i = 3; y < c.height; y++) for (let x = 0; x < c.width; x++, i += 4) if (d[i] > 24) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  const was = expBox && expBox.join(',');
+  expBox = x1 < 0 ? null : [x0 / EXP.k, y0 / EXP.k, (x1 + 1) / EXP.k, (y1 + 1) / EXP.k];
+  if ((expBox && expBox.join(',')) !== was && V.clampView) V.clampView();
+}
+function measureSoon() { if (expMeasT) return; expMeasT = setTimeout(() => { expMeasT = 0; measureExplored(); }, 700); }
 function saveExploredSoon() {
+  measureSoon();
   clearTimeout(expSaveT);
   expSaveT = setTimeout(() => { if (expKey && EXP.c.width > 2) { try { V.store.set(expKey, EXP.c.toDataURL('image/webp', 0.6)); } catch (e) { /* storage full or blocked: explored areas just won't be remembered */ } } }, 2500);
 }
@@ -565,10 +630,12 @@ V.toolHandlers.lights = {
     if (!state.scene) return false;
     const hit = lights().filter(l => !l.token).find(l => near([p.x, p.y], [l.x, l.y], 12));
     if (hit) { selLight = hit.id; lightDrag = { id: hit.id, from: [hit.x, hit.y], to: null }; schedule(); V.renderSubtools(); return true; }
-    V.op({ t: 'light.add', scene: state.scene.id, light: { x: Math.round(p.x), y: Math.round(p.y) } }).then(r => { if (r.op && r.op.light) { selLight = r.op.light.id; V.renderSubtools(); schedule(); } });
+    const pr = nextPreset && V.lightPresets().find(x => x.id === nextPreset);
+    V.op({ t: 'light.add', scene: state.scene.id, light: Object.assign(pr ? V.lightFromPreset(pr) : {}, { x: Math.round(p.x), y: Math.round(p.y) }) }).then(r => { if (r.op && r.op.light) { selLight = r.op.light.id; V.renderSubtools(); schedule(); } });
     return false;
   },
   move(p, e, dragging) {
+    lastP = p;
     if (!dragging || !lightDrag) return;
     const l = state.scene.lights.get(lightDrag.id); if (!l) return;
     lightDrag.to = [Math.round(p.x), Math.round(p.y)];
@@ -579,16 +646,31 @@ V.toolHandlers.lights = {
     const d = lightDrag; lightDrag = null;
     if (d && d.to) V.op({ t: 'light.update', scene: state.scene.id, id: d.id, patch: { x: d.to[0], y: d.to[1] } });
   },
+  // Ctrl+C copies the light picked; Ctrl+V puts a copy where the pointer is
+  clip(k) {
+    if (k === 'c') { const l = selLight && state.scene.lights.get(selLight); if (!l) return false; lightClip = Object.fromEntries(LIGHT_KEYS.map(q => [q, l[q]])); V.toast('Light copied: Ctrl+V to paste it'); return true; }
+    if (k === 'v' && lightClip) { const at = lastP || { x: lightClip.x || 0, y: lightClip.y || 0 }; pasteLight(at.x, at.y); return true; }
+    return false;
+  },
   key(e) {
     if (e.key === 'Escape' && selLight) { selLight = null; schedule(); V.renderSubtools(); return true; }
     if ((e.key === 'Delete' || e.key === 'Backspace') && selLight) { V.op({ t: 'light.delete', scene: state.scene.id, id: selLight }); selLight = null; return true; }
     return false;
   },
-  hud() { return selLight ? 'Drag the light to move it · Delete removes it · click empty floor for another' : 'Click to place a light · tokens can carry light too (in their settings)'; },
+  hud() { return selLight ? 'Drag the light to move it · Ctrl+C, Ctrl+V copies it · Delete removes it · click empty floor for another' : 'Click to place a light · tokens can carry light too (in their settings)'; },
   subtools(box) {
     const l = selLight && state.scene.lights.get(selLight);
+    const presetSel = (value, onpick, title) => h('select', { title, onchange: e => { if (e.target.value === '*') { e.target.value = value || ''; V.openLightPresets(); return; } onpick(e.target.value || null); } },
+      h('option', { value: '' }, l ? 'Preset…' : 'New lights: plain'), ...V.lightPresets().map(pr => h('option', { value: pr.id, selected: value === pr.id || null }, (l ? '' : 'New lights: ') + pr.name)),
+      h('option', { value: '*' }, 'Change the presets…'));
+    if (!l) box.append(presetSel(nextPreset, id => { nextPreset = id; }, 'What the next light you place is'), h('div', { class: 'sep' }));
     if (l) {
       const set = patch => V.op({ t: 'light.update', scene: state.scene.id, id: l.id, patch });
+      const cur = V.lightPresetOf(l);
+      box.append(presetSel(cur && cur.id, id => { const pr = V.lightPresets().find(x => x.id === id); if (pr) set(V.lightFromPreset(pr)); }, 'Make this light one of the presets'),
+        h('button', { title: 'Keep this light’s settings as a preset (for tokens too)', onclick: () => V.saveLightPreset(l) }, 'Save preset'),
+        h('button', { title: 'A copy beside it (or Ctrl+C, then Ctrl+V where you want it)', onclick: () => { lightClip = Object.fromEntries(LIGHT_KEYS.map(q => [q, l[q]])); pasteLight(l.x + (V.grid().size || 70), l.y); } }, 'Copy'),
+        h('div', { class: 'sep' }));
       const num = (label, key, title) => h('label', { class: 'subfield', title }, label, h('input', { type: 'number', min: 0, step: 5, value: l[key], style: 'width:56px', onchange: e => set({ [key]: +e.target.value || 0 }) }));
       box.append(num('Bright', 'bright', 'Bright light, in feet'), num('Dim', 'dim', 'Dim light reaches this far, in feet'),
         h('label', { class: 'subfield', title: 'Colour' }, h('input', { type: 'color', value: l.color, onchange: e => set({ color: e.target.value }) })),
@@ -606,6 +688,11 @@ V.toolHandlers.lights = {
     sightControls(box);
   }
 };
+function pasteLight(x, y) {
+  if (!lightClip || !state.scene) return;
+  V.op({ t: 'light.add', scene: state.scene.id, light: Object.assign({}, lightClip, { x: Math.round(x), y: Math.round(y) }) })
+    .then(r => { if (r.op && r.op.light) { selLight = r.op.light.id; V.renderSubtools(); schedule(); } }).catch(() => {});
+}
 // shared by both tools: sight rules on/off, preview as a player, wipe explored
 function sightControls(box) {
   const s = state.scene; if (!s) return;
@@ -622,23 +709,32 @@ on('tool', t => { chain = null; if (t !== 'walls' && t !== 'lights') { selWall =
 // ───────────────────────── token settings: sight and light ─────────────────────────
 
 V.tokenPanelLight = function (t, set) {
-  const gm = V.isGM();
+  const gm = V.isGM(), thing = !!t.prop;   // scenery can give off light (a brazier) but has no eyes
+  if (t.container) return null;            // (a chest neither sees nor shines)
   const sight = t.sight || { on: Vision.sightOn(t), range: 0, dark: 0 };
   const light = t.light || { bright: 0, dim: 0, color: '#ffc477', intensity: 0.5, angle: 360, dir: 0, anim: 'torch' };
+  const lit = (light.dim || 0) > 0 || (light.bright || 0) > 0, cur = lit && V.lightPresetOf(light);
   const setLight = patch => set({ light: Object.assign({}, light, patch) });
-  const presets = [['None', 0, 0], ['Candle', 5, 10], ['Torch', 20, 40], ['Lamp', 15, 45], ['Lantern', 30, 60]];
   const numIn = (val, fn, w) => h('input', { type: 'number', min: 0, step: 5, value: val, style: `width:${w || 60}px`, onchange: e => fn(+e.target.value || 0) });
+  const dark = sight.dark || 0;
   return h('div', { class: 'tokvision' },
-    gm ? [h('label', null, 'Sight'),
+    gm && !thing ? [h('label', null, 'Sight'),
       h('div', { class: 'row' }, h('label', { class: 'inline' }, h('input', { type: 'checkbox', checked: sight.on, onchange: e => set({ sight: Object.assign({}, sight, { on: e.target.checked }) }) }), 'Has sight'),
-        h('span', { class: 'muted small' }, 'Range'), numIn(sight.range || '', v => set({ sight: Object.assign({}, sight, { range: v }) }), 54), h('span', { class: 'muted small' }, 'ft'),
-        h('span', { class: 'muted small' }, 'Darkvision'), numIn(sight.dark || '', v => set({ sight: Object.assign({}, sight, { dark: v }) }), 54), h('span', { class: 'muted small' }, 'ft'))] : null,
-    h('label', null, 'Carries light'),
-    h('div', { class: 'row' }, ...presets.map(([n, b, d]) => h('button', { class: 'btn sm' + ((light.bright || 0) === b && (light.dim || 0) === d ? ' on' : ''), onclick: () => setLight({ bright: b, dim: d, anim: n === 'Candle' ? 'candle' : n === 'Torch' ? 'torch' : light.anim }) }, n))),
-    (light.dim || light.bright) ? h('div', { class: 'row', style: 'margin-top:6px' },
+        h('span', { class: 'muted small' }, 'Range'), numIn(sight.range || '', v => set({ sight: Object.assign({}, sight, { range: v }) }), 54), h('span', { class: 'muted small' }, 'ft')),
+      h('div', { class: 'row', style: 'margin-top:4px', title: 'Sees in the dark this far (dimly)' }, h('span', { class: 'muted small' }, 'Darkvision'),
+        ...[0, 30, 60, 90, 120].map(ft => h('button', { class: 'btn sm' + (dark === ft ? ' on' : ''), onclick: () => set({ sight: Object.assign({}, sight, { on: true, dark: ft }) }) }, ft ? ft + ' ft' : 'None')),
+        numIn(dark || '', v => set({ sight: Object.assign({}, sight, { dark: v }) }), 54))] : null,
+    h('label', null, thing ? 'Gives off light' : 'Carries light'),
+    h('div', { class: 'row lpick' },
+      h('button', { class: 'btn sm' + (!lit ? ' on' : ''), onclick: () => set({ light: null }) }, 'None'),
+      ...V.lightPresets().map(pr => h('button', { class: 'btn sm' + (cur && cur.id === pr.id ? ' on' : ''), title: `${pr.bright}/${pr.dim} ft`, onclick: () => set({ light: V.lightFromPreset(pr) }) }, pr.name))),
+    lit ? h('div', { class: 'row', style: 'margin-top:6px' },
       h('span', { class: 'muted small' }, 'Bright'), numIn(light.bright, v => setLight({ bright: v }), 50),
       h('span', { class: 'muted small' }, 'Dim'), numIn(light.dim, v => setLight({ dim: v }), 50),
       h('input', { type: 'color', value: light.color, title: 'Colour', onchange: e => setLight({ color: e.target.value }) }),
-      h('select', { title: 'Animation', onchange: e => setLight({ anim: e.target.value }) }, ...ANIMS.map(([k, n]) => h('option', { value: k, selected: light.anim === k || null }, n)))) : null);
+      h('select', { title: 'Animation', onchange: e => setLight({ anim: e.target.value }) }, ...ANIMS.map(([k, n]) => h('option', { value: k, selected: light.anim === k || null }, n)))) : null,
+    lit && gm ? h('div', { class: 'row', style: 'margin-top:6px' },
+      h('button', { class: 'btn sm', title: 'Keep this light as a preset, for tokens and placed lights', onclick: () => V.saveLightPreset(light) }, 'Save as a preset'),
+      h('button', { class: 'btn sm', onclick: () => V.openLightPresets() }, 'Presets…')) : null);
 };
 })();

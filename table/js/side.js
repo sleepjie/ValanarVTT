@@ -531,12 +531,13 @@ function fillTokenPanel(p, id) {
   const head = h('div', { class: 'ph' }, h('b', null, t.name || 'Token'), h('button', { title: 'Close', onclick: () => closeTokenPanel(id) }, '×'));
   dragPanel(p, head);
   const body = h('div', { class: 'pb' },
-    V.tokenPanelExtras ? V.tokenPanelExtras(t, set) : null,
+    V.tokenPanelExtras && !t.prop && !t.item ? V.tokenPanelExtras(t, set) : null,   // (scenery and things have no sheet)
     gm ? h('div', null, h('label', null, 'Name'), h('input', { value: t.name, style: 'width:100%', onchange: e => set({ name: e.target.value }) })) : null,
     gm ? h('div', { class: 'tokimg' },
       h('div', { class: 'pv', style: t.img ? `background-image:url("${t.img}")` : `background:${t.color}` }, t.img ? '' : V.initials(t.name)),
       h('div', { class: 'row' },
-        h('button', { class: 'btn sm', onclick: () => pickImage(url => set({ img: url })) }, t.img ? 'Change image' : 'Add image'),
+        h('button', { class: 'btn sm', title: 'Choose a picture, then frame it as a round token (as in the Journal)', onclick: () => pickImage(url => frameTokenImg(t, url, set)) }, t.img ? 'Change image' : 'Add image'),
+        t.img ? h('button', { class: 'btn sm', title: 'Frame the picture: move it, zoom, pick a frame', onclick: () => frameTokenImg(t, ((state.camp.characters || []).find(c => c.id === t.sheet) || {}).avatar || t.img, set) }, 'Frame it') : null,
         t.img ? h('button', { class: 'btn sm', onclick: () => set({ img: null }) }, 'Remove') : null,
         h('input', { type: 'color', value: t.color, title: 'Colour when there’s no image', onchange: e => set({ color: e.target.value }) }))) : null,
     gm && !t.prop ? tokenLook(t, set) : null,
@@ -549,12 +550,12 @@ function fillTokenPanel(p, id) {
       h('div', null, h('label', null, 'Layer'), h('select', { style: 'width:100%', onchange: e => set({ layer: e.target.value }) },
         h('option', { value: 'map', selected: t.layer === 'map' || null }, 'Map layer'), h('option', { value: 'tokens', selected: t.layer === 'tokens' || null }, 'Token layer'), h('option', { value: 'gm', selected: t.layer === 'gm' || null }, 'GM layer (hidden)')))) : null,
     t.prop ? null : h('label', null, 'Conditions'),
-    t.prop ? null : h('div', { class: 'conds' }, ...V.CONDITIONS.map(([name, , col]) => h('button', { class: (t.conditions || []).includes(name) ? 'on' : null, style: `--cc:${col}`, disabled: !mine,
-      onclick: () => { const c = new Set(t.conditions || []); c.has(name) ? c.delete(name) : c.add(name); set({ conditions: [...c] }); } }, name))),
+    t.prop ? null : h('div', { class: 'conds' }, ...V.CONDITIONS.map(([name, , col, ic]) => h('button', { class: (t.conditions || []).includes(name) ? 'on' : null, style: `--cc:${col}`, disabled: !mine,
+      onclick: () => { const c = new Set(t.conditions || []); c.has(name) ? c.delete(name) : c.add(name); set({ conditions: [...c] }); } }, ic ? V.condSvg(ic) : null, name))),
     mine && V.tokenPanelLight ? V.tokenPanelLight(t, set) : null,
     gm ? h('div', null,
-      h('label', null, 'Controlled by'),
-      h('div', { class: 'owners' }, ...state.camp.members.filter(m => m.role !== 'gm').map(m => h('label', { class: 'inline' },
+      t.prop || t.item ? null : h('label', null, 'Controlled by'),
+      t.prop || t.item ? null : h('div', { class: 'owners' }, ...state.camp.members.filter(m => m.role !== 'gm').map(m => h('label', { class: 'inline' },
         h('input', { type: 'checkbox', checked: (t.owners || []).includes(m.id), onchange: e => { const o = new Set(t.owners || []); e.target.checked ? o.add(m.id) : o.delete(m.id); set({ owners: [...o] }); } }), m.name)),
         state.camp.members.some(m => m.role !== 'gm') ? null : h('span', { class: 'muted small' }, 'No players yet.')),
       t.prop ? null : h('label', { class: 'inline' }, h('input', { type: 'checkbox', checked: t.barsPublic, onchange: e => set({ barsPublic: e.target.checked }) }), 'Everyone sees its bars'),
@@ -571,7 +572,7 @@ function fillTokenPanel(p, id) {
 }
 // how the token looks: a ring or the bare picture, the picture's size within the token, crisp pixel art
 function tokenLook(t, set) {
-  const zoom = t.scale || 1;
+  const zoom = V.tokenScale(t);
   const preview = v => { const cur = state.scene.tokens.get(t.id); if (cur) { cur.scale = v; V.redrawTokens(); } };
   const out = h('output', null, Math.round(zoom * 100) + '%');
   return h('div', { class: 'toklook' },
@@ -599,6 +600,21 @@ function dragPanel(p, handle) {
     document.body.classList.add('dragging');
     const up = () => { document.body.classList.remove('dragging'); document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); };
     document.addEventListener('pointermove', move); document.addEventListener('pointerup', up);
+  });
+}
+// a picture for a token, framed the way the Journal's are: a token with a character's sheet gives the character the
+// portrait and the framed token (so all their tokens match); one without, just this token's picture
+function frameTokenImg(t, url, set) {
+  if (!V.stampTokenImage) return set({ img: url });
+  const ch = t.sheet && (state.camp.characters || []).find(c => c.id === t.sheet);
+  const mine = ch && (V.isGM() || (ch.owners || []).includes(state.me.id));
+  V.stampTokenImage(url, (ch && ch.name) || t.name, async tok => {
+    if (mine) {
+      if (ch.avatar !== url) await V.op({ t: 'char.update', id: ch.id, patch: { avatar: url } });
+      await V.op({ t: 'char.update', id: ch.id, patch: { token: tok } });
+      const ops = [...state.scene.tokens.values()].filter(x => x.sheet === ch.id).map(x => ({ t: 'token.update', scene: state.scene.id, id: x.id, patch: { img: tok } }));
+      if (ops.length) await V.op({ t: 'batch', ops });
+    } else await set({ img: tok });
   });
 }
 function pickImage(cb) {

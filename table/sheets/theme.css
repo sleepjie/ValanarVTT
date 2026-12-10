@@ -1,0 +1,424 @@
+/* The D&D 5e sheets (Community and Legacy) in the site's own colours: the theme each person picks with the palette
+ * button (its background, panels, text and accent) and its two fonts. The sheet page sets body[data-sheet] to the
+ * sheet's id; everything here hangs off that, so other sheets (the 2D6 one, which has its own artwork) keep their look.
+ * "Paper" (the sheet bar's ◐) gives a light sheet whatever the theme.
+ *
+ * The --sh-* colours, mixed from the theme's --k0 (deepest), --k1 (most raised), --fg (text) and --gold (accent):
+ *   paper: the page · box: a raised panel · field: a box to type in · calc: a worked-out value · bar: a heading's band */
+body[data-sheet^=dnd5e] {
+  --sh-paper: color-mix(in srgb, var(--k1) 13%, var(--k0));
+  --sh-box: color-mix(in srgb, var(--k1) 24%, var(--k0));
+  --sh-field: color-mix(in srgb, var(--k1) 5%, var(--k0));
+  --sh-calc: color-mix(in srgb, var(--gold) 10%, color-mix(in srgb, var(--k1) 16%, var(--k0)));
+  --sh-ink: var(--fg);
+  --sh-soft: color-mix(in srgb, var(--fg) 56%, transparent);
+  --sh-line: color-mix(in srgb, var(--fg) 15%, transparent);
+  --sh-line2: color-mix(in srgb, var(--fg) 30%, transparent);
+  --sh-bar: color-mix(in srgb, var(--k1) 46%, var(--k0));
+  --sh-bar-ink: var(--fg-hi);
+  --sh-tab: color-mix(in srgb, var(--k1) 34%, var(--k0));
+  --sh-accent: var(--gold);
+  --sh-on-accent: #17110a;
+  --sh-title: var(--gold);
+  --sh-hover: color-mix(in srgb, var(--gold) 16%, transparent);
+  --sh-warn: #e0705f;
+  color-scheme: dark;
+}
+html[data-base=light] body[data-sheet^=dnd5e], body.paper[data-sheet^=dnd5e] {
+  --sh-paper: var(--k1);
+  --sh-box: color-mix(in srgb, var(--k0) 20%, var(--k1));
+  --sh-field: color-mix(in srgb, #ffffff 60%, var(--k1));
+  --sh-calc: color-mix(in srgb, var(--gold) 13%, var(--k1));
+  --sh-line: color-mix(in srgb, var(--fg) 20%, transparent);
+  --sh-line2: color-mix(in srgb, var(--fg) 42%, transparent);
+  --sh-bar: color-mix(in srgb, var(--fg) 86%, var(--k1));
+  --sh-bar-ink: var(--k1);
+  --sh-tab: color-mix(in srgb, var(--k0) 42%, var(--k1));
+  --sh-on-accent: #ffffff;
+  --sh-title: color-mix(in srgb, var(--gold) 78%, #000000);
+  --sh-warn: #b4483a;
+  color-scheme: light;
+}
+/* paper on a dark theme: the parchment theme's colours, and the accent darkened to read on it */
+body.paper[data-sheet^=dnd5e] { --k0: #d6c9ad; --k1: #fdf9f0; --fg: #2b2217; --fg-hi: #000000; }
+html:not([data-base=light]) body.paper[data-sheet^=dnd5e] { --sh-accent: color-mix(in srgb, var(--gold) 62%, #000000); --sh-title: color-mix(in srgb, var(--gold) 55%, #000000); }
+
+/* ───────── the page, and what both sheets share ───────── */
+body[data-sheet^=dnd5e].sheetpage, body[data-sheet^=dnd5e] #sheetwrap { background: var(--sh-paper); color: var(--sh-ink); }
+body[data-sheet^=dnd5e] #sheet .charsheet { background: var(--sh-paper); color: var(--sh-ink); font-family: var(--sans); }
+body[data-sheet^=dnd5e] #sheet .muted { color: var(--sh-soft); }
+/* (defaults: each sheet's own rules for a field still win where it has them) */
+body[data-sheet^=dnd5e] :where(.charsheet input[type=text], .charsheet input[type=number], .charsheet input:not([type]), .charsheet select, .charsheet textarea) {
+  color: var(--sh-ink); background-color: var(--sh-field); border-color: var(--sh-line2); }
+body[data-sheet^=dnd5e] #sheet .charsheet :is(input, select, textarea):focus { border-color: var(--sh-accent); box-shadow: 0 0 0 2px var(--sh-hover); outline: none; }
+body[data-sheet^=dnd5e] #sheet .charsheet :is(input, select, textarea)::placeholder { color: var(--sh-soft); opacity: .8; }
+body[data-sheet^=dnd5e] #sheet .charsheet option { background: var(--sh-box); color: var(--sh-ink); }
+body[data-sheet^=dnd5e] #sheet .charsheet :is(input[type=checkbox], input[type=radio]) { accent-color: var(--sh-accent); }
+body[data-sheet^=dnd5e] #sheet .charsheet :is(input, select, textarea):disabled { color: var(--sh-ink); }
+body[data-sheet^=dnd5e] #sheet .charsheet button { color: var(--sh-ink); }
+body[data-sheet^=dnd5e] #sheet .charsheet :is(button[type=roll], button[type=action], .btn) { background: var(--sh-box); border-color: var(--sh-line2); }
+body[data-sheet^=dnd5e] #sheet .charsheet :is(button[type=roll], button[type=action], .btn):hover { background: var(--sh-hover); border-color: var(--sh-accent); color: var(--sh-ink); }
+body[data-sheet^=dnd5e] #sheet .charsheet button[type=roll]:hover { box-shadow: 0 0 0 2px var(--sh-hover); }
+body[data-sheet^=dnd5e] #sheet .charsheet .repcontainer.editmode .repitem { outline-color: var(--sh-accent); }
+body[data-sheet^=dnd5e] #sheet .charsheet .repcontrol_del { color: #d0604f !important; }
+body[data-sheet^=dnd5e] #sheet .charsheet ::selection { background: color-mix(in srgb, var(--sh-accent) 35%, transparent); }
+/* the roll buttons' die, drawn in the theme's text colour */
+body[data-sheet^=dnd5e] #sheet .charsheet button[type=roll]::before { filter: invert(.88) grayscale(1) brightness(1.15); }
+html[data-base=light] body[data-sheet^=dnd5e] #sheet .charsheet button[type=roll]::before, body.paper[data-sheet^=dnd5e] #sheet .charsheet button[type=roll]::before { filter: none; }
+/* scroll bars to match */
+body[data-sheet^=dnd5e] #sheetwrap { scrollbar-color: color-mix(in srgb, var(--fg) 28%, transparent) transparent; }
+
+/* ───────── the Community sheet ───────── */
+/* (made from the sheet's own colour rules: each colour becomes its part of the theme) */
+body[data-sheet=dnd5e] #sheet .charsheet .sheet-spell-macro-output-options,
+body[data-sheet=dnd5e] #sheet .charsheet .sheet-classaction-output-options,
+body[data-sheet=dnd5e] #sheet .charsheet .sheet-npc-output-options { border-color: var(--sh-line2); }
+body[data-sheet=dnd5e] #sheet .charsheet div[data-groupname^="repeating_spellbook"] .repitem,
+body[data-sheet=dnd5e] #sheet .charsheet div[data-groupname^="repeating_classactions"] .repitem,
+body[data-sheet=dnd5e] #sheet .charsheet .sheet-npc-row,
+body[data-sheet=dnd5e] #sheet .charsheet div[class^="sheet-classaction-row"] { border-color: var(--sh-line2); background-color: var(--sh-field); }
+body[data-sheet=dnd5e] #sheet .charsheet input.sheet-spelltypeadvanced:checked ~ span.sheet-spelltypeadvanced,
+body[data-sheet=dnd5e] #sheet .charsheet input.sheet-spelltypeattack:checked ~ span.sheet-spelltypeattack,
+body[data-sheet=dnd5e] #sheet .charsheet input.sheet-spelltypesave:checked ~ span.sheet-spelltypesave,
+body[data-sheet=dnd5e] #sheet .charsheet input.sheet-spelltypedamage:checked ~ span.sheet-spelltypedamage,
+body[data-sheet=dnd5e] #sheet .charsheet input.sheet-spelltypeheal:checked ~ span.sheet-spelltypeheal,
+body[data-sheet=dnd5e] #sheet .charsheet input.sheet-spelltypeeffects:checked ~ span.sheet-spelltypeeffects,
+body[data-sheet=dnd5e] #sheet .charsheet .sheet-spell-header,
+body[data-sheet=dnd5e] #sheet .charsheet span.sheet-ro-close-label { background-color: var(--sh-box); }
+body[data-sheet=dnd5e] #sheet .charsheet .sheet-class-action-zebra .sheet-row:nth-child(even),
+body[data-sheet=dnd5e] #sheet .charsheet .sheet-grey-row,
+body[data-sheet=dnd5e] #sheet .charsheet .sheet-sub-header { background-color: var(--sh-field); }
+body[data-sheet=dnd5e] #sheet .charsheet .sheet-border-right,
+body[data-sheet=dnd5e] #sheet .charsheet .sheet-border-right-dotted { border-right-color: var(--sh-line2); }
+body[data-sheet=dnd5e] #sheet .charsheet .sheet-border-left,
+body[data-sheet=dnd5e] #sheet .charsheet .sheet-border-left-dotted { border-left-color: var(--sh-line2); }
+body[data-sheet=dnd5e] #sheet .charsheet .sheet-border-top,
+body[data-sheet=dnd5e] #sheet .charsheet .sheet-border-top-dotted { border-top-color: var(--sh-line2); }
+body[data-sheet=dnd5e] #sheet .charsheet .sheet-border-bottom,
+body[data-sheet=dnd5e] #sheet .charsheet .sheet-border-bottom-dotted { border-bottom-color: var(--sh-line2); }
+body[data-sheet=dnd5e] #sheet .charsheet .sheet-footer-row { border-bottom-color: var(--sh-line); }
+body[data-sheet=dnd5e] #sheet .charsheet h3,
+body[data-sheet=dnd5e] #sheet .charsheet h4,
+body[data-sheet=dnd5e] #sheet .charsheet .sheet-core-stat-label,
+body[data-sheet=dnd5e] #sheet .charsheet span.sheet-ignored-roll { background-color: var(--sh-bar); }
+body[data-sheet=dnd5e] #sheet .charsheet input[disabled],
+body[data-sheet=dnd5e] #sheet .charsheet input[disabled].sheet-passive-skill-score { background-color: var(--sh-field); border-color: var(--sh-line); }
+body[data-sheet=dnd5e] #sheet .charsheet .sheet-important-text { color: var(--sh-title); }
+body[data-sheet=dnd5e] #sheet .charsheet input.sheet-ro-checkbox:checked + span + div > div { background-color: var(--sh-paper); }
+body[data-sheet=dnd5e] #sheet .charsheet .sheet-feature { border-color: var(--sh-line); background-color: var(--sh-field); }
+body[data-sheet=dnd5e] #sheet .charsheet .sheet-feature-name,
+body[data-sheet=dnd5e] #sheet .charsheet .sheet-feature-desc { color: var(--sh-ink); }
+body[data-sheet=dnd5e] #sheet .charsheet .sheet-feature-source,
+body[data-sheet=dnd5e] #sheet .charsheet .sheet-feature-pencil,
+body[data-sheet=dnd5e] #sheet .charsheet .sheet-feature-more { color: var(--sh-soft); }
+body[data-sheet=dnd5e] #sheet .charsheet .sheet-feature-f { color: var(--sh-soft) !important; }
+body[data-sheet=dnd5e] #sheet .charsheet .sheet-feature-editflag:hover + .sheet-feature-pencil,
+body[data-sheet=dnd5e] #sheet .charsheet .sheet-feature-moreflag:hover + .sheet-feature-more { background-color: var(--sh-paper); color: var(--sh-ink); }
+/* and by hand: */
+body[data-sheet=dnd5e] #sheet .charsheet { font-size: 13px; }
+body[data-sheet=dnd5e] #sheet .charsheet :is(h3, h4) { background: var(--sh-bar); color: var(--sh-bar-ink); font-family: var(--serif); font-weight: 600; letter-spacing: .02em;
+  border-radius: 6px; padding: 3px 0; }
+body[data-sheet=dnd5e] #sheet .charsheet .sheet-core-stat-label { background: var(--sh-bar); color: var(--sh-bar-ink); }
+body[data-sheet=dnd5e] #sheet .charsheet .sheet-sub-header, body[data-sheet=dnd5e] #sheet .charsheet .sheet-spell-header { background: var(--sh-box); color: var(--sh-soft); border-radius: 6px; }
+body[data-sheet=dnd5e] #sheet .charsheet .sheet-small-label, body[data-sheet=dnd5e] #sheet .charsheet .sheet-small-note { color: var(--sh-soft); }
+body[data-sheet=dnd5e] #sheet .charsheet .sheet-grey-row { background: var(--sh-box); }
+body[data-sheet=dnd5e] #sheet .charsheet .sheet-class-action-zebra .sheet-row:nth-child(even) { background: var(--sh-box); }
+body[data-sheet=dnd5e] #sheet .charsheet .sheet-footer { background: color-mix(in srgb, var(--sh-accent) 14%, transparent); color: var(--sh-soft); border-radius: 6px; }
+body[data-sheet=dnd5e] #sheet .charsheet .sheet-important-text { color: #e0705f; }
+body[data-sheet=dnd5e] #sheet .charsheet :is(input, select, textarea) { background-color: var(--sh-field); color: var(--sh-ink); border-color: var(--sh-line2); }
+body[data-sheet=dnd5e] #sheet .charsheet input[disabled] { background-color: var(--sh-calc); border-color: var(--sh-line); }
+body[data-sheet=dnd5e] #sheet .charsheet input[disabled].sheet-passive-skill-score { background-color: color-mix(in srgb, #56b4e9 12%, var(--sh-field)); }
+body[data-sheet=dnd5e] #sheet .charsheet input.sheet-underlined { background: transparent; border-color: var(--sh-line2); }
+body[data-sheet=dnd5e] #sheet .charsheet h1, body[data-sheet=dnd5e] #sheet .charsheet h2 { font-family: var(--serif); color: var(--sh-title); }
+/* tabs and switches: the theme's bands, the one that's on in the accent */
+body[data-sheet=dnd5e] #sheet .charsheet span:is(.sheet-tab, .sheet-spellpagetab, .sheet-inventorytab, .sheet-classactiontab, .sheet-spelltypetab) {
+  background: var(--sh-tab); color: var(--sh-ink); border: 1px solid var(--sh-line); border-radius: 6px; font-weight: 600; }
+body[data-sheet=dnd5e] #sheet .charsheet input:checked + span.sheet-tab,
+body[data-sheet=dnd5e] #sheet .charsheet :is(input.sheet-spelltab0:checked ~ span.sheet-spelltab0, input.sheet-spelltab1:checked ~ span.sheet-spelltab1, input.sheet-spelltab2:checked ~ span.sheet-spelltab2,
+  input.sheet-spelltab3:checked ~ span.sheet-spelltab3, input.sheet-spelltab4:checked ~ span.sheet-spelltab4, input.sheet-spelltab5:checked ~ span.sheet-spelltab5,
+  input.sheet-spelltab6:checked ~ span.sheet-spelltab6, input.sheet-spelltab7:checked ~ span.sheet-spelltab7, input.sheet-spelltab8:checked ~ span.sheet-spelltab8,
+  input.sheet-spelltab9:checked ~ span.sheet-spelltab9, input.sheet-spelltab10:checked ~ span.sheet-spelltab10,
+  input.sheet-inventorytab1:checked ~ span.sheet-inventorytab1, input.sheet-inventorytab2:checked ~ span.sheet-inventorytab2, input.sheet-inventorytab3:checked ~ span.sheet-inventorytab3,
+  input.sheet-inventorytab4:checked ~ span.sheet-inventorytab4, input.sheet-classactiontab1:checked ~ span.sheet-classactiontab1, input.sheet-classactiontab2:checked ~ span.sheet-classactiontab2,
+  input.sheet-classactiontab3:checked ~ span.sheet-classactiontab3, input.sheet-classactiontab4:checked ~ span.sheet-classactiontab4,
+  input.sheet-spelltypeadvanced:checked ~ span.sheet-spelltypeadvanced, input.sheet-spelltypeattack:checked ~ span.sheet-spelltypeattack, input.sheet-spelltypesave:checked ~ span.sheet-spelltypesave,
+  input.sheet-spelltypeutility:checked ~ span.sheet-spelltypeutility) {
+  background: var(--sh-accent); color: var(--sh-on-accent); border-color: var(--sh-accent); }
+body[data-sheet=dnd5e] #sheet .charsheet span:is(.sheet-is-npc-tab, .sheet-inspiration-tab, .sheet-death-save-fail-tab, .sheet-death-save-success-tab, .sheet-ro-close-label) {
+  background: var(--sh-tab); color: var(--sh-ink); border: 1px solid var(--sh-line); border-radius: 6px; }
+body[data-sheet=dnd5e] #sheet .charsheet input.sheet-inspiration:checked + span.sheet-inspiration-tab,
+body[data-sheet=dnd5e] #sheet .charsheet input.sheet-is-npc:checked + span.sheet-is-npc-tab { background: var(--sh-accent); color: var(--sh-on-accent); }
+body[data-sheet=dnd5e] #sheet .charsheet input.sheet-death-save-success:checked + span.sheet-death-save-success-tab { background: #4e8a54; color: #fff; }
+body[data-sheet=dnd5e] #sheet .charsheet input.sheet-death-save-fail:checked + span.sheet-death-save-fail-tab { background: #a8483c; color: #fff; }
+/* the rows of spells and class actions */
+body[data-sheet=dnd5e] #sheet .charsheet div[data-groupname] > .repitem, body[data-sheet=dnd5e] #sheet .charsheet :is(.sheet-spell-macro-output-options, .sheet-classaction-output-options, .sheet-npc-output-options) {
+  border-color: var(--sh-line2); }
+body[data-sheet=dnd5e] #sheet .charsheet .sheet-ro-modal { background: rgba(0, 0, 0, .5); }
+body[data-sheet=dnd5e] #sheet .charsheet input.sheet-ro-checkbox:checked + span + div > div { background: var(--sh-box); border: 1px solid var(--sh-line2); border-radius: 8px; }
+/* the title block: the sheet's name in the heading font */
+body[data-sheet^=dnd5e] #sheet .charsheet .sheet-vtt-title { font-family: var(--serif); color: var(--sh-title); }
+body[data-sheet^=dnd5e] #sheet .charsheet .sheet-vtt-title span { font-family: var(--serif); color: var(--sh-soft); }
+
+/* ───────── the Legacy sheet ───────── */
+/* (made from the sheet's own colour rules: each colour becomes its part of the theme) */
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-container { background-color: var(--sh-paper); }
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-header .sheet-part input[type=text],
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-header .sheet-part select,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-header .sheet-part span.sheet-display,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-header-info,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-attr-container,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-insp-prof-container .sheet-label,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-saving-throw-container,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-skills-container,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-textbox-container,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-tool_proficiencies,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-ac-init-speed-container div,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-hp,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-exhaustion,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-subcontainer,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-attacks,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-equipment,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-textbox,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-cantrips,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-class_options,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-skill_options,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-general_options,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-spell .sheet-prep,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-triangle,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-equipment .sheet-warning,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-equipment .sheet-warning label,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-attribute_options,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-save_options,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-transition_options { border-color: var(--sh-line2); }
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-header input,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-header select,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-hp .sheet-top input,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-hdice-dsaves-container .sheet-top input[type=text],
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-tool .sheet-options select,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-attack .sheet-options select,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-spell .sheet-options select,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-options .sheet-body select,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-proficiencies .sheet-options select,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-traits .sheet-options select,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-npc .sheet-npc_options input,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-npc select { border-bottom-color: var(--sh-line); color: var(--sh-ink); }
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-attr-container button[type=roll],
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-saving-throw button[type=roll],
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-skill button[type=roll],
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-ac-init-speed-container button[type=roll],
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-subcontainer button[type=roll],
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-npc button[type=roll],
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-attr-container input,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-insp-prof-container .sheet-value input,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-saving-throw input[type=text],
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-skill input[type=text],
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-ac-init-speed-container input,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-hp input,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-exhaustion input,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-hdice-dsaves-container input[type=text],
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-hdice-dsaves-container input[type=number],
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-attacks input,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-equipment input,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-tool input,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-proficiencies input,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-pc .sheet-traits input,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-spell input,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-options .sheet-body input,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-resources input[type=number],
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-attacks .sheet-display button[type=roll],
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-tool .sheet-display button[type=roll],
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-proficiency .sheet-display button[type=roll],
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-traits .sheet-display .sheet-title,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-spell .sheet-details-flag:hover + span,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-attacks .sheet-options-flag:hover + span,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-spell .sheet-options-flag:hover + span,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-tool .sheet-options-flag:hover + span,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-npc .sheet-npc_options-flag:hover + span,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-trait .sheet-options-flag:hover + span,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-global-mod .sheet-options-flag:hover + span,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-action .sheet-options-flag:hover + span,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-textbox .sheet-options-flag:hover + span,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-proficiencies .sheet-options-flag:hover + span,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-traits .sheet-options-flag:hover + span,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-equipment .sheet-inventorysubflag:hover + span,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-header .sheet-options-flag:hover + span,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-spell .sheet-details-flag:checked + span,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-attacks .sheet-options-flag:checked + span,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-spell .sheet-options-flag:checked + span,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-tool .sheet-options-flag:checked + span,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-npc .sheet-npc_options-flag:checked + span,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-trait .sheet-options-flag:checked + span,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-global-mod .sheet-options-flag:checked + span,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-action .sheet-options-flag:checked + span,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-textbox .sheet-options-flag:checked + span,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-proficiencies .sheet-options-flag:checked + span,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-traits .sheet-options-flag:checked + span,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-equipment .sheet-inventorysubflag:checked + span,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-header .sheet-options-flag:checked + span,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-spell-level input,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-spell .sheet-wrapper button.sheet-spell_link:hover,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-spell .sheet-details span[name="attr_spellname"],
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-spell .sheet-display input[type=text],
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-options .sheet-row > span,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-spell .sheet-details button.sheet-spell_link:hover,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-red,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-npc .sheet-display .sheet-red input,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-npc .sheet-display .sheet-red span,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-npc .sheet-display input,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-npc .sheet-reaction input,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-npc button[type=roll] input,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-npc .sheet-action .sheet-display .sheet-description,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-legendaryactions,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-spells-summary .sheet-list span:not(:last-of-type)::after { color: var(--sh-ink); }
+body[data-sheet=dnd5e_legacy] #sheet .charsheet button[type=roll]:hover,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet button[type=roll]:hover *,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-spell button[type=roll]:hover input[type=text],
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-action .sheet-display button[type=roll]:hover * { color: var(--sh-warn); }
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-attr-mod,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-insp-prof-container .sheet-value,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-coin,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-spell-level .sheet-total,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-spell-level .sheet-expended { border-color: var(--sh-line2); background-color: var(--sh-paper); }
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-skill button span,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-options .sheet-body .sheet-skill span span,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-hp .sheet-top span,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-hdice-dsaves-container .sheet-top span,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-attacks .sheet-top span,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-tool_proficiencies .sheet-top span,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-proficiencies .sheet-top span,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-traits .sheet-top span,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-coin span,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-footer,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-traits .sheet-display .sheet-subheader,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-spell .sheet-details-flag + span,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-attacks .sheet-options-flag + span,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-spell .sheet-options-flag + span,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-tool .sheet-options-flag + span,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-npc .sheet-npc_options-flag + span,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-trait .sheet-options-flag + span,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-global-mod .sheet-options-flag + span,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-action .sheet-options-flag + span,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-textbox .sheet-options-flag + span,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-proficiencies .sheet-options-flag + span,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-traits .sheet-options-flag + span,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-equipment .sheet-inventorysubflag + span,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-header .sheet-options-flag + span,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-spell-labels,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-spell .sheet-wrapper button.sheet-spell_link,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-options .sheet-title input[type=text],
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-spell .sheet-details button.sheet-spell_link,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-equipment .sheet-equippedflag[value="0"] ~ .sheet-item > .sheet-name,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-options .sheet-row span.sheet-transition_text,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-spells .sheet-innate { color: var(--sh-soft); }
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-attacks .sheet-display input,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-tool .sheet-display input,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-equipment .sheet-item input,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-attacks .sheet-display span,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-tool .sheet-display span,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-equipment .sheet-item span,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-proficiencies .sheet-display span,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .repcontrol .repcontrol_edit:hover:after,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .repcontrol .repcontrol_add:hover:before,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet div.sheet-globaldisplay,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-pc .sheet-global-mod .sheet-options-flag:not(:checked) ~ .sheet-display .sheet-title,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-pc .sheet-global-mod .sheet-options-flag:not(:checked) ~ .sheet-display .sheet-subheader { background-color: var(--sh-field); }
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-spell .sheet-options-done,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet span.sheet-spellritual,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet span.sheet-spellconcentration { background-color: var(--sh-bar); }
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-spell .sheet-display button[type=roll] { color: var(--sh-ink); border-bottom-color: var(--sh-line); }
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .repcontrol .repcontrol_edit:after,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .repcontrol .repcontrol_add:before { background-color: var(--sh-paper); border-color: var(--sh-line2); color: var(--sh-ink); }
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-tool .sheet-options input,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-attack .sheet-options input[type=text],
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-spell .sheet-options input[type=text],
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-options .sheet-body input[type=text],
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-proficiencies .sheet-options input[type=text],
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-traits .sheet-options input[type=text],
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-global-mod .sheet-options input[type=text],
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-hlabel-container .sheet-multiclass-display,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-hlabel-container .sheet-multiclass-display-level { border-bottom-color: var(--sh-line); }
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-spell input[type=checkbox]:checked ~ span.sheet-prep { background-color: var(--sh-accent); }
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-npc .sheet-actiontitle { border-bottom-color: var(--sh-line2); }
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-equipment .sheet-warning span,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-equipment .sheet-encumb,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-npc .sheet-warning,
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-options .sheet-row span.sheet-transition_text_highlight { color: var(--sh-title); }
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-globalattack .sheet-label { color: var(--sh-soft); border-top-color: var(--sh-line2); }
+/* and by hand: */
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-container { background-color: var(--sh-paper); color: var(--sh-ink); }
+/* boxes: thin lines in the theme's text colour */
+body[data-sheet=dnd5e_legacy] #sheet .charsheet :is(.sheet-attr-container, .sheet-attr-mod, .sheet-insp-prof-container .sheet-label, .sheet-insp-prof-container .sheet-value,
+  .sheet-saving-throw-container, .sheet-skills-container, .sheet-textbox-container, .sheet-tool_proficiencies, .sheet-ac-init-speed-container div, .sheet-hp, .sheet-exhaustion,
+  .sheet-subcontainer, .sheet-attacks, .sheet-equipment, .sheet-coin, .sheet-textbox, .sheet-class_options, .sheet-skill_options, .sheet-general_options, .sheet-attribute_options,
+  .sheet-save_options, .sheet-header .sheet-part input[type=text], .sheet-header .sheet-part select, .sheet-header .sheet-part span.sheet-display, .sheet-cantrips, .sheet-spell .sheet-prep,
+  .sheet-spell-level .sheet-total, .sheet-spell-level .sheet-expended, .sheet-equipment .sheet-warning, .sheet-equipment .sheet-warning label) { border-color: var(--sh-line2); }
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-header-info { border-color: var(--sh-line2); border-radius: 6px; background: var(--sh-box); }
+body[data-sheet=dnd5e_legacy] #sheet .charsheet :is(.sheet-attr-mod, .sheet-insp-prof-container .sheet-value, .sheet-coin, .sheet-spell-level .sheet-total, .sheet-spell-level .sheet-expended) { background-color: var(--sh-paper); }
+body[data-sheet=dnd5e_legacy] #sheet .charsheet :is(.sheet-attr-container, .sheet-saving-throw-container, .sheet-skills-container, .sheet-hp, .sheet-subcontainer, .sheet-attacks,
+  .sheet-equipment, .sheet-textbox, .sheet-ac-init-speed-container div, .sheet-tool_proficiencies, .sheet-exhaustion) { background-color: color-mix(in srgb, var(--sh-box) 45%, var(--sh-paper)); }
+/* words: the small labels, the titles in the accent */
+body[data-sheet=dnd5e_legacy] #sheet .charsheet :is(.sheet-hp .sheet-top span, .sheet-hdice-dsaves-container .sheet-top span, .sheet-attacks .sheet-top span, .sheet-tool_proficiencies .sheet-top span,
+  .sheet-coin span, .sheet-footer, .sheet-traits .sheet-display .sheet-subheader, .sheet-spell-labels, .sheet-spell .sheet-wrapper button.sheet-spell_link, .sheet-spells .sheet-innate,
+  .sheet-globalattack .sheet-label, .sheet-options .sheet-title input[type=text], .sheet-options .sheet-row span.sheet-transition_text, .sheet-spell .sheet-details-flag + span,
+  .sheet-spell .sheet-options-flag + span, .sheet-attacks .sheet-options-flag + span, .sheet-label, .sheet-top span) { color: var(--sh-soft); }
+body[data-sheet=dnd5e_legacy] #sheet .charsheet :is(.sheet-traits .sheet-display .sheet-title, .sheet-spell .sheet-details span[name="attr_spellname"], .sheet-red,
+  .sheet-npc .sheet-display .sheet-red input, .sheet-npc .sheet-display .sheet-red span, .sheet-charmancer .sheet-warning) { color: var(--sh-title); }
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-traits .sheet-display .sheet-title { font-family: var(--serif); font-size: 14px; }
+body[data-sheet=dnd5e_legacy] #sheet .charsheet :is(.sheet-attr-container button[type=roll], .sheet-saving-throw button[type=roll], .sheet-skill button[type=roll], .sheet-attr-container input,
+  .sheet-insp-prof-container .sheet-value input, .sheet-saving-throw input[type=text], .sheet-skill input[type=text], .sheet-header input, .sheet-header select, .sheet-hp .sheet-top input,
+  .sheet-spell-level input, .sheet-spell .sheet-display input[type=text], .sheet-spell .sheet-display button[type=roll], .sheet-attacks .sheet-display button[type=roll],
+  .sheet-tool .sheet-display button[type=roll], .sheet-npc .sheet-display input, .sheet-npc .sheet-reaction input, .sheet-npc button[type=roll] input, .sheet-options .sheet-row > span,
+  .sheet-npc select, .sheet-npc .sheet-npc_options input, .sheet-tool .sheet-options select, .sheet-attack .sheet-options select, .sheet-spell .sheet-options select) { color: var(--sh-ink); }
+body[data-sheet=dnd5e_legacy] #sheet .charsheet :is(button[type=roll]:hover, button[type=roll]:hover *, .sheet-spell .sheet-wrapper button.sheet-spell_link:hover, .sheet-spell .sheet-details-flag:hover + span,
+  .sheet-attacks .sheet-options-flag:hover + span, .sheet-spell .sheet-options-flag:hover + span) { color: var(--sh-accent); }
+body[data-sheet=dnd5e_legacy] #sheet .charsheet :is(.sheet-header input, .sheet-header select, .sheet-hp .sheet-top input, .sheet-hdice-dsaves-container .sheet-top input[type=text],
+  .sheet-tool .sheet-options input, .sheet-attack .sheet-options input[type=text], .sheet-spell .sheet-options input[type=text], .sheet-tool .sheet-options select, .sheet-attack .sheet-options select,
+  .sheet-spell .sheet-options select, .sheet-npc .sheet-npc_options input, .sheet-npc select, .sheet-spell .sheet-display button[type=roll], .sheet-options .sheet-body select,
+  .sheet-options .sheet-body input[type=text]) { border-bottom-color: var(--sh-line2); }
+/* the lists' rows (attacks, tools, equipment): light bands */
+body[data-sheet=dnd5e_legacy] #sheet .charsheet :is(.sheet-attacks .sheet-display input, .sheet-tool .sheet-display input, .sheet-equipment .sheet-item input, .sheet-attacks .sheet-display span,
+  .sheet-tool .sheet-display span, .sheet-proficiency .sheet-display span, .sheet-proficiency .sheet-display input, div.sheet-globaldisplay,
+  .sheet-pc .sheet-global-mod .sheet-options-flag:not(:checked) ~ .sheet-display .sheet-title, .sheet-pc .sheet-global-mod .sheet-options-flag:not(:checked) ~ .sheet-display .sheet-subheader) {
+  background-color: var(--sh-field); color: var(--sh-ink); }
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-equipment .sheet-equippedflag[value="0"] ~ .sheet-item > .sheet-name { color: var(--sh-soft); }
+/* the page buttons (Core, Bio, Spells) and the roll switch: the theme's bands, the one that's on in the accent */
+body[data-sheet=dnd5e_legacy] #sheet .charsheet :is(input[type=radio].sheet-tab-button + span, .sheet-advantagetoggle input[type=radio] + span) {
+  background-color: var(--sh-tab); color: var(--sh-ink); border-color: var(--sh-line2); }
+body[data-sheet=dnd5e_legacy] #sheet .charsheet :is(.sheet-advantagetoggle input[type=radio]:checked + span, input[type=radio].sheet-tab-button:checked + span) {
+  background-color: var(--sh-accent); color: var(--sh-on-accent); border-color: var(--sh-accent); }
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-npc_toggle[value="1"] ~ .sheet-advantagetoggle input[type=radio]:checked + span { color: var(--sh-title); background: transparent; }
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-spell input[type=checkbox]:checked ~ span.sheet-prep { background-color: var(--sh-accent); }
+body[data-sheet=dnd5e_legacy] #sheet .charsheet :is(span.sheet-spellritual, span.sheet-spellconcentration, .sheet-spell .sheet-options-done) { background-color: var(--sh-bar); color: var(--sh-bar-ink); }
+body[data-sheet=dnd5e_legacy] #sheet .charsheet :is(.sheet-triangle) { border-color: var(--sh-title); }
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-npc .sheet-actiontitle { border-bottom-color: var(--sh-title); }
+body[data-sheet=dnd5e_legacy] #sheet .charsheet :is(.sheet-npc .sheet-action .sheet-display .sheet-description, .sheet-legendaryactions) { color: var(--sh-soft); }
+/* the spell levels' arrows: an outline (before) round a filling (after), with the number on top */
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-level::before { border-left-color: var(--sh-line2); }
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-level::after { border-left-color: var(--sh-paper); }
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-level span { color: var(--sh-ink); }
+/* its add and change buttons are drawn as boxes; the words on them stay hidden, as on paper */
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .repcontrol .btn { color: transparent !important; background: transparent; border-color: transparent; }
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-attr-mod .sheet-attr-flag[value="1"] + .sheet-finalattr { color: #6fb0e8; }
+body[data-sheet=dnd5e_legacy] #sheet .charsheet :is(.sheet-equipment .sheet-warning span, .sheet-npc .sheet-warning, .sheet-equipment .sheet-encumbrance) { color: #e0705f; }
+/* the add and change buttons under the lists: Legacy draws its own boxes for them */
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .repcontrol .repcontrol_edit::after, body[data-sheet=dnd5e_legacy] #sheet .charsheet .repcontrol .repcontrol_add::before {
+  background-color: var(--sh-field); border-color: var(--sh-line2); color: var(--sh-ink); }
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .repcontrol .repcontrol_edit:hover::after, body[data-sheet=dnd5e_legacy] #sheet .charsheet .repcontrol .repcontrol_add:hover::before {
+  background-color: var(--sh-hover); border-color: var(--sh-accent); }
+/* its heading */
+body[data-sheet=dnd5e_legacy] #sheet .charsheet :is(.sheet-header .sheet-name input, .sheet-header .sheet-logo, .sheet-dnd-logo) { color: var(--sh-title); }
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-header .sheet-name input { font-family: var(--serif); }
+/* inspiration: the sheet's picture of a die comes from Roll20's site; a ring in the accent instead */
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-insp-prof-container .sheet-value input[type=checkbox] ~ span { background: none; border: 2px solid var(--sh-line2); border-radius: 50%; }
+body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-insp-prof-container .sheet-value input[type=checkbox]:checked ~ span { background: radial-gradient(circle, var(--sh-accent) 0 40%, transparent 44%); border-color: var(--sh-accent); }
+
+/* ───────── the sheet window's own bar and dialogs (every sheet): the theme's chrome ───────── */
+#sheetbar { background: color-mix(in srgb, var(--k1) 19.5%, var(--k0)); color: var(--fg); border-bottom-color: color-mix(in srgb, var(--fg) 13%, transparent); }
+#sheetbar .muted { color: color-mix(in srgb, var(--fg) 62%, transparent); }
+#sheetbar .chip { background: color-mix(in srgb, var(--k1) 38%, var(--k0)); color: var(--fg); border-color: color-mix(in srgb, var(--fg) 16%, transparent); }
+#sheetbar .chip:hover { border-color: var(--gold); }
+#modal .dialog { background: color-mix(in srgb, var(--k1) 26%, var(--k0)); color: var(--fg); border-color: color-mix(in srgb, var(--fg) 14%, transparent); }
+#modal :is(input, select) { background: color-mix(in srgb, var(--k1) 8%, var(--k0)); color: var(--fg); border-color: color-mix(in srgb, var(--fg) 18%, transparent); }
+#modal .btn { background: color-mix(in srgb, var(--k1) 42%, var(--k0)); color: var(--fg); border-color: color-mix(in srgb, var(--fg) 16%, transparent); }
+#modal .btn.primary { background: var(--gold); border-color: var(--gold); color: #17110a; }
+html[data-base=light] #modal .btn.primary { color: #fff; }

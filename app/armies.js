@@ -121,7 +121,7 @@ window.ValanarArmies = function (ctx) {
   }
   function render() {
     const edit = ctx.editMode(), a = sel && armies().find(x => x.id === sel), body = [];
-    if (edit) body.push(h('button', { class: 'btn primary', onclick: add }, 'Add an army'));
+    if (edit) body.push(h('p', { class: 'small muted' }, 'Add one with the tool along the edit bar, then drag it where it belongs.'));
     if (a && edit) body.push(h('h2', null, 'This army'),
       h('label', null, 'Name'), h('input', { type: 'text', value: a.name, onchange: e => setA(a.id, t => { t.name = e.target.value.trim() || t.name; }, true) }),
       h('div', { class: 'row' },
@@ -141,5 +141,9 @@ window.ValanarArmies = function (ctx) {
     return ctx.panelShell('Armies', h('div', { class: 'form' }, ...body));
   }
   ctx.registerPanel('armies', { render, closed: () => { sel = null; sync(); } });
-  return { sync, rulerBlock };
+  // the edit bar's tool for armies
+  const modes = () => ({ label: 'Armies', hint: 'A new army starts in the middle of the view: drag it where it belongs. Click one to change it.',
+    kids: [h('button', { class: 'tool', title: 'Add an army in the middle of the view', onclick: add,
+      html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 21V3.5"/><path d="M6 4h10l-2.5 3.5L16 11H6"/><path d="M15.5 17h6M18.5 14v6"/></svg><span>Add an army</span>' })] });
+  return { sync, rulerBlock, modes };
 };

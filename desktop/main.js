@@ -18,6 +18,7 @@ const SITE = app.isPackaged ? path.join(process.resourcesPath, 'site') : path.re
 const USER = app.getPath('userData');
 const WORLDS = path.join(USER, 'worlds');             // a folder each: the world's map, wiki, campaigns, uploads
 const LOGS = path.join(USER, 'logs');
+const PACKS = path.join(USER, 'packs');               // compendium packs, shared by every world (Admin › Compendium packs)
 const SETTINGS = path.join(USER, 'desktop.json');     // this app's own settings (window size, the menu's choices)
 let DATA = null;                                      // the world being played
 
@@ -126,7 +127,7 @@ async function startServer() {
   // Electron's own Node runs the server (no separate Node install needed)
   server = fork(path.join(SITE, 'server', 'server.js'), [], {
     cwd: SITE, stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
-    env: Object.assign({}, process.env, { ELECTRON_RUN_AS_NODE: '1', VTT_DATA: DATA, VTT_PORT: String(port), VTT_HOST: settings.share ? '0.0.0.0' : '127.0.0.1', VTT_DESKTOP: '1' })
+    env: Object.assign({}, process.env, { ELECTRON_RUN_AS_NODE: '1', VTT_DATA: DATA, VTT_PORT: String(port), VTT_HOST: settings.share ? '0.0.0.0' : '127.0.0.1', VTT_DESKTOP: '1', VTT_PACKS: PACKS })
   });
   server.stdout.pipe(logStream, { end: false }); server.stderr.pipe(logStream, { end: false });
   server.on('exit', code => {
@@ -202,6 +203,7 @@ function buildMenu() {
     { label: 'File', submenu: [
       { label: 'Main menu', accelerator: 'CmdOrCtrl+Shift+M', click: () => toMenu() },
       { label: 'Open this world’s folder', enabled: !!DATA && !!current, click: () => shell.openPath(DATA) },
+      { label: 'Open the packs folder', click: () => { fs.mkdirSync(PACKS, { recursive: true }); shell.openPath(PACKS); } },
       { label: 'Open the log folder', click: () => shell.openPath(LOGS) },
       { type: 'separator' },
       { role: 'quit' }] },

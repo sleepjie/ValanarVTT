@@ -196,12 +196,26 @@ V.op = function (op) { return V.send({ t: 'op', op }).catch(e => { V.toast(e.mes
 V.undo = () => V.send({ t: 'undo' }).then(r => { if (!r.done) V.toast('Nothing to undo'); }).catch(e => V.toast(e.message, true));
 V.redo = () => V.send({ t: 'redo' }).then(r => { if (!r.done) V.toast('Nothing to redo'); }).catch(e => V.toast(e.message, true));
 
-// Conditions shown on tokens: label, two-letter badge, colour.
+// Conditions shown on tokens: label, two-letter badge (where there's no picture), colour, picture (shared/condicons.js).
 V.CONDITIONS = [
-  ['Blinded', 'Bl', '#8a8a8a'], ['Charmed', 'Ch', '#d06fae'], ['Deafened', 'De', '#8a8a8a'], ['Frightened', 'Fr', '#9b6fc4'],
-  ['Grappled', 'Gr', '#b48a4a'], ['Incapacitated', 'In', '#c0584a'], ['Invisible', 'Iv', '#9fd6e8'], ['Paralyzed', 'Pa', '#e0b050'],
-  ['Petrified', 'Pe', '#9a9a8a'], ['Poisoned', 'Po', '#6fbf73'], ['Prone', 'Pr', '#c9a45c'], ['Restrained', 'Re', '#b48a4a'],
-  ['Stunned', 'St', '#e0b050'], ['Unconscious', 'Un', '#c0584a'], ['Exhausted', 'Ex', '#7a6a5a'], ['Concentrating', 'Co', '#5b8fd1'],
-  ['Bloodied', 'Bd', '#a3473a'], ['Dead', '✝', '#444444']
+  ['Blinded', 'Bl', '#8a8a8a', 'blindfold'], ['Charmed', 'Ch', '#d06fae', 'charm'], ['Deafened', 'De', '#8a8a8a', 'hearing-disabled'],
+  ['Frightened', 'Fr', '#9b6fc4', 'screaming'], ['Grappled', 'Gr', '#b48a4a', 'grab'], ['Incapacitated', 'In', '#c0584a', 'knockout'],
+  ['Invisible', 'Iv', '#9fd6e8', 'ghost'], ['Paralyzed', 'Pa', '#e0b050', 'frozen-body'], ['Petrified', 'Pe', '#9a9a8a', 'stone-bust'],
+  ['Poisoned', 'Po', '#6fbf73', 'poison-bottle'], ['Prone', 'Pr', '#c9a45c', 'falling'], ['Restrained', 'Re', '#b48a4a', 'manacles'],
+  ['Stunned', 'St', '#e0b050', 'knocked-out-stars'], ['Unconscious', 'Un', '#c0584a', 'night-sleep'], ['Exhausted', 'Ex', '#7a6a5a', 'tired-eye'],
+  ['Concentrating', 'Co', '#5b8fd1', 'concentration-orb'], ['Bloodied', 'Bd', '#a3473a', 'bleeding-wound'], ['Hidden', 'Hi', '#6f7f8f', 'hood'],
+  ['Flying', 'Fl', '#8fc0e0', 'feathered-wing'], ['Raging', 'Ra', '#c0504a', 'enrage'], ['Blessed', 'Bs', '#e8c870', 'holy-symbol'],
+  ['Hexed', 'Hx', '#8a4ab0', 'cursed-star'], ['Hasted', 'Ha', '#e0b040', 'sprint'], ['Slowed', 'Sl', '#7a8a9a', 'snail'],
+  ['Burning', 'Bu', '#e07030', 'flame'], ['Marked', 'Ma', '#d04040', 'targeted'], ['Dodging', 'Do', '#6aa0d0', 'dodging'],
+  ['Surprised', 'Su', '#d0a040', 'surprised'], ['Dead', '✝', '#444444', 'death-skull']
 ];
+V.condOf = name => V.CONDITIONS.find(x => x[0] === name) || [name, String(name).slice(0, 2), '#888888', null];
+// a picture as an inline SVG (for buttons and lists): one of shared/condicons.js, in the colour of the text around it
+V.condSvg = function (icon, cls) {
+  const ps = window.COND_ICONS && window.COND_ICONS[icon]; if (!ps) return null;
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  s.setAttribute('viewBox', '0 0 512 512'); s.setAttribute('class', cls || 'cic'); s.setAttribute('aria-hidden', 'true');
+  s.innerHTML = ps.map(d => `<path fill="currentColor" d="${d}"/>`).join('');
+  return s;
+};
 })();

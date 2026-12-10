@@ -6,6 +6,8 @@
 <meta name="color-scheme" content="only light">
 <title>Character sheet</title>
 <link rel="stylesheet" href="/table/sheetbase.css">
+<link rel="stylesheet" href="/table/sheets/theme.css"><!-- the 5e sheets in the site's colours -->
+<script src="/table/shared/theme.js"></script><!-- the colours each person picks -->
 </head>
 <body class="sheetpage">
 <header id="sheetbar">
@@ -16,6 +18,8 @@
   <span id="readonly" class="muted small" hidden>Read only</span>
   <span id="conn" class="conn" title="Connection"></span>
   <button id="nightBtn" class="chip sm" title="Night mode on or off">☾</button>
+  <button id="levelBtn" class="chip sm" hidden title="Level up: a new level's hit points, features, choices and spells">Level up</button>
+  <button id="treeBtn" class="chip sm" hidden title="Their skill trees: what they have, and what they can take next">Skill tree</button>
   <button id="popout" class="chip sm" hidden title="Open in its own window">Pop out</button>
 </header>
 <div id="sheetwrap"><div id="sheet"><p class="muted" style="padding:20px">Loading the sheet…</p></div></div>

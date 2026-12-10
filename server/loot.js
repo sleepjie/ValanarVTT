@@ -24,11 +24,19 @@ const TREASURE = [
   { id: 'art:25', name: 'Art object (25 gp)', kind: 'treasure', type: 'Art object', rarity: 'mundane', gi: 'gem-pendant', cost: '25 gp', text: 'A silver ewer, a carved bone statuette, a small gold bracelet, cloth-of-gold vestments, a black velvet mask stitched with silver thread.' },
   { id: 'art:250', name: 'Art object (250 gp)', kind: 'treasure', type: 'Art object', rarity: 'mundane', gi: 'crown', cost: '250 gp', text: 'A gold ring set with bloodstones, a carved ivory statuette, a large gold bracelet, a silver necklace with a gemstone pendant, a bronze crown.' }
 ];
+// how much rarer a magic item turns up than a common one: an uncommon one about a fifth as often, a rare one a
+// twentieth, a very rare one hardly ever (a temple's offering box isn't going to hold an Amulet of the Planes, but
+// once in a long while it might)
+const RARITY_W = { mundane: 1, common: 1, uncommon: 0.2, rare: 0.05, 'very rare': 0.012, legendary: 0.003, artifact: 0, varies: 0.05 };
+const rarityW = x => RARITY_W[x.rarity] ?? 0.05;
 // the presets: which SRD cards each draws on
 function presets() {
   const it = items();
-  const pick = (f, w) => it.filter(f).map(x => ({ ref: x.id, w: w ? w(x) : 1, qty: '1' }));
-  const named = (re, qty, w) => it.filter(x => re.test(x.name)).map(x => ({ ref: x.id, w: w || 1, qty: qty || '1' }));
+  // (the magic ones each weighed by their rarity)
+  const pick = (f, w) => it.filter(f).map(x => ({ ref: x.id, w: (w ? w(x) : 1) * rarityW(x), qty: '1' }));
+  // things by name: plain ones only ("Amulet" is a holy symbol, not an Amulet of Health)
+  const named = (re, qty, w) => it.filter(x => re.test(x.name) && (!x.rarity || x.rarity === 'mundane')).map(x => ({ ref: x.id, w: w || 1, qty: qty || '1' }));
+  const magic = (f, w) => it.filter(x => x.kind === 'magic' && f(x)).map(x => ({ ref: x.id, w: w || 1, qty: '1' }));   // a table of magic items: as likely as each other
   const tr = (ids, w) => TREASURE.filter(x => ids.includes(x.id)).map(x => ({ item: x, w: w || 1, qty: '1' }));
   return [
     { id: 'preset:clutter', name: 'Odds and ends', picks: '1d3', preset: true,
@@ -37,16 +45,16 @@ function presets() {
       entries: [...named(/^(Dagger|Shortsword|Club|Handaxe|Light crossbow|Crossbow bolt|Rope, hempen|Rations|Manacles|Waterskin|Torch|Crowbar)/i), ...tr(['gem:10', 'art:25'], 0.5)],
       coins: { sp: '2d10', gp: '1d6' } },
     { id: 'preset:adventurer', name: 'An adventurer’s leavings', picks: '1d4', preset: true,
-      entries: [...named(/^(Torch|Rope, (hempen|silk)|Rations|Bedroll|Tinderbox|Waterskin|Healer's Kit|Lantern, hooded|Oil \(flask\)|Piton|Grappling hook|Crowbar|Backpack|Mess kit)/i), ...named(/^Potion of Healing$/, '1', 0.6)],
+      entries: [...named(/^(Torch|Rope, (hempen|silk)|Rations|Bedroll|Tinderbox|Waterskin|Healer's Kit|Lantern, hooded|Oil \(flask\)|Piton|Grappling hook|Crowbar|Backpack|Mess kit)/i), ...pick(x => /^Potion of Healing$/i.test(x.name), () => 0.6)],
       coins: { gp: '1d10' } },
     { id: 'preset:armoury', name: 'An armoury rack', picks: '1d3', preset: true,
       entries: pick(x => (x.kind === 'weapon' || x.kind === 'armor') && x.rarity === 'mundane', x => x.kind === 'armor' ? 0.5 : 1) },
     { id: 'preset:alchemist', name: 'An alchemist’s shelf', picks: '1d4', preset: true,
       entries: [...named(/^(Acid \(vial\)|Alchemist's fire|Antitoxin|Holy water|Vial|Bottle, glass|Flask or tankard|Herbalism Kit|Perfume)/i),
         ...pick(x => /^Potion of/i.test(x.name) && (x.rarity === 'common' || x.rarity === 'uncommon'), () => 0.5)] },
-    { id: 'preset:minor', name: 'A minor magic item', picks: '1', preset: true, entries: pick(x => x.kind === 'magic' && x.rarity === 'uncommon') },
+    { id: 'preset:minor', name: 'A minor magic item', picks: '1', preset: true, entries: magic(x => x.rarity === 'uncommon') },
     { id: 'preset:hoard', name: 'A rare hoard', picks: '1d2', preset: true,
-      entries: [...pick(x => x.kind === 'magic' && x.rarity === 'rare'), ...tr(['gem:50', 'gem:100', 'art:250'], 1.5)], coins: { gp: '6d20', pp: '1d6' } },
+      entries: [...magic(x => x.rarity === 'rare'), ...tr(['gem:50', 'gem:100', 'art:250'], 30)], coins: { gp: '6d20', pp: '1d6' } },
     { id: 'preset:purse', name: 'A coin purse', picks: '0', preset: true, entries: [], coins: { cp: '3d6', sp: '2d6', gp: '1d4' } },
     // what a kind of room keeps (the map generator fills its chests and barrels from these)
     { id: 'preset:pantry', name: 'Kitchen stores', picks: '1d4', preset: true,

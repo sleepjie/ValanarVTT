@@ -40,6 +40,7 @@
     <div class="row k-under"><label for="grooms">Rooms</label><select id="grooms"><option value="few">A few big ones</option><option value="some" selected>Some</option><option value="many">Many small ones</option></select></div>
     <div class="row k-under"><label for="gwide">Corridors</label><select id="gwide"><option value="">Narrow</option><option value="1">Wide</option></select></div>
     <div class="row k-under"><label for="gdoors">Doorways</label><select id="gdoors"><option value="1" selected>Archways where corridors meet rooms</option><option value="">Open gaps</option></select></div>
+    <label class="chk k-in" title="Grass round the building, a path to its door and a few trees; off, just the building in the dark"><input type="checkbox" id="gyard"> The outside round it (a yard)</label>
     <div class="row k-out"><label for="gcliff">Edges</label><select id="gcliff"><option value="cliffs" selected>Cliffs into the dark</option><option value="open">Open country to the edge</option></select></div>
     <div class="row k-out"><label for="ghills">Rises</label><select id="ghills"><option value="none">Flat</option><option value="some" selected>A few rises</option><option value="lots">Hilly</option></select></div>
     <div class="row k-out"><label for="gwater">Water</label><select id="gwater"><option value="auto" selected>As the place suits</option><option value="river">A river</option><option value="pond">A pond</option><option value="none">None</option></select></div>
@@ -192,7 +193,8 @@ function fitSprites(g, w, h, list) {
   for (const [cx, cy, id] of list) spr(g, id, cx, cy);
 }
 const note = k => (k === 'terrain' && inside() ? (indoor() ? NOTES.terrainIndoor : NOTES.terrainIn) : inside() && !indoor() && NOTES[k + 'Under'] ? NOTES[k + 'Under'] : NOTES[k]) || '';
-function select(t, el) { if (t.kind !== 'select') sel = null; if (t.kind === 'obj' && !(tool.kind === 'obj' && tool.id === t.id)) brushFlip = 0; tool = t; $('#flip').hidden = !(t.kind === 'obj' || t.kind === 'select'); document.querySelectorAll('.sw.on,.pal button.on').forEach(b => b.classList.remove('on')); if (el) el.classList.add('on'); $('#toolnote').textContent = note(t.kind); cv.classList.toggle('pan', t.kind === 'pan'); redraw(); }
+let lastGround = GRASS;   // (Paint, B: the ground last painted)
+function select(t, el) { if (t.kind === 'terrain') lastGround = t.id; if (t.kind !== 'select') sel = null; if (t.kind === 'obj' && !(tool.kind === 'obj' && tool.id === t.id)) brushFlip = 0; tool = t; $('#flip').hidden = !(t.kind === 'obj' || t.kind === 'select'); document.querySelectorAll('.sw.on,.pal button.on').forEach(b => b.classList.remove('on')); if (el) el.classList.add('on'); $('#toolnote').textContent = note(t.kind); cv.classList.toggle('pan', t.kind === 'pan'); redraw(); }
 // the tile sheet's own pieces, by what they are
 const CATS = [
   ['Trees', [252, 253, 254, 255, 248, 249, 250, 251, 240, 241, 242, 243, 244, 245, 246, 247]],
@@ -253,7 +255,8 @@ function buildPalette() {
   }
   const tl = $('#tools'); tl.replaceChildren();
   if ((tool.kind === 'bridge' && inside()) || ((tool.kind === 'wall' || tool.kind === 'door') && !inside()) || (tool.kind === 'door' && natural()) || tool.kind === 'raise' || tool.kind === 'lower') tool = { kind: 'terrain', id: GRASS };
-  for (const [k, name] of (indoor() ? TOOLS_INDOOR : inside() ? toolsUnder() : TOOLS_OUT)) { const b = document.createElement('button'); b.className = 'sw' + (tool.kind === k ? ' on' : ''); b.append(...forgeToolFace(k, name)); b.onclick = () => select({ kind: k }, b); tl.append(b); }
+  window.forgeToolbar([['terrain', 'Paint the ground']].concat(indoor() ? TOOLS_INDOOR : inside() ? toolsUnder() : TOOLS_OUT), tool.kind,
+    k => { select(k === 'terrain' ? { kind: 'terrain', id: lastGround } : { kind: k }); buildPalette(); });
   const cats = $('#cats'); cats.replaceChildren();
   for (const [name, ids, layer] of [...(indoor() ? CATS_INDOOR : inside() ? CATS_IN : []), ...propCats(), ...(inside() ? [] : CATS)]) {
     const q = $('#search').value.trim().toLowerCase();
@@ -364,6 +367,21 @@ function applyAt(x, y, first) {
   C.compute(m); redraw();
 }
 
+// ───── a bigger (or smaller) map, at its edges; painting ground past an edge grows it to take it
+function growBy(l, t, r, b) {
+  const w0 = m.w, h0 = m.h; m = C.resize(m, l, t, r, b); if (m.w === w0 && m.h === h0 && !l && !t) return null;
+  const dl = m.w - w0 - r, dt = m.h - h0 - b;   // (what went on at the left and top)
+  cam.x += (dl - dt) * 32; cam.y += (dl + dt) * 16; sel = null; autosave(); redraw();
+  return [dl, dt];
+}
+function growTo(x, y) {
+  if (C.inb(m, x, y)) return [x, y];
+  const reach = 24; if (x < -reach || y < -reach || x >= m.w + reach || y >= m.h + reach) return null;
+  const d = growBy(x < 0 ? -x : 0, y < 0 ? -y : 0, x >= m.w ? x - m.w + 1 : 0, y >= m.h ? y - m.h + 1 : 0);
+  return d ? [x + d[0], y + d[1]] : null;
+}
+window.forgeGrowControl && window.forgeGrowControl((l, t, r, b) => { push(); if (!growBy(l, t, r, b)) { undo.pop(); btns(); } }, () => `${m.w} × ${m.h}`);
+
 // ───── pointer: paint, pan, zoom
 const pts = new Map(); let mode = null, last = null, lastCell = null, pinch = null, spaceDown = false;
 function toWorld(px, py) { const r = cv.getBoundingClientRect(); return [cam.x + (px - r.left - r.width / 2) / cam.z, cam.y + (py - r.top - r.height / 2) / cam.z]; }
@@ -378,7 +396,9 @@ cv.addEventListener('pointerdown', e => {
   if (e.button !== 0) return;
   if (tool.kind === 'pipette') { const c = toCell(e.clientX, e.clientY); applyAt(c[0], c[1], true); return; }
   if (tool.kind === 'select') { const c = toCell(e.clientX, e.clientY), p = pieceAt(c[0], c[1]); sel = p; drag = p ? { from: c, to: [p.x, p.y], fromW: toWorld(e.clientX, e.clientY), free: e.altKey && p.layer === 'obj' } : null; mode = p ? 'move' : null; redraw(); return; }
-  mode = 'paint'; push(); hoverF = toCellF(e.clientX, e.clientY); lastEdge = Math.floor(hoverF[0]) + ',' + Math.floor(hoverF[1]); lastCell = toCell(e.clientX, e.clientY); applyAt(lastCell[0], lastCell[1], true);
+  mode = 'paint'; push(); hoverF = toCellF(e.clientX, e.clientY); lastEdge = Math.floor(hoverF[0]) + ',' + Math.floor(hoverF[1]); lastCell = toCell(e.clientX, e.clientY);
+  if (tool.kind === 'terrain' && tool.id !== VOID && !C.inb(m, lastCell[0], lastCell[1])) { const g = growTo(lastCell[0], lastCell[1]); if (g) { lastCell = g; hoverF = toCellF(e.clientX, e.clientY); } }
+  applyAt(lastCell[0], lastCell[1], true);
 });
 cv.addEventListener('pointermove', e => {
   if (pts.has(e.pointerId)) pts.set(e.pointerId, [e.clientX, e.clientY]);
@@ -394,7 +414,8 @@ cv.addEventListener('pointermove', e => {
   }
   if (mode === 'paint' && tool.kind === 'wall' && !indoor() && (c[0] !== lastCell[0] || c[1] !== lastCell[1])) { lastCell = c; restoreLast(); applyAt(c[0], c[1], false); }
   else if (mode === 'paint' && (tool.kind === 'wall' || tool.kind === 'door') && indoor()) { const ek = Math.floor(hoverF[0]) + ',' + Math.floor(hoverF[1]); if (ek !== lastEdge) { lastEdge = ek; applyAt(c[0], c[1], false); } }
-  if (mode === 'paint' && (c[0] !== lastCell[0] || c[1] !== lastCell[1]) && ['terrain', 'erase', 'obj', 'groundpiece', 'raise', 'lower'].includes(tool.kind)) { lastCell = c; applyAt(c[0], c[1], false); }
+  if (mode === 'paint' && tool.kind === 'terrain' && tool.id !== VOID && !C.inb(m, c[0], c[1]) && (c[0] !== lastCell[0] || c[1] !== lastCell[1])) { const g = growTo(c[0], c[1]); if (g) { lastCell = g; applyAt(g[0], g[1], false); } }
+  else if (mode === 'paint' && (c[0] !== lastCell[0] || c[1] !== lastCell[1]) && ['terrain', 'erase', 'obj', 'groundpiece', 'raise', 'lower'].includes(tool.kind)) { lastCell = c; applyAt(c[0], c[1], false); }
   status(c); redraw();
 });
 function end(e) {
@@ -431,6 +452,7 @@ addEventListener('keydown', e => {
   else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); $('#redo').click(); }
   else if (e.key === '[' || e.key === ']') { brush = Math.max(1, Math.min(7, brush + (e.key === ']' ? 1 : -1))); $('#bsize').value = brush; $('#bsizev').textContent = brush; redraw(); }
   else if (e.code === 'Space') { spaceDown = true; cv.classList.add('pan'); e.preventDefault(); }
+  else if (window.forgeToolKey && window.forgeToolKey(e)) { /* a tool picked by its key */ }
   else if ((e.key === 'Delete' || e.key === 'Backspace') && sel && tool.kind === 'select') { e.preventDefault(); push(); const i = sel.y * m.w + sel.x; if (sel.layer === 'obj') { m.obj[i] = 0; unpose(i); } else m.over[i] = 0; sel = null; C.compute(m); autosave(); redraw(); }
   else if (e.key.toLowerCase() === 'f' && !e.ctrlKey && !e.metaKey && !e.altKey) flip();
   else if (e.key === 'Escape' && sel) { sel = null; drag = null; redraw(); }
@@ -535,7 +557,7 @@ function buildThemes() {
 }
 const WORDS = ['hollow', 'ford', 'thorn', 'mill', 'raven', 'ash', 'brook', 'hearth', 'stone', 'willow', 'moss', 'barrow', 'elder', 'fen', 'wold', 'grey', 'lantern', 'crow'];
 $('#dice').onclick = () => { $('#gseed').value = WORDS[Math.floor(Math.random() * WORDS.length)] + '-' + WORDS[Math.floor(Math.random() * WORDS.length)] + '-' + Math.floor(Math.random() * 100); };
-const genOpts = (biome, th) => ({ theme: th, biome, size: +$('#gsize').value, dens: +$('#gdens').value / 100, edges: $('#gcliff').value, water: $('#gwater').value, hills: $('#ghills').value, rooms: $('#grooms').value, wide: !!$('#gwide').value, doors: !!$('#gdoors').value, seed: $('#gseed').value.trim() || 'seed' });
+const genOpts = (biome, th) => ({ theme: th, biome, size: +$('#gsize').value, dens: +$('#gdens').value / 100, edges: $('#gcliff').value, water: $('#gwater').value, hills: $('#ghills').value, rooms: $('#grooms').value, wide: !!$('#gwide').value, doors: !!$('#gdoors').value, yard: !!($('#gyard') && $('#gyard').checked), seed: $('#gseed').value.trim() || 'seed' });
 $('#gen').onclick = () => { push(); m = C.generate(genOpts(m.biome, theme)); fit(); autosave(); status(); toast('Generated: ' + C.themesFor(m.biome).find(x => x[0] === theme)[1]); };
 document.querySelectorAll('.tabs .btn').forEach(b => b.onclick = () => { document.querySelectorAll('.tabs .btn').forEach(x => x.classList.toggle('on', x === b)); $('#tab-paint').hidden = b.dataset.tab !== 'paint'; $('#tab-gen').hidden = b.dataset.tab !== 'gen'; });
 

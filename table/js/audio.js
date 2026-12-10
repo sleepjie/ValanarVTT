@@ -74,6 +74,19 @@ $('#joinAudio').onclick = () => {
   sync();
 };
 on('meta', sync);
+// the site's own jukebox (the map's music, in another tab) waits while this table plays music or ambience
+let bc = null, told = null;
+try { bc = new BroadcastChannel('valanar-music'); } catch (e) { /* an old browser */ }
+function tellSite(force) {
+  if (!bc) return;
+  const on = ['music', 'ambience'].some(ch => decks[ch] && !decks[ch].el.paused && level(ch) > 0.001);
+  if (on !== told || force) { told = on; bc.postMessage({ from: 'table', playing: on }); }
+}
+if (bc) {
+  bc.onmessage = e => { if (e.data && e.data.from === 'site' && e.data.ask) tellSite(true); };
+  setInterval(tellSite, 1000);
+  addEventListener('pagehide', () => { try { bc.postMessage({ from: 'table', playing: false }); } catch (e) { /* closing */ } });
+}
 V.jukeboxNow = () => Object.fromEntries(Object.entries(decks).map(([k, d]) => [k, { src: d.el.src.replace(location.origin, ''), t: Math.round(d.el.currentTime * 10) / 10, paused: d.el.paused, vol: Math.round(d.el.volume * 100) / 100 }]));
 on('sfx', m => { const el = new Audio(m.url); el.volume = Math.min(1, (m.vol ?? 0.8) * local.effects * local.master); tryPlay(el); });
 

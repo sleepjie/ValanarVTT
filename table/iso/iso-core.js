@@ -96,9 +96,25 @@ function flipAt(m, i) { const id = m.obj[i]; if (!id) return false; const t = mi
 // built in the forge, drawn as a stub where floor lies behind it (where a dug-out wall would be left out). Walls round the outside are worked out.
 function blank(w, h, biome) { return { v: 2, biome: biome || 'grass', w, h, terr: new Uint8Array(w * h).fill(GRASS), over: new Uint16Array(w * h), obj: new Uint16Array(w * h), edge: new Uint8Array(w * h), flip: new Uint8Array(w * h), sc: new Uint8Array(w * h), off: new Int8Array(w * h * 2) }; }
 const inb = (m, x, y) => x >= 0 && y >= 0 && x < m.w && y < m.h;
+// a map made bigger (or smaller) at its edges: l, t, r, b cells added (taken off when negative) on each side; what was
+// there keeps its place. Out of doors the new land is ground; indoors and underground it's nothing (paint floor on it)
+function resize(m, l, t, r, b) {
+  const w = Math.max(4, Math.min(128, m.w + l + r)), h = Math.max(4, Math.min(128, m.h + t + b));
+  l = Math.max(-m.w + 1, Math.min(l, w)); t = Math.max(-m.h + 1, Math.min(t, h));
+  const n = blank(w, h, m.biome); if (kindOf(m.biome) !== 'out') n.terr.fill(VOID);
+  if (m.lv) n.lv = new Uint8Array(w * h);
+  for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) {
+    const nx = x + l, ny = y + t; if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+    const i = y * m.w + x, j = ny * w + nx;
+    n.terr[j] = m.terr[i]; n.over[j] = m.over[i]; n.obj[j] = m.obj[i]; n.edge[j] = m.edge[i]; n.flip[j] = m.flip[i]; n.sc[j] = m.sc[i];
+    n.off[j * 2] = m.off[i * 2]; n.off[j * 2 + 1] = m.off[i * 2 + 1]; if (m.lv) n.lv[j] = m.lv[i];
+  }
+  for (const k of Object.keys(m)) if (!(k in n) && !['occ', 'c', 'thin', 'vobj', 'pose'].includes(k) && !ArrayBuffer.isView(m[k])) n[k] = m[k];   // (its other settings)
+  return compute(n);
+}
 // off the map: indoors and underground, nothing (rock, or outside the walls); out of doors the land goes on as it is at
 // the edge, so no cliff rings the map and a river runs on off it (cliffs only where the map itself has void)
-const tAt = (m, x, y) => inb(m, x, y) ? m.terr[y * m.w + x] : kindOf(m.biome) === 'out' ? m.terr[Math.max(0, Math.min(m.h - 1, y)) * m.w + Math.max(0, Math.min(m.w - 1, x))] : VOID;
+const tAt = (m, x, y) => inb(m, x, y) ? m.terr[y * m.w + x] : kindOf(m.biome) === 'out' || m.yard ? m.terr[Math.max(0, Math.min(m.h - 1, y)) * m.w + Math.max(0, Math.min(m.w - 1, x))] : VOID;   // (a building with its yard: the yard goes on, no wall round the map)
 
 // riverbanks: on the land round the water, by which sides the water lies
 function bankKind(m, x, y) {
@@ -928,6 +944,25 @@ function generateIndoor(o) {
     if (onX && e.x + e.w < S) { const y = e.kind === 'hallway' ? e.y + (e.h >> 1) : e.y + Math.max(1, Math.min(e.h - 2, (e.h >> 1) + ri(-1, 1))); m.edge[I(e.x + e.w, y)] |= 1 | 4; doors.push([e.x + e.w, y, 'W']); }
     else if (e.y + e.h < S) { const x = e.kind === 'hallway' ? e.x + (e.w >> 1) : e.x + Math.max(1, Math.min(e.w - 2, (e.w >> 1) + ri(-1, 1))); m.edge[I(x, e.y + e.h)] |= 2 | 8; doors.push([x, e.y + e.h, 'N']); }
   }
+  // the outside round it (o.yard): grass laid as ground cover, walls along the building's edges (they no longer come up by
+  // themselves, with ground outside), a path from the front door, and trees and bushes about the yard
+  if (o.yard) {
+    const inB = (x, y) => inb(m, x, y) && room[I(x, y)] >= 0, hh = (x, y) => (x * 73856093 ^ y * 19349663) >>> 0;
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      if (inB(x, y)) { if (x > 0 && !inB(x - 1, y)) m.edge[I(x, y)] |= 1; if (y > 0 && !inB(x, y - 1)) m.edge[I(x, y)] |= 2; continue; }
+      m.terr[I(x, y)] = GRASS; m.over[I(x, y)] = 2600 + hh(x, y) % 6;
+      if (inB(x - 1, y)) m.edge[I(x, y)] |= 1; if (inB(x, y - 1)) m.edge[I(x, y)] |= 2;
+    }
+    const front = doors.find(([x, y, k]) => !inB(x, y));   // (the way in: the edge on the outside cell)
+    const yardFree = new Uint8Array(S * S);
+    if (front) { let [x, y, k] = front; const dx = k === 'W' ? 1 : 0, dy = k === 'N' ? 1 : 0; for (; inb(m, x, y); x += dx, y += dy) { m.over[I(x, y)] = 2624 + hh(x, y) % 6; yardFree[I(x, y)] = 1; } }
+    const near = (x, y, d) => { for (let j = -d; j <= d; j++) for (let k = -d; k <= d; k++) if (inB(x + k, y + j)) return true; return false; };
+    const spots = []; for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) if (!inB(x, y) && !yardFree[I(x, y)] && !near(x, y, 2)) spots.push([x, y]);
+    for (let i = spots.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [spots[i], spots[j]] = [spots[j], spots[i]]; }
+    const TREES = [2216, 2217, 2218, 2219, 2220, 2221, 2222, 2223].filter(id => has(B, forBiome(B, id)));
+    let n = Math.round(spots.length / 16); for (const [x, y] of spots) { if (n-- <= 0 || !TREES.length) break; m.obj[I(x, y)] = TREES[Math.floor(R() * TREES.length)]; }
+    m.yard = true;
+  }
   compute(m);
   furnish(m, rooms, room, R, t, dens);
   m.rooms = rooms.map(r => ({ x: r.x, y: r.y, w: r.w, h: r.h, kind: r.kind }));
@@ -1310,11 +1345,12 @@ function extras(m) {
   }
   return { kind: kindOf(m.biome), lights, houses: houses.slice(0, 400) };
 }
-function pack(m) { const p = { v: 2, biome: m.biome, w: m.w, h: m.h, terr: b64(m.terr), over: b64(new Uint8Array(m.over.buffer.slice(0))), obj: b64(new Uint8Array(m.obj.buffer.slice(0))) }; if (m.edge && m.edge.some(v => v)) p.edge = b64(m.edge); if (m.flip && m.flip.some((v, i) => v && m.obj[i])) p.flip = b64(m.flip); if (m.lv && m.lv.some(v => v)) p.lv = b64(m.lv); if (m.sc && m.sc.some((v, i) => v && m.obj[i])) p.sc = b64(m.sc); if (m.off && m.off.some((v, i) => v && m.obj[i >> 1])) p.off = b64(new Uint8Array(m.off.buffer.slice(0))); try { Object.assign(p, extras(m)); } catch (e) { /* (the sheets' data not loaded: the table works it out later) */ } return p; }
+function pack(m) { const p = { v: 2, biome: m.biome, w: m.w, h: m.h, yard: m.yard ? 1 : undefined, terr: b64(m.terr), over: b64(new Uint8Array(m.over.buffer.slice(0))), obj: b64(new Uint8Array(m.obj.buffer.slice(0))) }; if (m.edge && m.edge.some(v => v)) p.edge = b64(m.edge); if (m.flip && m.flip.some((v, i) => v && m.obj[i])) p.flip = b64(m.flip); if (m.lv && m.lv.some(v => v)) p.lv = b64(m.lv); if (m.sc && m.sc.some((v, i) => v && m.obj[i])) p.sc = b64(m.sc); if (m.off && m.off.some((v, i) => v && m.obj[i >> 1])) p.off = b64(new Uint8Array(m.off.buffer.slice(0))); try { Object.assign(p, extras(m)); } catch (e) { /* (the sheets' data not loaded: the table works it out later) */ } return p; }
 function unpack(p) {
   if (!p || !(p.w > 0 && p.h > 0 && p.w <= 128 && p.h <= 128)) throw new Error('Not a map from the forge');
   const n = p.w * p.h, d = data();
   const m = blank(p.w, p.h, d.biomes[p.biome] ? p.biome : 'grass');
+  if (p.yard) m.yard = true;
   if (Array.isArray(p.terr)) {   // the first version kept plain arrays
     for (let i = 0; i < n; i++) { m.terr[i] = Math.min(3, +p.terr[i] || 0); m.over[i] = +p.over[i] || 0; m.obj[i] = +p.obj[i] || 0; }
   } else {
@@ -1334,7 +1370,7 @@ function rebiome(m, biome) {
   if (kindOf(biome) !== kindOf(m.biome)) throw new Error('A map can only move to a land of its own sort');
   m.biome = biome; return compute(m);
 }
-root.IsoCore = { isSnowy, VOID, GRASS, PATH, WATER, NB, PREFABS, GROUND_IDS, THEMES, THEMES_IN, THEMES_INDOOR, themesFor, isInterior, kindOf, standIn, DOORS, DOOR_IDS, data, load, ready, sheets, sprite, has, forBiome, prefabOK,
+root.IsoCore = { isSnowy, resize, VOID, GRASS, PATH, WATER, NB, PREFABS, GROUND_IDS, THEMES, THEMES_IN, THEMES_INDOOR, themesFor, isInterior, kindOf, standIn, DOORS, DOOR_IDS, data, load, ready, sheets, sprite, has, forBiome, prefabOK,
   blank, inb, tAt, bankKind, fixWater, compute, ownerOf, bridgeAt, paint, drawSprite, bounds, standing, cellXY, cellAt, hash,
   generate, pack, unpack, rebiome, mirrorOf, mirrored, flipAt, lvAt, SCALES, spriteAt };
 })(typeof window !== 'undefined' ? window : this);

@@ -3706,3 +3706,45 @@ span.sheet-tab { width: 84px; margin-left: -84px; }
 /* roll buttons keep their die and word on one line */
 button[type=roll] { white-space: nowrap; padding-left: 5px; padding-right: 5px; }
 button[type=roll][name="roll_Death_Saving_Throw"] { white-space: normal; }
+
+/* Features & Traits: one list, the same rows as the Legacy sheet's (repeating_traits). A row shows its name, where it
+   comes from and the start of what it does; the pencil opens it to change it, the arrow shows all of it.
+   (Colours from the table's theme where it gives them.) */
+.sheet-features { margin: 6px 0 12px; }
+.sheet-feature { position: relative; padding: 7px 64px 7px 10px; margin: 0 0 6px; border: 1px solid var(--sh-line, #cfcfcf); border-radius: 6px;
+  background: var(--sh-box, #f7f7f7); }
+.sheet-feature-head { display: flex; align-items: baseline; gap: 8px; min-height: 22px; }
+.sheet-feature-name { font-weight: 700; font-size: 14px; color: var(--sh-title, #7e2d40); }
+.sheet-feature-source { font-size: 11px; color: var(--sh-soft, #888); text-transform: uppercase; letter-spacing: .04em; }
+.sheet-feature-type:not(:empty)::before { content: "· "; }
+.sheet-feature-desc { white-space: pre-wrap; font-size: 12.5px; line-height: 1.45; margin-top: 3px; color: var(--sh-ink, #333);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.sheet-feature-desc:empty { display: none; }
+.sheet-feature-moreflag:checked ~ .sheet-feature-desc { display: block; -webkit-line-clamp: unset; }
+.sheet-feature-form { display: none; flex-wrap: wrap; gap: 6px 10px; margin-top: 6px; }
+.sheet-feature-editflag:checked ~ .sheet-feature-form { display: flex; }
+.sheet-feature-editflag:checked ~ .sheet-feature-desc { display: none; }
+.sheet-feature-f { display: flex !important; flex-direction: column; gap: 2px; font-size: 11px !important; color: var(--sh-soft, #888) !important; }
+.sheet-feature-f span { text-transform: uppercase; letter-spacing: .04em; }
+.sheet-feature-wide { flex: 1 1 220px; }
+.sheet-feature-wide input { width: 100% !important; }
+.sheet-feature-form select { width: 120px !important; }
+.sheet-feature-form textarea { flex: 1 1 100%; min-height: 110px; }
+/* the two toggles: see-through checkboxes over their symbols */
+.sheet-feature-editflag, .sheet-feature-moreflag { position: absolute; top: 6px; width: 24px; height: 24px; margin: 0; opacity: 0; z-index: 2; cursor: pointer; }
+.sheet-feature-editflag { right: 8px; }
+.sheet-feature-moreflag { right: 34px; }
+.sheet-feature-pencil, .sheet-feature-more { position: absolute; top: 6px; width: 24px; height: 24px; border-radius: 5px; display: flex; align-items: center; justify-content: center;
+  font-size: 14px; color: var(--sh-soft, #888); pointer-events: none; }
+.sheet-feature-pencil { right: 8px; }
+.sheet-feature-more { right: 34px; }
+.sheet-feature-more::before { content: "\25BE"; font-size: 15px; }
+.sheet-feature-moreflag:checked + .sheet-feature-more::before { content: "\25B4"; }
+.sheet-feature-editflag:hover + .sheet-feature-pencil, .sheet-feature-moreflag:hover + .sheet-feature-more { background: var(--sh-field, #fff); color: var(--sh-ink, #333); }
+.sheet-feature-editflag:checked + .sheet-feature-pencil { color: var(--sh-accent, #c9a45c); }
+button[type=roll].sheet-feature-show { flex: none; width: 22px; height: 22px; padding: 0; border-radius: 50%; align-self: center; }
+button[type=roll].sheet-feature-show::before { margin: 0 !important; }
+
+/* the sheet's title (in place of Roll20's logo) */
+.sheet-vtt-title { font: 700 20px/1.1 Georgia, "Times New Roman", serif; color: #8b1e1e; padding-top: 6px; }
+.sheet-vtt-title span { display: block; font: italic 13px/1.4 Georgia, serif; color: #6b5a48; }

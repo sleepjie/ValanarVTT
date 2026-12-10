@@ -518,7 +518,7 @@
     return [
       { id: 'map', name: 'Put your map in', more: [P('One picture of your whole world. A transparent sea lets the moving sea show through and gives the borders a coastline.')], show: () => open('map'), label: 'Choose a picture' },
       { id: 'places', name: 'Place your towns and landmarks', more: [P('Switch ', B('Edit map'), ' on, pick a kind of place in the palette on the left, and click the map. Click a place to name it and write about it; drag it to move it.'),
-        P(B('Types'), ' sets each kind’s icon, size, and the zoom where it and its name appear. A place with the same name as a wiki page opens that page when clicked.')], show: edit('#palette') },
+        P('The ', B('+'), ' after the icons sets each kind’s icon, size, and the zoom where it and its name appear (and adds new kinds). A place with the same name as a wiki page opens that page when clicked.')], show: edit('#palette') },
       { id: 'borders', name: 'Draw your nations', more: [P('In Edit map, ', B('Borders'), ': add a nation and its colours, then draw its border with the pen, or click inside a region to claim it all. Visitors see them with the Borders button.')], show: edit('#btnBorders') },
       { id: 'scale', name: 'Set the distances', more: [P('So the ruler can tell travel times: with Edit map on, measure a road you know the length of with the ', B('Ruler'), ', then ', B('Set the scale from this route'), '.')], show: edit('#rulerToggle') },
       { id: 'page', name: 'Write your first page', more: [P(B('Wiki › New page'), '. Pages are Markdown: ', C('## Heading'), ', ', C('**bold**'), ', ', C('- lists'), '.'),

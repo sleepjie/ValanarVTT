@@ -42,6 +42,29 @@ function changed(final) {
     V.op({ t: 'scene.update', id: sid, patch: { plan: packed }, base: base || undefined }).then(() => { pending--; if (V.planThumbSoon) V.planThumbSoon(sid, packed); }, () => { pending--; work = null; ensureWork(); });
   }
 }
+// moving a piece: the map is drawn once without it, and the piece rides on a picture of itself until it's put down
+let ghost = null;   // { i, sprite }
+function ghostStart(i) {
+  ghostEnd();
+  const f = work && work.feats[i], L = V.stage && V.stage.L, g = V.grid(); if (!f || !L) return;
+  const without = Object.assign({}, work, { feats: work.feats.filter((x, j) => j !== i) });
+  const tex = V.planTexture(Plan.pack(without), g);
+  if (tex) { L.map.texture = tex; const sz = V.sceneSize(); L.map.width = sz.w; L.map.height = sz.h; }
+  let sp = null;
+  const pc = work.style.render === 'painted' && V.planFeatCanvas ? V.planFeatCanvas(f.k, g.size) : null;
+  if (pc) { sp = new PIXI.Sprite(PIXI.Texture.from(pc.canvas)); sp.pivot.set(pc.cx, pc.cy); }
+  else { const url = V.planFeatThumb ? V.planFeatThumb(f.k, work.style.render) : ''; if (url) { sp = PIXI.Sprite.from(url); const def = Plan.FEATS.find(x => x[0] === f.k) || [0, 0, 1, 1], S = Math.max(def[2], def[3]); sp.width = sp.height = S * g.size; sp.anchor.set(0.5); } }
+  if (!sp) return;
+  sp.alpha = 0.92; sp.angle = f.r * 90; sp.eventMode = 'none';
+  L.over.addChildAt(sp, 0);
+  ghost = { i, sprite: sp }; ghostAt(f);
+}
+function ghostAt(f) {
+  if (!ghost) return;
+  const g = V.grid(), c = g.size, fw = f.r % 2 ? f.h : f.w, fh = f.r % 2 ? f.w : f.h;
+  ghost.sprite.position.set((g.ox || 0) + (f.x + fw / 2) * c, (g.oy || 0) + (f.y + fh / 2) * c);
+}
+function ghostEnd() { if (ghost) { ghost.sprite.destroy(); ghost = null; } }
 const cellAt = p => { const g = V.grid(); return [Math.floor((p.x - (g.ox || 0)) / g.size), Math.floor((p.y - (g.oy || 0)) / g.size)]; };
 const inside = (x, y) => work && x >= 0 && y >= 0 && x < work.cols && y < work.rows;
 function paint(x, y, v) {
@@ -104,7 +127,7 @@ V.toolHandlers.plan = {
     if (mode === 'furnish') {
       if (!inside(x, y)) return false;
       const i = featAt(x, y);
-      if (i >= 0) { selFeat = i; const f = work.feats[i]; drag = { kind: 'feat', i, dx: x - f.x, dy: y - f.y, moved: false }; preview(); return true; }
+      if (i >= 0) { selFeat = i; const f = work.feats[i]; drag = { kind: 'feat', i, dx: x - f.x, dy: y - f.y, moved: false }; preview(); return true; }   // (it's lifted once it moves)
       if (featKind.startsWith('art:')) {   // a picture from the art library: placed as a prop on the map (a token), not drawn into the plan
         const a = (V.artLibraryList ? V.artLibraryList() : []).find(q => q.id === featKind.slice(4));
         if (a) { const g = V.grid(); V.placeArt(a, (g.ox || 0) + (x + 0.5) * g.size, (g.oy || 0) + (y + 0.5) * g.size); }
@@ -121,7 +144,7 @@ V.toolHandlers.plan = {
     const [x, y] = cellAt(p);
     if (drag.kind === 'room') { drag.b = [x, y]; preview(); }
     else if (drag.kind === 'paint') { if (paint(x, y, drag.v)) changed(false); }
-    else if (drag.kind === 'feat') { const f = work.feats[drag.i]; const nx = Math.max(0, x - drag.dx), ny = Math.max(0, y - drag.dy); if (nx !== f.x || ny !== f.y) { f.x = nx; f.y = ny; drag.moved = true; changed(false); preview(); } }
+    else if (drag.kind === 'feat') { const f = work.feats[drag.i]; const nx = Math.max(0, x - drag.dx), ny = Math.max(0, y - drag.dy); if (nx !== f.x || ny !== f.y) { if (!drag.moved) ghostStart(drag.i); f.x = nx; f.y = ny; drag.moved = true; ghostAt(f); preview(); } }
   },
   up() {
     const d = drag; drag = null; if (!d || !work) return;
@@ -130,6 +153,7 @@ V.toolHandlers.plan = {
       for (let yy = Math.max(0, y0); yy <= Math.min(work.rows - 1, y1); yy++) for (let xx = Math.max(0, x0); xx <= Math.min(work.cols - 1, x1); xx++) work.grid[yy * work.cols + xx] = d.erase ? Plan.ROCK : paintMat;
       V.hud(); changed(true); preview(); return;
     }
+    if (d.kind === 'feat' && d.moved) ghostEnd();
     if (d.kind === 'paint' || (d.kind === 'feat' && d.moved)) changed(true);
     preview();
   },
@@ -374,7 +398,7 @@ function mDraw() {
   if (!mSelG) { mSelG = new PIXI.Graphics(); L.over.addChildAt(mSelG, 0); }
   mSelG.clear();
   const f = work && mSel >= 0 ? work.feats[mSel] : null;
-  if (f && V.mapEdit.on()) {
+  if (f && planEdit.on()) {
     const g = V.grid(), c = g.size, fw = f.r % 2 ? f.h : f.w, fh = f.r % 2 ? f.w : f.h, lw = Math.max(2, 2 / V.stage.scale());
     mSelG.lineStyle({ width: lw * 2.5, color: 0x000000, alpha: 0.35 }).drawRoundedRect((g.ox || 0) + f.x * c, (g.oy || 0) + f.y * c, fw * c, fh * c, c * 0.08);
     mSelG.lineStyle({ width: lw, color: 0x9fc27a, alpha: 1 }).beginFill(0x9fc27a, 0.12).drawRoundedRect((g.ox || 0) + f.x * c, (g.oy || 0) + f.y * c, fw * c, fh * c, c * 0.08).endFill();
@@ -383,21 +407,38 @@ function mDraw() {
 }
 function mBarDraw(f) {
   if (!mBar) { mBar = h('div', { id: 'mapSelBar', class: 'gm' }); $('#app').append(mBar); }
-  const on_ = V.mapEdit.on();
+  const on_ = planEdit.on();
   mBar.hidden = !on_;
   if (!on_) return;
   const btn = (label, title, fn, cls) => h('button', { class: cls || null, title, onclick: fn }, label);
   mBar.replaceChildren(...(f ? [
     h('b', null, featName(f.k)),
-    btn('↻ Turn', 'Turn it (R)', () => V.mapEdit.key({ key: 'r' })),
-    btn('⧉ Copy', 'A copy beside it (D)', () => V.mapEdit.key({ key: 'd' })),
-    btn('✕ Remove', 'Take it away (Delete)', () => V.mapEdit.key({ key: 'Delete' }), 'danger')
+    Plan.CONTAINERS[f.k] ? btn('⛁ Make it a container', 'Players can open it and take what’s inside (fill it by hand, or from a loot table, in its settings)', () => makeContainer(mSel), 'primary') : null,
+    btn('↻ Turn', 'Turn it (R)', () => planEdit.key({ key: 'r' })),
+    btn('⧉ Copy', 'A copy beside it (D)', () => planEdit.key({ key: 'd' })),
+    btn('✕ Remove', 'Take it away (Delete)', () => planEdit.key({ key: 'Delete' }), 'danger')
   ] : [
     h('span', { class: 'muted' }, 'Drag the map’s furniture to move it'),
     btn('+ Furniture', 'Put new pieces down (the room planner’s Furnish)', () => { mode = 'furnish'; V.setTool('plan'); })
   ]));
 }
-V.mapEdit = {
+// a chest painted into the map, lifted off it as a container: a prop where it stood, opened by the players
+async function makeContainer(i) {
+  const f = work && work.feats[i], C = f && Plan.CONTAINERS[f.k]; if (!C) return;
+  const g = V.grid(), c = g.size, fw = f.r % 2 ? f.h : f.w, fh = f.r % 2 ? f.w : f.h;
+  const tok = { name: C[0], img: C[3], prop: true, w: C[1], h: C[2], size: 1, x: (g.ox || 0) + (f.x + fw / 2) * c, y: (g.oy || 0) + (f.y + fh / 2) * c, rot: (f.r || 0) * 90,
+    layer: 'tokens', nameShown: false, ring: false, snap: false, container: { items: [], table: null, rolled: false, locked: false } };
+  work.feats.splice(i, 1); mSel = -1;
+  const packed = Plan.pack(work), base = workBase; workKey = JSON.stringify(packed); workBase = packed; pending++;
+  try {
+    const r = await V.op({ t: 'batch', ops: [{ t: 'scene.update', id: state.scene.id, patch: { plan: packed }, base: base || undefined }, { t: 'token.create', scene: state.scene.id, token: tok }] });
+    const id = r && r.op && r.op.ops && (r.op.ops.find(o => o.token) || {}).token; pending--;
+    changed(false); mDraw();
+    V.toast(`The ${C[0].toLowerCase()} is a container now: right-click it to fill it (or pick a loot table in its settings)`);
+    if (id && id.id && V.openTokenPanel) setTimeout(() => V.openTokenPanel(id.id), 300);
+  } catch (e) { pending--; work = null; ensureWork(); mDraw(); }
+}
+const planEdit = {
   on: () => V.isGM() && state.layer === 'map' && state.tool === 'select' && !!scenePlan() && !(state.scene && state.scene.meta.kind === 'world'),
   down(p) {
     if (!ensureWork()) return false;
@@ -412,9 +453,9 @@ V.mapEdit = {
     const [x, y] = cellAt(p), f = work.feats[mDrag.i]; if (!f) return;
     const fw = f.r % 2 ? f.h : f.w, fh = f.r % 2 ? f.w : f.h;
     const nx = Math.max(0, Math.min(work.cols - fw, x - mDrag.dx)), ny = Math.max(0, Math.min(work.rows - fh, y - mDrag.dy));
-    if (nx !== f.x || ny !== f.y) { f.x = nx; f.y = ny; mDrag.moved = true; changed(false); mDraw(); }
+    if (nx !== f.x || ny !== f.y) { if (!mDrag.moved) ghostStart(mDrag.i); f.x = nx; f.y = ny; mDrag.moved = true; ghostAt(f); mDraw(); }
   },
-  up() { const d = mDrag; mDrag = null; if (d && d.moved) changed(true); mDraw(); },
+  up() { const d = mDrag; mDrag = null; if (d && d.moved) { ghostEnd(); changed(true); } mDraw(); },
   hover(p) {
     if (!work && !ensureWork()) return;
     const [x, y] = cellAt(p); V.stage.app.view.style.cursor = inside(x, y) && featAt(x, y) >= 0 ? 'grab' : 'default';
@@ -429,9 +470,19 @@ V.mapEdit = {
     return false;
   }
 };
+// the map layer's editing, as stage.js sees it: an isometric map's pieces (iso.js gives V.isoEdit), else a top-down map's
+const editNow = () => (V.isoEdit && V.isoEdit.on()) ? V.isoEdit : planEdit.on() ? planEdit : null;
+V.mapEdit = {
+  on: () => !!editNow(),
+  down: (p, e) => { const x = editNow(); return x ? x.down(p, e) : false; },
+  move: (p, e, d) => { const x = editNow(); if (x) x.move(p, e, d); },
+  up: (p, e) => { const x = editNow(); if (x) x.up(p, e); },
+  hover: p => { const x = editNow(); if (x) x.hover(p); },
+  key: e => { const x = editNow(); return x ? x.key(e) : false; }
+};
 V.on('scene', () => { mSel = -1; mDrag = null; if (mSelG) mSelG.clear(); if (mBar) mBarDraw(null); });
 V.on('layer', () => { mSel = -1; mDraw(); });
-V.on('tool', () => { if (!V.mapEdit.on()) mSel = -1; if (mBar || V.mapEdit.on()) mDraw(); });
+V.on('tool', () => { if (!planEdit.on()) mSel = -1; if (mBar || planEdit.on()) mDraw(); });
 on('tool', t => { if (t === 'plan') { ensureWork(); preview(); } else if (V.stage && V.stage.L) V.stage.L.draw.clear(); });
 })();
 

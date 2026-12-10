@@ -28,6 +28,7 @@
 
   async function build(sheet) {
     built = true;
+    document.body.dataset.sheet = sheet; applyTone();
     try {
       const base = `/table/sheets/${sheet}/`;
       const [html, css, us, tr] = await Promise.all([
@@ -50,6 +51,13 @@
   }
   function open() { V.send({ t: 'charOpen', char: chid }).catch(e => $('#sheet').replaceChildren(h('p', { class: 'err', style: 'padding:20px' }, e.message))); }
 
+  // the level-up wizard and the skill tree live in the table's window: a popped-out sheet asks it to open them
+  V.on('charState', c => {
+    if (c.id !== chid || embed || !window.opener || !c.canEdit) return;
+    const ask = t => () => { try { window.opener.postMessage({ t, ch: chid }, location.origin); } catch (e) { V.toast('Open it from the table', true); } };
+    $('#levelBtn').hidden = false; $('#levelBtn').onclick = ask('levelUp');
+    $('#treeBtn').hidden = false; $('#treeBtn').onclick = ask('skillTree');
+  });
   if (embed) {
     $('#popout').hidden = false;
     $('#popout').onclick = () => {
@@ -60,13 +68,29 @@
   }
   window.addEventListener('message', e => {
     if (e.origin === location.origin && e.data && e.data.t === 'runButton' && built) RS.runButton(e.data.ref);
-    if (e.origin === location.origin && e.data && e.data.t === 'night') applyNight();
+    if (e.origin === location.origin && e.data && e.data.t === 'night') applyTone();
+    if (e.origin === location.origin && e.data && e.data.t === 'toggleTone') toggleTone();
   });
-  // night mode: remembered in this browser; the table's ☾ button and this one share it
-  const night = () => { let v = null; try { v = localStorage.getItem('vtt-sheet-night'); } catch (e) { /* blocked */ } return v == null ? matchMedia('(prefers-color-scheme: dark)').matches : v === '1'; };
-  const applyNight = () => document.body.classList.toggle('night', night());
-  applyNight();
-  window.addEventListener('storage', e => { if (e.key === 'vtt-sheet-night') applyNight(); });
-  $('#nightBtn').onclick = () => { try { localStorage.setItem('vtt-sheet-night', night() ? '0' : '1'); } catch (e) { /* blocked */ } applyNight(); };
+  // The 5e sheets wear the site's colours (sheets/theme.css), or "paper": a light sheet whatever the theme. Other sheets
+  // have night mode (the page turned negative). Each remembered in this browser; the table's button and this one share it.
+  const themed = () => /^dnd5e/.test(document.body.dataset.sheet || '');
+  const flag = (k, def) => { let v = null; try { v = localStorage.getItem(k); } catch (e) { /* blocked */ } return v == null ? def : v === '1'; };
+  const night = () => flag('vtt-sheet-night', matchMedia('(prefers-color-scheme: dark)').matches);
+  const paper = () => flag('vtt-sheet-paper', false);
+  function applyTone() {
+    document.body.classList.toggle('night', !themed() && night());
+    document.body.classList.toggle('paper', themed() && paper());
+    const b = $('#nightBtn');
+    if (themed()) { b.textContent = '◐'; b.title = paper() ? 'Back to the theme’s colours' : 'A light sheet, like paper'; }
+    else { b.textContent = '☾'; b.title = 'Night mode on or off'; }
+  }
+  function toggleTone() {
+    const [k, v] = themed() ? ['vtt-sheet-paper', paper()] : ['vtt-sheet-night', night()];
+    try { localStorage.setItem(k, v ? '0' : '1'); } catch (e) { /* blocked */ }
+    applyTone();
+  }
+  applyTone();
+  window.addEventListener('storage', e => { if (e.key === 'vtt-sheet-night' || e.key === 'vtt-sheet-paper') applyTone(); });
+  $('#nightBtn').onclick = toggleTone;
   V.connect(cid, null, { lite: true });
 })();

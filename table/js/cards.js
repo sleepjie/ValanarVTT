@@ -235,7 +235,8 @@ V.itemMsgEl = function (m) {
       h('div', { class: 'cctype' }, [it.type, RARITY[it.rarity]].filter(Boolean).join(' · ')),
       (() => { const d = h('div', { class: 'cctext' }); d.innerHTML = mdHTML(it.text || ''); return d; })()));
   return h('div', { class: 'msg itemmsg' + (m.gmOnly ? ' private' : ''), style: `--c:${m.color || '#c9a45c'}` },
-    h('div', { class: 'who' }, m.from, m.gmOnly ? h('span', { class: 'tag' }, 'GM only') : null), mini);
+    h('div', { class: 'who' }, m.from, m.gmOnly ? h('span', { class: 'tag' }, 'GM only') : null),
+    m.note ? h('div', { class: 'itemnote' }, m.note) : null, mini);   // (a note with it: "Bought at The Gilded Anvil for 4 gp")
 };
 
 // ───────── the Items tab: folders by kind (Weapons › Martial Melee…), search, a rarity filter ─────────
@@ -303,7 +304,8 @@ function renderItems() {
   draw();
   box.replaceChildren(
     h('div', { class: 'ihead' }, search, gm ? V.ib('newcard', 'New', { class: 'btn sm primary', title: 'A new item card', onclick: () => V.editItem({}) }) : null,
-      gm ? V.ib('import', null, { class: 'btn sm', title: 'Bring in items from other books (5etools files), or a file of cards for this campaign', onclick: () => V.compendiumImport('items') }) : null),
+      gm ? V.ib('import', null, { class: 'btn sm', title: 'Bring in items from other books (5etools files), or a file of cards for this campaign', onclick: () => V.compendiumImport('items') }) : null,
+      gm && V.openLootTables ? V.ib('dice', null, { class: 'btn sm', title: 'Loot tables: what chests, barrels and the like are filled with', onclick: () => V.openLootTables() }) : null),
     h('div', { class: 'row', style: 'margin:6px 0' }, rar, count),
     tree,
     h('p', { class: 'muted small icredit', title: srd.credit }, 'Items from the SRD 5.1 by Wizards of the Coast, CC-BY-4.0' + (extra.length ? `, plus ${extra.length} brought in` : '') + '. Pictures from game-icons.net, CC BY 3.0.'));

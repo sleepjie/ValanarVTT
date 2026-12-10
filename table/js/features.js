@@ -22,9 +22,19 @@ V.editionOf = x => {
 V.fitsEdition = (x, ed) => { const e = V.editionOf(x); return !e || !ed || e === ed; };
 V.hasEdition2024 = () => extra.some(f => f.kind === 'class' && V.editionOf(f) === '2024');
 V.edition = () => { const e = state.camp && state.camp.edition; return e === '2014' || e === '2024' ? e : V.hasEdition2024() ? '2024' : '2014'; };
-// the SRD's subclasses are "Champion (Martial Archetype)", 5etools' just "Champion"; "Life" is "Life Domain"
+// the SRD's subclasses are "Champion (Martial Archetype)", 5etools' just "Champion"; "Life" is "Life Domain"; the
+// book's "Oath of Devotion" is the SRD's "Devotion (Sacred Oath)". A subclass by its own words, without the ones its
+// kind all share (oath, path, school…): the same subclass when one name's words are all in the other's ("Light" isn't
+// "Twilight", nor "Oath of Devotion" the "Oath of the Ancients")
 const subBase = s => String(s || '').replace(/\s*\(.*\)$/, '').toLowerCase();
-const sameSub = (a, b) => { a = subBase(a); b = subBase(b); return a === b || (!!a && !!b && (a.includes(b) || b.includes(a))); };
+const SUB_SHARED = new Set(['the', 'of', 'path', 'college', 'circle', 'school', 'way', 'oath', 'domain', 'archetype', 'tradition', 'patron', 'bloodline', 'subclass']);
+const subWords = s => (subBase(s).match(/[a-z]+/g) || []).filter(w => !SUB_SHARED.has(w));
+const sameSub = (a, b) => {
+  const x = subWords(a), y = subWords(b);
+  if (!x.length || !y.length) return !!subBase(a) && subBase(a) === subBase(b);
+  return x.every(w => y.includes(w)) || y.every(w => x.includes(w));
+};
+V.sameSubclass = sameSub;
 const short = f => (f.name.includes(': ') ? f.name.slice(f.name.indexOf(': ') + 2) : f.name).toLowerCase();
 function mergeFeatures(ed) {
   const extraEd = extra.filter(f => V.fitsEdition(f, ed));
@@ -39,6 +49,11 @@ function mergeFeatures(ed) {
   const extraU = [...seen.values()];
   const idx = new Map(); for (const f of extraU) { const k = f.kind + '|' + (f.cls || '') + '|' + short(f); if (!idx.has(k)) idx.set(k, []); idx.get(k).push(f); }
   const subs = new Map(); for (const f of extraU) if (f.sub) { if (!subs.has(f.cls)) subs.set(f.cls, new Set()); subs.get(f.cls).add(f.sub); }
+  // the 2014 Player's Handbook brought in whole: every class and race of the SRD's is in it, so the SRD's own cards
+  // for those step aside (its "Spellcasting: Bard" would sit beside the book's "Spellcasting" otherwise)
+  const phb = f => /^PHB$/i.test(String(f.source || '').trim());
+  const phbClasses = new Set(extraU.filter(f => f.kind === 'class' && !f.sub && !f.parent && phb(f)).map(f => f.cls));
+  const phbRaces = new Set(extraU.filter(f => f.kind === 'race' && phb(f)).flatMap(f => f.races || []));
   const kept = [];
   for (const s of srd.features) {
     const twins = idx.get(s.kind + '|' + (s.cls || '') + '|' + short(s)) || [];
@@ -46,11 +61,12 @@ function mergeFeatures(ed) {
       // a trait several races share (Darkvision): only the races the book has replaced lose the SRD's copy
       const covered = new Set(twins.flatMap(f => f.races || []));
       for (const f of twins) if (!f.gi && s.gi) f.gi = s.gi;
-      const left = (s.races || []).filter(r => !covered.has(r));
+      const left = (s.races || []).filter(r => !covered.has(r) && !phbRaces.has(r));
       if (left.length < (s.races || []).length) { if (left.length && srdToo) kept.push(Object.assign({}, s, { races: left })); continue; }
     }
     const twin = s.kind === 'race' ? null : twins.find(f => s.kind === 'class' ? sameSub(f.sub, s.sub) && (!!f.sub === !!s.sub) : true);
     if (twin) { if (!twin.gi && s.gi) twin.gi = s.gi; continue; }
+    if (s.kind === 'class' && phbClasses.has(s.cls)) continue;
     if (!srdToo) continue;
     // an SRD subclass feature the book's copy didn't match: under the book's name for that subclass all the same
     const sub = s.sub && [...(subs.get(s.cls) || [])].find(x => sameSub(x, s.sub));
@@ -302,14 +318,93 @@ V.featuresFor = function (a, ed) {
   for (const f of data.features) {
     if (f.kind === 'class') {
       const c = classes.find(x => x.cls === f.cls); if (!c || f.level > c.level) continue;
-      if (f.sub && !(sub && sub.split(/[\s(),]+/).some(w => w.length > 3 && f.sub.toLowerCase().includes(w)))) continue;
+      if (f.sub && !(sub && sub.split(/\s*[,/;&]\s*/).some(s => s && sameSub(s, f.sub)))) continue;
       if (f.parent) continue;   // a choice (a fighting style, an invocation): the sheet says which, not us
       out.push(Object.assign({ lv: c.level }, f));
     } else if (f.kind === 'race' && race && !f.parent && (f.races || []).some(r => raceHas(race, r))) out.push(f);
   }
-  // one Darkvision, even when the race and the subrace both give it
-  const names = new Set();
-  return out.filter(f => f.kind !== 'race' || (names.has(f.name.toLowerCase()) ? false : names.add(f.name.toLowerCase())));
+  // one Darkvision, even when the race and the subrace both give it: the more particular one's (the Variant Human's
+  // Ability Score Increase is instead of the human's)
+  const spec = f => Math.max(0, ...(f.races || []).filter(r => raceHas(race, r)).map(r => r.length));
+  const names = new Set(), keep = new Set();
+  for (const f of out.filter(f => f.kind === 'race').sort((x, y) => spec(y) - spec(x))) { const n = f.name.toLowerCase(); if (!names.has(n)) { names.add(n); keep.add(f); } }
+  return out.filter(f => f.kind !== 'race' || keep.has(f));
+};
+V.raceHas = (race, r) => raceHas(String(race || '').toLowerCase(), r);
+
+// ───────── features you choose from: a fighting style, maneuvers, invocations, metamagic ─────────
+// V.featureChoices(f, lv, ed) → { count, options: [{ name, text, id? }], intro } or null. The options are the
+// feature's own (the cards that hang off it: "Fighting Style: Archery"), else read from its text ("Choose one of the
+// following options." and the options under it, each a name on its own line, or "Name. What it does").
+const WORDS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, a: 1, an: 1 };
+const nWord = w => WORDS[String(w).toLowerCase()] || parseInt(w, 10) || 0;
+// how many at a level, where the class's table says (the rest read their text)
+const SCALE = { 'eldritch invocations': [[2, 2], [5, 3], [7, 4], [9, 5], [12, 6], [15, 7], [18, 8]], metamagic: [[3, 2], [10, 3], [17, 4]],
+  'combat superiority': [[3, 3], [7, 5], [10, 7], [15, 9]], maneuvers: [[3, 3], [7, 5], [10, 7], [15, 9]],
+  'disciple of the elements': [[3, 2], [6, 3], [11, 4], [17, 5]] };   // (Elemental Attunement and one other at 3rd, then one more at 6th, 11th, 17th)
+const ordNum = s => parseInt(s, 10);
+function choiceCount(f, lv) {
+  const key = f.name.toLowerCase().replace(/\s*\(.*\)$/, '');
+  if (SCALE[key]) { let n = 0; for (const [l, c] of SCALE[key]) if (lv >= l) n = c; return n; }
+  const t = String(f.text || '');
+  const m = /\b(?:choose|select|pick)\s+(one|two|three|four|five|\d+)\b/i.exec(t) || /\b(?:learn|gain)\s+(one|two|three|four|five|\d+)\s+(?:[\w-]+\s+){0,3}(?:of the following|of your choice|options?)/i.exec(t)
+    || /\b(?:learn|gain)\s+(one|two|three|four|five|\d+)\s+(?:maneuvers|invocations|metamagic options|options)\b/i.exec(t);
+  if (!m) return 0;
+  let n = nWord(m[1]);
+  // "…two additional maneuvers of your choice at 7th, 10th, and 15th level"
+  const more = /\b(one|two|three|\d+)\s+additional\s+[\w -]{0,40}?\s+at\s+((?:\d+(?:st|nd|rd|th)[,\s]*(?:and\s+)?)+)level/i.exec(t);
+  if (more) { const each = nWord(more[1]); for (const x of more[2].match(/\d+/g) || []) if (lv >= ordNum(x)) n += each; }
+  return n;
+}
+const optLevel = t => { const m = /prerequisite[s]?:?\s*(\d+)(?:st|nd|rd|th)\s+level/i.exec(String(t || '')); return m ? +m[1] : 0; };
+function readOptions(f, others) {   // options written in a feature's own text, after its "choose…" sentence
+  const t = String(f.text || '').replace(/\r/g, '');
+  const at = t.search(/\b(?:choose|select|pick|learn|gain)\s+(?:one|two|three|four|five|\d+)\b[^.\n]*[.:]/i); if (at < 0) return null;
+  const head = t.slice(0, at), cut = t.indexOf('\n', at), rest = cut < 0 ? '' : t.slice(cut + 1);
+  const intro = (head + t.slice(at, cut < 0 ? t.length : cut)).trim();
+  const lines = rest.split('\n').map(x => x.trim()).filter(Boolean), out = [];
+  const stop = new Set(others.map(x => x.name.toLowerCase()));
+  const title = x => x.length <= 48 && /^[A-Z][\w'’()\- ,]*$/.test(x) && !/[.:]$/.test(x) && x.split(/\s+/).length <= 7;
+  for (let i = 0; i < lines.length; i++) {
+    const L = lines[i].replace(/^[*_#\s-]+|[*_]+$/g, '').replace(/\*\*/g, '');
+    let name = null, text = '';
+    const inl = /^([A-Z][\w'’()\- ]{1,44}?)[.:]\s+(.+)$/.exec(L);
+    if (inl && inl[1].split(/\s+/).length <= 6) { name = inl[1]; text = inl[2]; }
+    else if (title(L) && i + 1 < lines.length && !title(lines[i + 1].replace(/^[*_#\s-]+/, ''))) { name = L; text = lines[++i]; while (i + 1 < lines.length && !title(lines[i + 1].replace(/^[*_#\s-]+/, '')) && !/^([A-Z][\w'’()\- ]{1,44}?)[.:]\s/.test(lines[i + 1])) text += '\n' + lines[++i]; }
+    else if (out.length) { out[out.length - 1].text += '\n' + L; continue; } else continue;
+    if (stop.has(name.toLowerCase())) break;   // the next feature (not an option of this one)
+    out.push({ name: name.trim(), text: text.trim() });
+  }
+  return out.length >= 2 ? { intro, options: out } : null;
+}
+V.featureChoices = function (f, lv, ed) {
+  if (!f || f.parent) return null;
+  lv = lv || f.lv || f.level || 1;
+  const data = dataFor(ed), all = data ? data.features : [];
+  const n = f.name.toLowerCase(), sing = n.replace(/s$/, '');
+  let kids = all.filter(x => x !== f && (x.cls || null) === (f.cls || null) && (!f.sub || !x.sub || x.sub === f.sub)
+    && ((x.parent && x.parent.toLowerCase() === n) || x.name.toLowerCase().startsWith(n + ':') || x.name.toLowerCase().startsWith(sing + ':')));
+  kids = kids.filter(x => !(x.sub && x.name === x.sub));   // (a subclass's description: the subclass is picked on its own)
+  const seen = new Set(); kids = kids.filter(x => !seen.has(x.name) && seen.add(x.name)).filter(x => optLevel(x.text) <= lv);
+  if (!kids.length && /^(spellcasting|pact magic)\b/i.test(f.name)) return null;   // (its spells are picked on their own)
+  let count = choiceCount(f, lv);
+  if (kids.length) {
+    if (!count) count = /fighting style|hunter's prey|defensive tactics|multiattack|superior hunter|pact boon|draconic ancestry|circle of the land|circle spells|totem|aspect of the beast|dragon ancestor/i.test(f.name) ? 1 : 0;
+    if (!count) return null;
+    const intro = String(f.text || '').split(/\n/)[0];
+    return { count: Math.min(count, kids.length), intro, options: kids.map(x => ({ id: x.id, name: x.name.replace(/^[^:]+:\s*/, ''), text: x.text, card: x })) };
+  }
+  if (!count) return null;
+  const read = readOptions(f, all.filter(x => x.cls === f.cls && x !== f));
+  return read ? { count: Math.min(count, read.options.length), intro: read.intro, options: read.options } : null;
+};
+// a feature with its choices made: the feature itself (just its opening words) and each option picked as its own card
+V.featureWithChoices = function (f, picks, ch) {
+  ch = ch || V.featureChoices(f);
+  if (!ch || !picks || !picks.length) return [f];
+  const chosen = ch.options.filter(o => picks.includes(o.name));
+  return [Object.assign({}, f, { text: (ch.intro || '').trim() + (chosen.length ? '\n\nChosen: ' + chosen.map(o => o.name).join(', ') + '.' : '') })]
+    .concat(chosen.map(o => Object.assign({}, o.card || {}, { name: `${V.featureShortName ? V.featureShortName(f) : f.name}: ${o.name}`, text: o.text, kind: f.kind, cls: f.cls, level: f.level, sub: f.sub, option: f.name })));   // (named in full: “Fighting Style: Defense”)
 };
 
 // ───────── the Features side of the Spells tab ─────────
@@ -380,7 +475,8 @@ V.renderFeatures = function (box, head) {
   const cls = filt.kind === 'class' ? h('select', { class: 'irar', onchange: e => { filt.cls = e.target.value; keep(); V.renderSpellsTab(); } },
     h('option', { value: '' }, 'Every class'), ...CLASSES.map(c => h('option', { value: c, selected: filt.cls === c || null }, c))) : null;
   box.replaceChildren(head, h('div', { class: 'ihead' }, search,
-      V.isGM() && V.compendiumImport ? V.ib('import', null, { class: 'btn sm', title: 'Bring in class features, subclasses, races, feats and invocations from other books (5etools files)', onclick: () => V.compendiumImport('features') }) : null),
+      V.isGM() && V.compendiumImport ? V.ib('import', null, { class: 'btn sm', title: 'Bring in class features, subclasses, races, feats and invocations from other books (5etools files)', onclick: () => V.compendiumImport('features') }) : null,
+      V.treesButton && (V.isGM() || (state.camp.trees || []).length) ? V.treesButton() : null),
     h('div', { class: 'row', style: 'margin:6px 0;gap:6px;flex-wrap:wrap' }, kind, cls), list,
     h('p', { class: 'muted small icredit', title: data.credit }, 'SRD 5.1 features by Wizards of the Coast, CC-BY-4.0' + (extra.length ? `, plus ${extra.length} brought in` : '') + '. Pictures from game-icons.net, CC BY 3.0.'));
 };

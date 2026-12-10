@@ -18,6 +18,7 @@ const gs = () => V.grid().size || 100;
 V.initStage = function () {
   app = new PIXI.Application({ resizeTo: stageEl, background: 0x0b0d10, antialias: true, autoDensity: true, resolution: Math.min(2, window.devicePixelRatio || 1) });
   stageEl.append(app.view);
+  if (window.ValanarCursor) ValanarCursor.hook(app.view);   // (the pointer each person picks, theme.js: over the board too)
   world = new PIXI.Container();
   app.stage.addChild(world);
   L.bg = new PIXI.Container();
@@ -77,7 +78,7 @@ V.initStage = function () {
     const g = two(ev), s1 = V.clamp(pinch.s * g.d / pinch.d, 0.03, 10);
     const wx = (pinch.cx - pinch.wx) / pinch.s, wy = (pinch.cy - pinch.wy) / pinch.s;   // the point that was under the fingers stays under them
     world.scale.set(s1); world.position.set(g.cx - wx * s1, g.cy - wy * s1);
-    onZoom();
+    clampView(); onZoom();
   }, { passive: false });
   app.view.addEventListener('touchend', ev => { if (pinch && ev.touches.length < 2) { pinch = null; drag = null; saveCam(); } });
   app.view.addEventListener('dblclick', onDbl);
@@ -106,27 +107,64 @@ const camKey = () => state.scene && 'vtt-cam-' + state.scene.id;
 let camSaveT = 0;
 function saveCam() { clearTimeout(camSaveT); camSaveT = setTimeout(() => { if (camKey()) V.store.set(camKey(), { x: world.x, y: world.y, s: S() }); }, 300); }
 V.fit = function () {
-  const { w, h } = V.sceneSize();
-  const s = Math.min(app.screen.width / w, app.screen.height / h) * 0.94;
+  const b = viewBounds(), { w, h } = V.sceneSize();
+  const [x0, y0, bw, bh] = b ? [b[0], b[1], b[2] - b[0], b[3] - b[1]] : [0, 0, w, h];   // (a player: what they've seen)
+  const s = Math.min(app.screen.width / bw, app.screen.height / bh) * 0.94;
   world.scale.set(s);
-  world.position.set((app.screen.width - w * s) / 2, (app.screen.height - h * s) / 2);
-  saveCam(); onZoom();
+  world.position.set((app.screen.width - bw * s) / 2 - x0 * s, (app.screen.height - bh * s) / 2 - y0 * s);
+  clampView(); saveCam(); onZoom();
 };
 function zoomAt(sx, sy, f) {
   const s0 = S(), s1 = V.clamp(s0 * f, 0.03, 10);
   const wx = (sx - world.x) / s0, wy = (sy - world.y) / s0;
   world.scale.set(s1);
   world.position.set(sx - wx * s1, sy - wy * s1);
-  saveCam(); onZoom();
+  clampView(); saveCam(); onZoom();
 }
+// ───── a player's view keeps to what they've seen ─────
+// On a scene with fog of war or token sight, a player can't zoom out or scroll much past what they've seen (the fog
+// the GM has lifted, what their tokens have explored, and a little round it), so a small room doesn't give away how
+// big the rest of the map is. The GM, and scenes set to let them look (Scene settings), aren't held.
+function viewBounds() {
+  const s = state.scene;
+  if (!s || !s.meta || V.isGM() || s.meta.kind === 'world' || s.meta.bounds === 'off' || !(s.meta.fog || s.meta.vision)) return null;
+  let b = null; const add = (x0, y0, x1, y1) => { if (!(x1 > x0 && y1 > y0)) return; if (!b) b = [x0, y0, x1, y1]; else { b[0] = Math.min(b[0], x0); b[1] = Math.min(b[1], y0); b[2] = Math.max(b[2], x1); b[3] = Math.max(b[3], y1); } };
+  if (s.meta.fog) for (const f of s.fog || []) {
+    if (f.mode !== 'reveal') continue;
+    if (f.k === 'rect') add(f.x, f.y, f.x + f.w, f.y + f.h);
+    else if (f.k === 'circle') add(f.x - f.r, f.y - f.r, f.x + f.r, f.y + f.r);
+    else if (f.pts) { let a = 1e9, c = 1e9, e = -1e9, g = -1e9; for (let i = 0; i < f.pts.length; i += 2) { a = Math.min(a, f.pts[i]); e = Math.max(e, f.pts[i]); c = Math.min(c, f.pts[i + 1]); g = Math.max(g, f.pts[i + 1]); } add(a, c, e, g); }
+  }
+  if (s.meta.vision && V.exploredBox) { const e = V.exploredBox(); if (e) add(e[0], e[1], e[2], e[3]); }
+  const G = gs(), me = state.me && state.me.id;
+  for (const t of s.tokens.values()) if (me && (t.owners || []).includes(me)) add(t.x - G * 3, t.y - G * 3, t.x + G * 3, t.y + G * 3);
+  if (!b) return null;
+  const m = Math.max(G * 4, Math.max(b[2] - b[0], b[3] - b[1]) * 0.25);   // a little round it
+  return [b[0] - m, b[1] - m, b[2] + m, b[3] + m];
+}
+function clampView() {
+  const b = viewBounds(); if (!b) return;
+  const sw = app.screen.width, sh = app.screen.height, bw = b[2] - b[0], bh = b[3] - b[1];
+  const minS = Math.min(sw / bw, sh / bh);
+  if (S() < minS) {   // zoomed out too far: back in, about the middle of the screen
+    const s0 = S(), wx = (sw / 2 - world.x) / s0, wy = (sh / 2 - world.y) / s0;
+    world.scale.set(minS); world.position.set(sw / 2 - wx * minS, sh / 2 - wy * minS);
+  }
+  const s = S(), vw = sw / s, vh = sh / s;
+  let vx = -world.x / s, vy = -world.y / s;
+  vx = vw >= bw ? b[0] + (bw - vw) / 2 : V.clamp(vx, b[0], b[2] - vw);
+  vy = vh >= bh ? b[1] + (bh - vh) / 2 : V.clamp(vy, b[1], b[3] - vh);
+  world.position.set(-vx * s, -vy * s);
+}
+V.clampView = () => { if (app && world) { clampView(); onZoom(); } };
 V.centreOn = function (x, y, animate) {
   const tx = app.screen.width / 2 - x * S(), ty = app.screen.height / 2 - y * S();
-  if (!animate) { world.position.set(tx, ty); saveCam(); return; }
+  if (!animate) { world.position.set(tx, ty); clampView(); saveCam(); return; }
   const fx = world.x, fy = world.y, t0 = performance.now();
   const step = () => {
     const k = Math.min(1, (performance.now() - t0) / 450), e = 1 - Math.pow(1 - k, 3);
     world.position.set(fx + (tx - fx) * e, fy + (ty - fy) * e);
-    if (k < 1) requestAnimationFrame(step); else saveCam();
+    if (k < 1) requestAnimationFrame(step); else { clampView(); saveCam(); }
   };
   requestAnimationFrame(step);
 };
@@ -158,7 +196,7 @@ V.renderScene = function () {
   if (!s) return;
   renderBg(); renderGrid(); renderTemplates(); renderTokens(); renderFog(); renderDark();
   const cam = V.store.get(camKey(), null);
-  if (cam && cam.s) { world.scale.set(cam.s); world.position.set(cam.x, cam.y); onZoom(); } else V.fit();
+  if (cam && cam.s) { world.scale.set(cam.s); world.position.set(cam.x, cam.y); clampView(); onZoom(); } else V.fit();
 };
 on('scene', () => V.renderScene());
 on('sceneMeta', () => { renderBg(); renderGrid(); renderTemplates(); renderTokens(); renderFog(); renderDark(); });
@@ -169,7 +207,8 @@ on('me', () => { if (state.scene) V.renderScene(); });
 
 function renderBg() {
   const m = state.scene.meta, { w, h } = V.sceneSize();
-  L.bgRect.clear().beginFill(hexNum(m.bg || '#1b1d22')).drawRect(0, 0, w, h).endFill();
+  L.bgRect.clear().beginFill(hexNum(m.bg || '#000000')).drawRect(0, 0, w, h).endFill();
+  try { app.renderer.background.color = hexNum(m.bg || '#000000'); } catch (e) { /* (an older renderer) */ }   // round the map too: its edges don't show
   if (m.plan && V.planTexture) {   // a planned map (table/js/planner.js): drawn here, in ink
     const tex = V.planTexture(m.plan, V.grid());
     if (tex) { L.map.texture = tex; L.map.width = w; L.map.height = h; L.map.position.set(0, 0); } else L.map.texture = PIXI.Texture.EMPTY;   // (its textures still on their way: drawn when they come)
@@ -322,6 +361,20 @@ function renderTokens() {
 V.redrawTokens = renderTokens;
 // tokens show a ring unless the token says not to, or its scene turns rings off
 V.tokenRing = t => (t.ring === true || t.ring === false ? t.ring : t.item ? false : !(state.scene && state.scene.meta && state.scene.meta.rings === false));
+// the picture's size within the token: its own, else the scene's default (Scene settings › Tokens)
+V.tokenScale = t => t.scale || (state.scene && state.scene.meta && state.scene.meta.tokenScale) || 1;
+// a picture from shared/condicons.js as a white texture (tinted where it's used), drawn once
+const iconTexs = new Map();
+function iconTex(name) {
+  if (iconTexs.has(name)) return iconTexs.get(name);
+  const ps = window.COND_ICONS && window.COND_ICONS[name]; if (!ps) return null;
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const x = c.getContext('2d'); x.scale(128 / 512, 128 / 512); x.fillStyle = '#ffffff';
+  for (const d of ps) x.fill(new Path2D(d));
+  const t = PIXI.Texture.from(c); iconTexs.set(name, t); return t;
+}
+V.iconTex = iconTex;
+const lum = c => { const n = hexNum(c); return (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; };
 function textStyle(size, extra) {
   return Object.assign({ fontFamily: 'Palatino Linotype, Book Antiqua, Palatino, Georgia, serif', fontSize: size, fontWeight: '700', fill: 0xffffff, stroke: 0x000000, strokeThickness: Math.max(2, size / 5), lineJoin: 'round' }, extra || {});
 }
@@ -348,7 +401,7 @@ function drawToken(t) {
   const img = t.img || (t.item && V.itemArtURL ? V.itemArtURL(t.item) : null);
   const tex = img ? texCache.get(img) : null;
   const ready = tex && !tex.then && tex !== 'error';
-  const ringOn = V.tokenRing(t), zoom = t.scale || 1;
+  const ringOn = V.tokenRing(t), zoom = V.tokenScale(t);
   let body = new PIXI.Graphics(), top = r, bottom = r, half = r;   // how far the picture reaches above, below and sideways
   if (ready) tex.baseTexture.scaleMode = t.pixel ? PIXI.SCALE_MODES.NEAREST : PIXI.SCALE_MODES.LINEAR;
   if (ready && !ringOn) {
@@ -415,17 +468,32 @@ function drawToken(t) {
     n.on('pointerover', () => { hoverTok = t.id; nm.visible = true; });
     n.on('pointerout', () => { if (hoverTok === t.id) hoverTok = null; nm.visible = !!state.sel.has(t.id); });
   }
-  // conditions: small badges around the top-right
-  (t.conditions || []).slice(0, 8).forEach((cname, i) => {
-    const c = V.CONDITIONS.find(x => x[0] === cname) || [cname, cname.slice(0, 2), '#888888'];
-    const br = Math.max(5, d * 0.13), a = -Math.PI / 2 + 0.55 + i * 0.5;
+  // down: no hit points left (or marked dead): a skull over it, the token itself left as it is
+  const conds = t.conditions || [];
+  const down = conds.includes('Dead') || !!t.down || !!(t.hp && t.hp.max > 0 && t.hp.v <= 0);
+  if (down) {
+    const sk = new PIXI.Container(), k = Math.max(top, bottom, half, r);
+    sk.addChild(new PIXI.Graphics().beginFill(0x000000, 0.42).drawCircle(0, 0, Math.min(k, r * 1.05)).endFill());
+    const tx = iconTex('death-skull');
+    if (tx) { const sp = new PIXI.Sprite(tx); sp.anchor.set(0.5); sp.width = sp.height = d * 0.66; sp.tint = 0xf3ecdf; sp.alpha = 0.95; sk.addChild(sp); }
+    n.addChild(sk);
+  }
+  // conditions: small badges with pictures around the top-right
+  conds.filter(c => c !== 'Dead').slice(0, 8).forEach((cname, i) => {
+    const c = V.condOf(cname);
+    const br = Math.max(6, d * 0.14), a = -Math.PI / 2 + 0.55 + i * 0.5;
     const bx = Math.cos(a) * r, by = Math.sin(a) * r;
-    const b = new PIXI.Graphics().lineStyle(Math.max(1, br * 0.15), 0x000000, 0.8).beginFill(hexNum(c[2])).drawCircle(bx, by, br).endFill();
-    const tx = new PIXI.Text(c[1], textStyle(br * 1.05, { strokeThickness: 0, fill: 0x111111, fontFamily: 'Segoe UI, system-ui, sans-serif' }));
-    tx.anchor.set(0.5); tx.position.set(bx, by); tx.resolution = 3;
-    n.addChild(b, tx);
+    const b = new PIXI.Graphics().lineStyle(Math.max(1, br * 0.14), 0x000000, 0.85).beginFill(hexNum(c[2])).drawCircle(bx, by, br).endFill();
+    n.addChild(b);
+    const tx = c[3] && iconTex(c[3]);
+    if (tx) {
+      const sp = new PIXI.Sprite(tx); sp.anchor.set(0.5); sp.position.set(bx, by); sp.width = sp.height = br * 1.45;
+      sp.tint = lum(c[2]) > 0.55 ? 0x16120c : 0xffffff; n.addChild(sp);
+    } else {
+      const tl = new PIXI.Text(c[1], textStyle(br * 1.05, { strokeThickness: 0, fill: 0x111111, fontFamily: 'Segoe UI, system-ui, sans-serif' }));
+      tl.anchor.set(0.5); tl.position.set(bx, by); tl.resolution = 3; n.addChild(tl);
+    }
   });
-  if ((t.conditions || []).includes('Dead')) body.alpha = 0.45;
   // the GM layer shows faintly; only the active layer can be clicked
   const active = V.isGM() ? t.layer === state.layer : (t.layer || 'tokens') === 'tokens';   // players work on the token layer only
   n.alpha = layerAlpha(t);
@@ -518,6 +586,31 @@ function propSnap(t, x, y) {
   return [ax(x, g.ox, w), ax(y, g.oy, hh)];
 }
 V.propSnap = propSnap;
+// walls stop tokens (everyone's, the GM's too): a move that would cross one ends at the last spot short of it (a cell
+// before it, snapped). Scenery and things lying about aren't stopped. The GM can hold Alt to go through.
+V.wallStop = function (t, x, y) {
+  const sc = state.scene; if (!sc || !t || t.prop || t.item || !window.Vision) return [x, y];
+  const walls = sc.walls ? [...sc.walls.values()] : [], ax = t.x, ay = t.y;
+  if (!Vision.moveBlocked(walls, ax, ay, x, y)) return [x, y];
+  // where the line first meets a wall that stops it
+  let first = 1;
+  for (const w of walls) {
+    if (!Vision.blocksMove(w, ax, ay)) continue;
+    const rx = x - ax, ry = y - ay, sx = w.b[0] - w.a[0], sy = w.b[1] - w.a[1], den = rx * sy - ry * sx;
+    if (Math.abs(den) < 1e-12) continue;
+    const u = ((w.a[0] - ax) * sy - (w.a[1] - ay) * sx) / den, v = ((w.a[0] - ax) * ry - (w.a[1] - ay) * rx) / den;
+    if (u > 0 && u < first && v >= -1e-6 && v <= 1 + 1e-6) first = u;
+  }
+  // back along the line from there to a spot (snapped as it would be) that doesn't cross
+  // (a spot is fine when going a hair past it still crosses nothing: not sitting on the wall itself)
+  const ok = (qx, qy) => { const L = Math.hypot(qx - ax, qy - ay) || 1, k = 1 + 2 / L; return !Vision.moveBlocked(walls, ax, ay, ax + (qx - ax) * k, ay + (qy - ay) * k); };
+  for (let f = first; f > 0; f -= 0.02) {
+    const px = ax + (x - ax) * f, py = ay + (y - ay) * f;
+    const [qx, qy] = V.snapToken(t, px, py);
+    if ((qx !== ax || qy !== ay) && ok(qx, qy)) return [qx, qy];
+  }
+  return [ax, ay];
+};
 V.snapToken = (t, x, y) => t.snap === false ? [x, y] : t.prop ? propSnap(t, x, y) : Geom.snap(V.grid(), x, y, t.size);   // (snap off: it goes where it's put)
 on('tool', () => { if (state.scene) for (const t of state.scene.tokens.values()) if (t.prop) drawToken(t); });
 on('init', () => { if (state.scene) renderTokens(); });
@@ -698,7 +791,9 @@ function startPress(e, p, tokenId) {
   }, 550);
 }
 
+let lastWorld = null;   // where the pointer is on the map (for pasting)
 function onMove(e) {
+  lastWorld = toWorld(e.global);
   if (press && Math.hypot(e.global.x - press.sx, e.global.y - press.sy) > 6) { clearTimeout(press.timer); press = null; }
   const ext = V.toolHandlers[state.tool];
   if (ext && ext.move && (!drag || drag.kind === 'ext')) { ext.move(toWorld(e.global), e, !!drag); return; }
@@ -707,7 +802,7 @@ function onMove(e) {
   const p = toWorld(e.global);
   switch (drag.kind) {
     case 'pan':
-      world.position.set(drag.wx + e.global.x - drag.sx, drag.wy + e.global.y - drag.sy); saveCam(); return;
+      world.position.set(drag.wx + e.global.x - drag.sx, drag.wy + e.global.y - drag.sy); clampView(); saveCam(); return;
     case 'propsize': case 'proprot': {
       const t = state.scene.tokens.get(drag.id), n = nodes.get(drag.id); if (!t || !n) { drag = null; return; }
       if (drag.kind === 'propsize') {   // from the middle out: the corner follows the pointer (Shift keeps the shape; Alt: no snapping)
@@ -801,9 +896,11 @@ function onUp(e) {
       for (const id of d.ids) {
         const t = state.scene.tokens.get(id); if (!t) continue;
         const s0 = d.start.get(id);
-        const [x, y] = e.altKey ? [s0[0] + dx, s0[1] + dy] : V.snapToken(t, s0[0] + dx, s0[1] + dy);
+        let [x, y] = e.altKey ? [s0[0] + dx, s0[1] + dy] : V.snapToken(t, s0[0] + dx, s0[1] + dy);
+        const free = e.altKey && V.isGM();
+        if (!free) [x, y] = V.wallStop(t, x, y);
         const n = nodes.get(id); if (n) n.position.set(x, y);
-        ops.push({ t: 'token.update', scene: state.scene.id, id, patch: { x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 } });
+        ops.push({ t: 'token.update', scene: state.scene.id, id, force: free || undefined, patch: { x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 } });
       }
       V.op(ops.length === 1 ? ops[0] : { t: 'batch', ops }).catch(() => { for (const id of d.ids) { const t = state.scene.tokens.get(id); if (t) drawToken(t); } V.emit('tokenDrag'); });
       return;
@@ -1053,6 +1150,11 @@ document.addEventListener('keydown', e => {
   const ctrl = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
   if (ctrl && k === 'z' && !e.shiftKey) { e.preventDefault(); V.undo(); return; }
   if (ctrl && (k === 'y' || (k === 'z' && e.shiftKey))) { e.preventDefault(); V.redo(); return; }
+  if (ctrl && (k === 'c' || k === 'v') && !e.shiftKey && !e.altKey && state.scene && !(window.getSelection && String(window.getSelection()).length)) {
+    const ext = V.toolHandlers[state.tool];
+    if (ext && ext.clip && ext.clip(k, e)) { e.preventDefault(); return; }
+    if (V.isGM() && tokenClip(k)) { e.preventDefault(); return; }
+  }
   if (ctrl || e.altKey) return;
   const ext = V.toolHandlers[state.tool];
   if (ext && ext.key && ext.key(e)) { e.preventDefault(); return; }
@@ -1073,7 +1175,8 @@ document.addEventListener('keydown', e => {
   if (dir && state.sel.size) {
     e.preventDefault();
     const g = V.grid(), step = g.type === 'none' ? gs() / 4 : gs() * (e.shiftKey ? 0.2 : 1);
-    const ops = V.selectedTokens().filter(V.canControl).map(t => ({ t: 'token.update', scene: state.scene.id, id: t.id, patch: { x: t.x + dir[0] * step, y: t.y + dir[1] * step } }));
+    const ops = V.selectedTokens().filter(V.canControl).map(t => { const [x, y] = V.wallStop(t, t.x + dir[0] * step, t.y + dir[1] * step); return { t: 'token.update', scene: state.scene.id, id: t.id, patch: { x, y } }; })
+      .filter(o => { const t = state.scene.tokens.get(o.id); return o.patch.x !== t.x || o.patch.y !== t.y; });
     if (ops.length) V.op(ops.length === 1 ? ops[0] : { t: 'batch', ops });
     return;
   }
@@ -1085,10 +1188,28 @@ document.addEventListener('keydown', e => {
   if (k === 'e' && state.sel.size === 1) { V.openTokenPanel([...state.sel][0]); }
   if ((e.key === '[' || e.key === ']') && V.isGM() && state.sel.size) V.scaleTokens(e.key === ']' ? 1 : -1, e.shiftKey);
 });
+// the GM's Ctrl+C / Ctrl+V: the tokens picked, copied, and pasted where the pointer is (as they were placed together)
+let tokClip = null;
+function tokenClip(k) {
+  if (k === 'c') {
+    const ts = V.selectedTokens(); if (!ts.length) return false;
+    const cx = ts.reduce((a, t) => a + t.x, 0) / ts.length, cy = ts.reduce((a, t) => a + t.y, 0) / ts.length;
+    tokClip = ts.map(t => { const c = JSON.parse(JSON.stringify(t)); delete c.id; delete c._i; delete c.down; c.dx = t.x - cx; c.dy = t.y - cy; return c; });
+    V.toast(`${ts.length === 1 ? ts[0].name || 'Token' : ts.length + ' tokens'} copied: Ctrl+V to paste`);
+    return true;
+  }
+  if (k === 'v' && tokClip && tokClip.length) {
+    const at = lastWorld || { x: V.sceneSize().w / 2, y: V.sceneSize().h / 2 };
+    const ops = tokClip.map(c => { const t = Object.assign({}, c, { x: at.x + c.dx, y: at.y + c.dy }); delete t.dx; delete t.dy; if (t.container) t.container = Object.assign({}, t.container, { items: [], rolled: false }); return { t: 'token.create', scene: state.scene.id, token: t }; });
+    V.op(ops.length === 1 ? ops[0] : { t: 'batch', ops }).then(r => { const ids = (r && r.op ? (r.op.ops || [r.op]) : []).map(o => o.token && o.token.id).filter(Boolean); if (ids.length) setSel(ids); }).catch(() => {});
+    return true;
+  }
+  return false;
+}
 // [ and ] shrink and grow the selected tokens' pictures (Shift: finer steps)
 V.scaleTokens = function (dir, fine) {
   const ops = V.selectedTokens().map(t => {
-    const cur = t.scale || 1, k = fine ? 1.02 : 1.1;
+    const cur = V.tokenScale(t), k = fine ? 1.02 : 1.1;
     return { t: 'token.update', scene: state.scene.id, id: t.id, patch: { scale: V.clamp(Math.round(cur * (dir > 0 ? k : 1 / k) * 100) / 100, 0.1, 6) } };
   });
   if (ops.length) V.op(ops.length === 1 ? ops[0] : { t: 'batch', ops });

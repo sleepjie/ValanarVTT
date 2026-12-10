@@ -345,6 +345,11 @@ module.exports = function compendium(S) {
     if (['action', 'bonus', 'reaction', 'free'].includes(x.use)) f.use = x.use;
     if (['short', 'long'].includes(x.rest)) f.rest = x.rest;
     if (Array.isArray(x.races)) f.races = x.races.slice(0, 20).map(r => str(r, 60)).filter(Boolean);
+    // how it grows: [[level, what]…] (Bardic Inspiration d6, d8 at 5th…)
+    if (Array.isArray(x.steps)) {
+      const st = x.steps.filter(s => Array.isArray(s) && s.length).slice(0, 20).map(s => [Math.round(num(s[0], 1, 1, 20)), str(s[1] == null ? '' : s[1], 60)]);
+      if (st.length) f.steps = st;
+    }
     if (f.kind === 'background') {   // what it gives: ability scores to raise, a feat, skills, a tool, equipment
       if (Array.isArray(x.abilities)) f.abilities = x.abilities.slice(0, 6).map(a => str(a, 3).toLowerCase()).filter(a => /^(str|dex|con|int|wis|cha)$/.test(a));
       if (Array.isArray(x.skills)) f.skills = x.skills.slice(0, 6).map(k => str(k, 30)).filter(Boolean);
@@ -410,6 +415,47 @@ module.exports = function compendium(S) {
     }
     save();
     return { added, replaced };
+  }
+
+  // a file's worth of cards (5etools, or this table's own { spells, items, features, monsters }) into the compendium.
+  // opts.source: whose they are (a compendium pack's name, put on each card); opts.prefix: put before their ids, so a
+  // pack's cards never take the place of another book's. Says what came in, and the ids (to take them out again).
+  function importData(j, opts = {}) {
+    const out = {}, ids = { spells: [], items: [], features: [], monsters: [] };
+    if (!j || typeof j !== 'object') return { out, ids };
+    // each card made the pack's: its name as the book, its id kept apart from every other book's
+    const own = kind => x => {
+      if (!x) return x;
+      if (opts.source) x.source = String(opts.source).slice(0, 40);
+      if (opts.prefix && x.id && !String(x.id).startsWith(opts.prefix)) x.id = (opts.prefix + String(x.id).replace(/^[a-z0-9]+:/i, '')).slice(0, 120);
+      ids[kind].push(x.id); return x;
+    };
+    if (Array.isArray(j.spell) || Array.isArray(j.spells) || (!['monsters', 'items', 'features', 'item', 'baseitem', 'magicvariant', 'feat', 'race', 'subrace', 'class', 'subclass', 'classFeature', 'subclassFeature', 'optionalfeature'].some(k => k in j))) {
+      try {
+        const got = parse(j);
+        if (got.classesOnly) out.spellClasses = true;
+        else if (got.length) out.spells = merge(got.map(own('spells')));
+      } catch (e) { if (Array.isArray(j.spell)) throw e; }
+    }
+    const its = [].concat((j.item || []).filter(x => x && x.name && !x._copy).map(item5), (j.baseitem || []).filter(x => x && x.name).map(item5),
+      (j.magicvariant || j.variant || []).filter(x => x && x.name).map(variant5),
+      // this table's own format: { items: [card…], features: [card…], monsters: [stat block…] } (another table's, a pack's)
+      Array.isArray(j.items) ? j.items.map(ownItem) : []).filter(Boolean);
+    if (its.length) out.items = mergeInto(items, its.map(own('items')), saveItems);
+    const fts = [].concat(features5(j), Array.isArray(j.features) ? j.features.map(ownFeature) : []).filter(Boolean);
+    if (fts.length) out.features = mergeInto(features, fts.map(own('features')), saveFeatures);
+    if (Array.isArray(j.monsters)) { const got = j.monsters.map(ownMonster).filter(Boolean); if (got.length) out.monsters = mergeInto(monsters, got.map(own('monsters')), saveMonsters); }
+    return { out, ids };
+  }
+  // take cards out again by their ids (a pack leaving this world)
+  function removeIds(ids) {
+    const gone = { spells: 0, items: 0, features: 0, monsters: 0 };
+    const drop = (list, set, k) => { const keep = list.filter(x => !set.has(x.id)); gone[k] = list.length - keep.length; return keep; };
+    if (ids.spells && ids.spells.length) { spells = drop(spells, new Set(ids.spells), 'spells'); save(); }
+    if (ids.items && ids.items.length) { items = drop(items, new Set(ids.items), 'items'); saveItems(); }
+    if (ids.features && ids.features.length) { features = drop(features, new Set(ids.features), 'features'); saveFeatures(); }
+    if (ids.monsters && ids.monsters.length) { monsters = drop(monsters, new Set(ids.monsters), 'monsters'); saveMonsters(); }
+    return gone;
   }
 
   async function handle(req, res, user, p) {
@@ -479,23 +525,7 @@ module.exports = function compendium(S) {
           if (!r.ok) throw new Error(`The link answered ${r.status} ${r.statusText}`);
           try { j = JSON.parse((await r.text()).replace(/^\uFEFF/, '')); } catch (e) { throw new Error('The link didn’t give back JSON'); }
         }
-        const out = {};
-        if (j && (Array.isArray(j.spell) || Array.isArray(j.spells) || (!['monsters', 'item', 'baseitem', 'magicvariant', 'feat', 'race', 'subrace', 'class', 'subclass', 'classFeature', 'subclassFeature', 'optionalfeature'].some(k => k in j) && !Array.isArray(j)))) {
-          try {
-            const got = parse(j);
-            if (got.classesOnly) out.spellClasses = true;
-            else if (got.length) out.spells = merge(got);
-          } catch (e) { if (Array.isArray(j.spell)) throw e; }
-        }
-        const its = [].concat((j.item || []).filter(x => x && x.name && !x._copy).map(item5), (j.baseitem || []).filter(x => x && x.name).map(item5),
-          (j.magicvariant || j.variant || []).filter(x => x && x.name).map(variant5));
-        if (its.length) out.items = mergeInto(items, its, saveItems);
-        const fs5 = features5(j || {});
-        if (fs5.length) out.features = mergeInto(features, fs5, saveFeatures);
-        // this table's own format: { items: [card…], features: [card…] } (from another table, or made from your own books)
-        if (Array.isArray(j.items)) { const got = j.items.map(ownItem).filter(Boolean); if (got.length) out.items = mergeInto(items, got, saveItems); }
-        if (Array.isArray(j.features)) { const got = j.features.map(ownFeature).filter(Boolean); if (got.length) out.features = mergeInto(features, got, saveFeatures); }
-        if (Array.isArray(j.monsters)) { const got = j.monsters.map(ownMonster).filter(Boolean); if (got.length) out.monsters = mergeInto(monsters, got, saveMonsters); }
+        const { out } = importData(j);
         if (!Object.keys(out).length) throw new Error('Nothing in that file this can read: it takes 5etools spell, item, class, race, feat and optional-feature files');
         log(`Compendium import by ${user.name}: ${JSON.stringify(out)}`);
         return sendJSON(res, 200, out), true;
@@ -542,5 +572,6 @@ module.exports = function compendium(S) {
       return sendJSON(res, 400, { error: e.message }), true;
     }
   }
-  return { handle, parse, spells: () => spells };
+  // for compendium packs (server/packs.js): bring cards in under a pack's name, take them out, look through them all
+  return { handle, parse, spells: () => spells, items: () => items, features: () => features, monsters: () => monsters, importData, removeIds };
 };

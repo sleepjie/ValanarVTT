@@ -287,4 +287,87 @@ function editSpell(src) {
   draw();
 }
 V.editSpell = editSpell;
+
+// ───────── how many spells a caster has, and a list to pick them from ─────────
+// 5e's tables (the 2014 Player's Handbook; the 2024 book's are close): the highest spell level, cantrips, and how many
+// spells are known or prepared at a level (castMod: the casting ability's modifier, for the classes that prepare).
+const CASTS = { Bard: 'full', Cleric: 'full', Druid: 'full', Sorcerer: 'full', Wizard: 'full', Paladin: 'half', Ranger: 'half', Artificer: 'art', Warlock: 'pact' };
+const CANTRIPS = { Bard: [[1, 2], [4, 3], [10, 4]], Cleric: [[1, 3], [4, 4], [10, 5]], Druid: [[1, 2], [4, 3], [10, 4]], Sorcerer: [[1, 4], [4, 5], [10, 6]],
+  Warlock: [[1, 2], [4, 3], [10, 4]], Wizard: [[1, 3], [4, 4], [10, 5]], Artificer: [[1, 2], [10, 3], [14, 4]] };
+const KNOWN = { Bard: [4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 15, 16, 18, 19, 19, 20, 22, 22, 22], Sorcerer: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 12, 13, 13, 14, 14, 15, 15, 15, 15],
+  Warlock: [2, 3, 4, 5, 6, 7, 8, 9, 10, 10, 11, 11, 12, 12, 13, 13, 14, 14, 15, 15], Ranger: [0, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11] };
+V.CASTING_ABILITY = { Bard: 'cha', Cleric: 'wis', Druid: 'wis', Sorcerer: 'cha', Wizard: 'int', Paladin: 'cha', Ranger: 'wis', Artificer: 'int', Warlock: 'cha' };
+V.spellPlanFor = function (cls, lv, castMod) {
+  const how = CASTS[cls]; if (!how) return null;
+  lv = Math.max(1, Math.min(20, +lv || 1)); castMod = +castMod || 0;
+  const top = how === 'full' ? Math.min(9, Math.ceil(lv / 2)) : how === 'pact' ? Math.min(5, Math.ceil(lv / 2))
+    : how === 'art' ? Math.min(5, Math.floor((lv - 1) / 4) + 1) : lv < 2 ? 0 : Math.min(5, Math.floor((lv - 1) / 4) + 1);
+  let cantrips = 0; for (const [l, n] of CANTRIPS[cls] || []) if (lv >= l) cantrips = n;
+  const prepares = cls === 'Cleric' || cls === 'Druid' || cls === 'Wizard' || cls === 'Paladin' || cls === 'Artificer';
+  const total = KNOWN[cls] ? KNOWN[cls][lv - 1] : Math.max(1, cls === 'Paladin' || cls === 'Artificer' ? Math.floor(lv / 2) + castMod : lv + castMod);
+  return { top, cantrips, total: top ? total : 0, prepares, how, book: cls === 'Wizard' ? 6 + 2 * (lv - 1) : 0 };
+};
+// which classes a spell is on: its own list, else the SRD's card of the same name (books brought in may not say)
+V.spellClasses = function (sp) {
+  if (sp && sp.classes && sp.classes.length) return sp.classes;
+  const twin = srd && srd.spells.find(x => x.name.toLowerCase() === String(sp && sp.name || '').toLowerCase());
+  return twin ? twin.classes || [] : [];
+};
+// spells a caster would reach for: those first, then the rest of the class's list at random
+V.autoSpells = function (cls, plan, ed, likes) {
+  const norm = x => String(x || '').toLowerCase().replace(/[’']/g, "'").trim();
+  const pool = allSpells(ed).filter(x => V.spellClasses(x).some(c => norm(c) === norm(cls)));
+  const like = (likes || []).map(norm), picked = [];
+  const take = (l, n) => {
+    const at = pool.filter(x => (x.level || 0) === l);
+    const first = at.filter(x => like.includes(norm(x.name))).sort((p, q) => like.indexOf(norm(p.name)) - like.indexOf(norm(q.name)));
+    picked.push(...first.concat(at.filter(x => !first.includes(x)).sort(() => Math.random() - 0.5)).slice(0, n));
+  };
+  if (plan.cantrips) take(0, plan.cantrips);
+  // the levelled ones spread from the top down: at least one of the highest, more of the lower
+  const w = []; for (let l = 1; l <= plan.top; l++) w.push(plan.top - l + 1);
+  const sum = w.reduce((a, b) => a + b, 0) || 1; let left = plan.total;
+  const per = w.map(x => Math.floor(plan.total * x / sum));
+  left -= per.reduce((a, b) => a + b, 0);
+  for (let i = 0; left > 0 && per.length; i = (i + 1) % per.length, left--) per[i]++;
+  if (plan.top && !per[plan.top - 1] && plan.total) { per[plan.top - 1] = 1; const j = per.findIndex(x => x > 1); if (j >= 0) per[j]--; }
+  per.forEach((n, i) => { if (n) take(i + 1, n); });
+  return picked;
+};
+// the picker: a class's spells by level, with how many to choose; o { cls, plan, ed, picked: [spell], onchange(list) }
+V.spellPicker = function (o) {
+  const norm = x => String(x || '').toLowerCase();
+  const pool = allSpells(o.ed).filter(x => V.spellClasses(x).some(c => norm(c) === norm(o.cls)) && (x.level || 0) <= o.plan.top);
+  let picked = (o.picked || []).slice(), q = '', lvF = -1;
+  const box = h('div', { class: 'spk' }), list = h('div', { class: 'spklist' }), counts = h('div', { class: 'spkcount' });
+  const search = h('input', { type: 'search', placeholder: 'Find a spell…', oninput: e => { q = e.target.value.toLowerCase(); draw(); } });
+  const levels = h('div', { class: 'seg spklv' });
+  const has = sp => picked.some(x => x.name === sp.name);
+  const nC = () => picked.filter(x => !(x.level || 0)).length, nL = () => picked.filter(x => x.level).length;
+  const drawCounts = () => counts.replaceChildren(
+    o.plan.cantrips ? h('span', { class: nC() > o.plan.cantrips ? 'over' : nC() === o.plan.cantrips ? 'ok' : '' }, `Cantrips ${nC()} / ${o.plan.cantrips}`) : null,
+    o.plan.total ? h('span', { class: nL() > o.plan.total ? 'over' : nL() === o.plan.total ? 'ok' : '' }, `Spells ${nL()} / ${o.plan.total}${o.plan.prepares ? ' prepared' : ' known'}`) : null,
+    h('button', { class: 'btn sm', title: 'Pick for me (spells a caster of this kind reaches for, the rest at random)', onclick: () => { picked = V.autoSpells(o.cls, o.plan, o.ed, o.likes); changed(); } }, '✦ Pick for me'),
+    picked.length ? h('button', { class: 'btn sm', onclick: () => { picked = []; changed(); } }, 'Clear') : null);
+  const changed = () => { drawCounts(); draw(); if (o.onchange) o.onchange(picked.slice()); };
+  const draw = () => {
+    levels.replaceChildren(...[[-1, 'All']].concat(Array.from({ length: o.plan.top + 1 }, (_, i) => [i, i ? String(i) : 'Cantrips'])).map(([v, l]) =>
+      h('button', { class: lvF === v ? 'on' : null, onclick: () => { lvF = v; draw(); } }, l)));
+    const shown = pool.filter(x => (lvF < 0 || (x.level || 0) === lvF) && (!q || norm(x.name).includes(q)));
+    let last = -1; const rows = [];
+    for (const sp of shown) {
+      if ((sp.level || 0) !== last) { last = sp.level || 0; rows.push(h('div', { class: 'spksep' }, last ? `Level ${last}` : 'Cantrips')); }
+      const on = has(sp);
+      rows.push(h('label', { class: 'spkrow' + (on ? ' on' : ''), title: String(sp.text || '').slice(0, 400) },
+        h('input', { type: 'checkbox', checked: on || null, onchange: e => { if (e.target.checked) picked.push(sp); else picked = picked.filter(x => x.name !== sp.name); changed(); } }),
+        h('span', { class: 'spkn' }, sp.name), h('small', null, [sp.school, sp.concentration ? 'conc.' : '', sp.ritual ? 'ritual' : ''].filter(Boolean).join(' · ')),
+        h('button', { class: 'spkread', title: 'Read it', onclick: e => { e.preventDefault(); V.showSpellCard(sp); } }, '?')));
+    }
+    list.replaceChildren(...(rows.length ? rows : [h('p', { class: 'muted small' }, pool.length ? 'Nothing like that.' : `No ${o.cls} spells to pick from yet.`)]));
+  };
+  drawCounts(); draw();
+  box.append(h('div', { class: 'row spktop' }, search, levels), counts, list);
+  box.getPicked = () => picked.slice();
+  return box;
+};
 })();

@@ -68,6 +68,7 @@ function draw() {
 const sq = (x, y, w, hh, col, fill) => { ctx.save(); ctx.lineWidth = 2.5 / cam.z; ctx.strokeStyle = col; if (fill) { ctx.fillStyle = fill; ctx.fillRect(x * C, y * C, w * C, hh * C); } ctx.strokeRect(x * C, y * C, w * C, hh * C); ctx.restore(); };
 const featSize = f => f.r % 2 ? [f.h, f.w] : [f.w, f.h];
 function overlay() {
+  if (lifted) drawLifted();
   if (sel >= 0 && work.feats[sel]) { const f = work.feats[sel], [fw, fh] = featSize(f); sq(f.x, f.y, fw, fh, 'rgba(240,195,106,1)', 'rgba(240,195,106,.12)'); }
   if (drag && drag.kind === 'room') {
     const [x0, y0, x1, y1] = box(drag.a, drag.b);
@@ -161,8 +162,7 @@ function buildPalette() {
     b.onclick = () => select({ kind: ['room', 'fill'].includes(tool.kind) ? tool.kind : 'paint', mat: i });
     tw.append(b);
   }
-  const tl = $('#tools'); tl.replaceChildren();
-  for (const [k, name] of TOOLS) { const b = h('button', { class: 'sw' + (tool.kind === k ? ' on' : '') }, ...forgeToolFace(k, name)); b.onclick = () => select(k === 'room' || k === 'fill' ? { kind: k, mat: tool.mat != null ? tool.mat : FLOOR } : { kind: k }); tl.append(b); }
+  window.forgeToolbar([['paint', 'Paint']].concat(TOOLS), tool.kind, k => select(k === 'paint' || k === 'room' || k === 'fill' ? { kind: k, mat: tool.mat != null ? tool.mat : FLOOR } : { kind: k }));
   const dk = $('#doorkinds'); dk.hidden = tool.kind !== 'door';
   dk.replaceChildren(...DOOR_KINDS.map(([k, l]) => { const b = h('button', { class: 'btn' + (doorKind === k ? ' on' : '') }, l); b.onclick = () => { doorKind = k; buildPalette(); }; return b; }));
   $('#turn').hidden = !(tool.kind === 'furnish' || (tool.kind === 'select' && sel >= 0));
@@ -199,6 +199,45 @@ function turn() {
 }
 $('#turn').onclick = turn;
 
+// ───── a bigger (or smaller) map, at its edges
+function growBy(l, t, r, b) {
+  if (!work || !(l || t || r || b)) return false;
+  const was = [work.cols, work.rows];
+  work = Plan.resize(work, l, t, r, b);
+  if (work.cols === was[0] && work.rows === was[1] && !l && !t) return false;
+  const dl = work.cols - was[0] - r, dt = work.rows - was[1] - b;   // (what was actually added on the left and top)
+  cam.x += dl * C; cam.y += dt * C; sel = -1;
+  if (drag && drag.a) { drag.a = [drag.a[0] + dl, drag.a[1] + dt]; drag.b = [drag.b[0] + dl, drag.b[1] + dt]; }
+  $('#cols').value = work.cols; $('#rows').value = work.rows;
+  return [dl, dt];
+}
+// painting past the edge (not too far): the map grows to take it; the square painted, in the grown map's terms
+function growTo(x, y) {
+  if (inside(x, y)) return [x, y];
+  const reach = 24; if (x < -reach || y < -reach || x >= work.cols + reach || y >= work.rows + reach) return null;
+  const d = growBy(x < 0 ? -x : 0, y < 0 ? -y : 0, x >= work.cols ? x - work.cols + 1 : 0, y >= work.rows ? y - work.rows + 1 : 0);
+  return d ? [x + d[0], y + d[1]] : null;
+}
+window.forgeGrowControl && window.forgeGrowControl((l, t, r, b) => { push(); if (growBy(l, t, r, b)) { buildPalette(); render(); status(); } else { undo.pop(); btns(); } }, () => work ? `${work.cols} × ${work.rows}` : '');
+// a piece picked up and moved: the map drawn once without it, the piece drawn over it where it's going
+let lifted = null;   // { i, pic }
+const ghosts = new Map();
+function lift(i) {
+  const f = work.feats[i]; if (!f || !PV) return;
+  try { const big = Math.max(work.cols, work.rows), without = Object.assign({}, work, { feats: work.feats.filter((x, j) => j !== i) }); const out = PV.planCanvas(Plan.pack(without), Math.min(4096, big * 64), { c: 64, labels: true }); if (out) pic = out; } catch (e) { /* drawn as it was */ }
+  let g = ghosts.get(f.k + '|' + work.style.render);
+  if (!g && work.style.render === 'painted' && PV.planFeatCanvas) { g = PV.planFeatCanvas(f.k, 64); if (g) ghosts.set(f.k + '|painted', g); }
+  lifted = { i, g };
+}
+function drawLifted() {
+  const f = lifted && work.feats[lifted.i]; if (!f) return;
+  const [fw, fh] = featSize(f);
+  ctx.save(); ctx.translate((f.x + fw / 2) * C, (f.y + fh / 2) * C); ctx.rotate((f.r || 0) * Math.PI / 2);
+  if (lifted.g) { const k = C / 64; ctx.drawImage(lifted.g.canvas, -lifted.g.cx * k, -lifted.g.cy * k, lifted.g.canvas.width * k, lifted.g.canvas.height * k); }
+  else { const img = thumbImg(f.k), def = featDef(f.k); if (img && img.complete && def) { const S = Math.max(def[2], def[3]) * C; ctx.globalAlpha = .9; ctx.drawImage(img, -S / 2, -S / 2, S, S); } }
+  ctx.restore();
+}
+
 // ───── the pointer
 const toWorld = (cx, cy) => { const r = cv.getBoundingClientRect(); return [(cx - r.left - r.width / 2) / cam.z + cam.x, (cy - r.top - r.height / 2) / cam.z + cam.y]; };
 const toCellF = (cx, cy) => { const [x, y] = toWorld(cx, cy); return [x / C, y / C]; };
@@ -211,9 +250,9 @@ cv.addEventListener('pointerdown', e => {
   cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
   if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z: cam.z }; mode = 'pinch'; return; }
   if (e.button === 2 || e.button === 1 || spaceDown || tool.kind === 'pan') { mode = 'pan'; last = [e.clientX, e.clientY]; cv.classList.add('panning'); return; }
-  const [x, y] = toCell(e.clientX, e.clientY); hoverF = toCellF(e.clientX, e.clientY); changedStroke = false;
+  let [x, y] = toCell(e.clientX, e.clientY); hoverF = toCellF(e.clientX, e.clientY); changedStroke = false;
   const k = tool.kind;
-  if (k === 'paint') { push(); mode = 'paint'; drag = { kind: 'paint', v: e.shiftKey ? ROCK : tool.mat }; if (inside(x, y) && paintCells(x, y, drag.v)) { changedStroke = true; render(true); } return; }
+  if (k === 'paint') { push(); mode = 'paint'; drag = { kind: 'paint', v: e.shiftKey ? ROCK : tool.mat }; if (!e.shiftKey && !inside(x, y)) { const g = growTo(x, y); if (g) { [x, y] = g; changedStroke = true; } } if (inside(x, y) && paintCells(x, y, drag.v)) { changedStroke = true; render(true); } else if (changedStroke) render(true); return; }
   if (k === 'erase') { push(); mode = 'paint'; drag = { kind: 'erase' }; if (inside(x, y) && eraseCells(x, y)) { changedStroke = true; render(true); } return; }
   if (k === 'room') { mode = 'paint'; drag = { kind: 'room', a: [x, y], b: [x, y], erase: e.shiftKey }; redraw(); return; }
   if (k === 'fill') { if (!inside(x, y)) return; push(); if (bucket(x, y, e.shiftKey ? ROCK : tool.mat)) render(); else undo.pop(), btns(); return; }
@@ -246,7 +285,9 @@ cv.addEventListener('pointermove', e => {
   if (mode === 'pinch' && pts.size === 2) { const [a, b] = [...pts.values()]; cam.z = Math.max(.15, Math.min(4, pinch.z * Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch.d)); redraw(); return; }
   if (mode === 'pan') { cam.x -= (e.clientX - last[0]) / cam.z; cam.y -= (e.clientY - last[1]) / cam.z; last = [e.clientX, e.clientY]; redraw(); return; }
   if (!work) return;
-  const c = toCell(e.clientX, e.clientY), moved = !hover || c[0] !== hover[0] || c[1] !== hover[1]; hover = c; hoverF = toCellF(e.clientX, e.clientY);
+  let c = toCell(e.clientX, e.clientY); const moved = !hover || c[0] !== hover[0] || c[1] !== hover[1]; hover = c; hoverF = toCellF(e.clientX, e.clientY);
+  if (mode === 'paint' && drag && moved && drag.kind === 'paint' && drag.v !== ROCK && !inside(c[0], c[1])) { const g = growTo(c[0], c[1]); if (g) { c = g; hover = c; changedStroke = true; } }
+  if (mode === 'paint' && drag && moved && drag.kind === 'room' && !inside(c[0], c[1])) drag.b = c;
   if (mode === 'paint' && drag && moved && inside(c[0], c[1])) {
     if (drag.kind === 'paint' && paintCells(c[0], c[1], drag.v)) { changedStroke = true; render(true); }
     else if (drag.kind === 'erase' && eraseCells(c[0], c[1])) { changedStroke = true; render(true); }
@@ -254,7 +295,7 @@ cv.addEventListener('pointermove', e => {
   }
   if (mode === 'move' && drag && sel >= 0 && moved) {
     const f = work.feats[sel], [fw, fh] = featSize(f), nx = Math.max(0, Math.min(work.cols - fw, c[0] - drag.dx)), ny = Math.max(0, Math.min(work.rows - fh, c[1] - drag.dy));
-    if (nx !== f.x || ny !== f.y) { f.x = nx; f.y = ny; drag.moved = true; render(true); }
+    if (nx !== f.x || ny !== f.y) { if (!drag.moved) lift(sel); f.x = nx; f.y = ny; drag.moved = true; redraw(); }
   }
   status(); redraw();
 });
@@ -262,12 +303,14 @@ function end(e) {
   pts.delete(e.pointerId);
   if (mode === 'paint' && drag) {
     if (drag.kind === 'room') {
-      const [x0, y0, x1, y1] = box(drag.a, drag.b); push();
+      push();
+      if (!drag.erase) { const [a0, b0, a1, b1] = box(drag.a, drag.b); growTo(a0, b0); const [c0, d0, c1, d1] = box(drag.a, drag.b); growTo(c1, d1); }   // (a room drawn past the edge: the map grows to hold it)
+      const [x0, y0, x1, y1] = box(drag.a, drag.b);
       for (let y = Math.max(0, y0); y <= Math.min(work.rows - 1, y1); y++) for (let x = Math.max(0, x0); x <= Math.min(work.cols - 1, x1); x++) work.grid[y * work.cols + x] = drag.erase ? ROCK : tool.mat;
       render();
     } else if (changedStroke) render(); else { undo.pop(); btns(); }
   }
-  if (mode === 'move' && drag) { if (drag.moved) render(); else { undo.pop(); btns(); } }
+  if (mode === 'move' && drag) { lifted = null; if (drag.moved) render(); else { undo.pop(); btns(); } }
   drag = null;
   if (pts.size === 0) { mode = null; cv.classList.remove('panning'); }
   redraw();
@@ -287,6 +330,7 @@ addEventListener('keydown', e => {
   else if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); $('#redo').click(); }
   else if (e.key === '[' || e.key === ']') { brush = Math.max(1, Math.min(7, brush + (e.key === ']' ? 1 : -1))); $('#bsize').value = brush; $('#bsizev').textContent = brush; redraw(); }
   else if (e.code === 'Space') { spaceDown = true; cv.classList.add('pan'); e.preventDefault(); }
+  else if (window.forgeToolKey && window.forgeToolKey(e)) { /* a tool picked by its key */ }
   else if ((k === 'r' || k === 'f') && !e.ctrlKey && !e.metaKey && !e.altKey) turn();
   else if (k === 'd' && !e.ctrlKey && !e.metaKey && tool.kind === 'select' && sel >= 0) { push(); const f = work.feats[sel], c = Object.assign({}, f, { x: Math.min(work.cols - featSize(f)[0], f.x + 1) }); work.feats.push(c); sel = work.feats.length - 1; render(); }
   else if ((e.key === 'Delete' || e.key === 'Backspace') && tool.kind === 'select' && sel >= 0) { e.preventDefault(); push(); work.feats.splice(sel, 1); sel = -1; buildPalette(); render(); }
@@ -370,6 +414,7 @@ function buildGen() {
   $('#gthemeh').textContent = above ? 'What it is' : 'What it was';
   document.querySelectorAll('.k-dun').forEach(e => e.hidden = above);
   document.querySelectorAll('.k-above').forEach(e => e.hidden = !above);
+  document.querySelectorAll('.k-bld').forEach(e => e.hidden = gkind !== 'building');
   $('#gdarkl').textContent = above ? 'Night: sight on, lit by its fires and lanterns' : 'Dark: sight on, lit by its torches and fires';
 }
 const WORDS = ['hollow', 'ford', 'thorn', 'mill', 'raven', 'ash', 'brook', 'hearth', 'stone', 'willow', 'moss', 'barrow', 'elder', 'fen', 'wold', 'grey', 'lantern', 'crow'];
@@ -380,7 +425,8 @@ function generate(quiet) {
   const above = gkind === 'building' || gkind === 'outdoor';
   const season = work && work.style.season ? work.style.season : clockSeason() ? 'clock' : 'summer';
   const r = Plan.generate({ kind: gkind, theme: gtheme, size: $('#gsize').value, density: +$('#gdens').value / 100, loops: +$('#gloops').value / 100, water: +$('#gwater').value / 100,
-    dark: $('#gdark').checked, seed: $('#gseed').value.trim(), style: work ? work.style.render : 'painted', season: above ? season : null, containers: $('#gloot').checked, weather: above && $('#gweather').checked });
+    dark: $('#gdark').checked, seed: $('#gseed').value.trim(), style: work ? work.style.render : 'painted', season: above ? season : null, containers: $('#gloot').checked, weather: above && $('#gweather').checked,
+    wide: $('#gwide') ? $('#gwide').value : 'mixed', outside: gkind === 'building' ? $('#gyard').checked : undefined });
   if (work) push();
   work = Plan.unpack(r.plan); sel = -1; mapName = r.name;
   gen = { name: r.name, notes: Plan.notes(r), containers: $('#gloot').checked ? r.containers || [] : [], dark: $('#gdark').checked, weather: above && $('#gweather').checked };

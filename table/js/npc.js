@@ -94,6 +94,30 @@ const TWO = [
   ['Boss', 36, 4, 5, 'The one the party came for.']
 ];
 const ABIL = ['strength', 'dexterity', 'constitution', 'intelligence', 'wisdom', 'charisma'];
+const HIT_DIE = { Barbarian: 12, Fighter: 10, Paladin: 10, Ranger: 10, Sorcerer: 6, Wizard: 6 };   // the rest d8
+// a line about who someone is, for the prompt (and the ✦ button): a different one each time
+const WHO = ['Runs the ferry and charges double after dark', 'Lost a brother to the mines and blames the foreman', 'Sells maps that are almost right',
+  'Three weeks from paying off a debt to the wrong people', 'Collects teeth, and will explain why if asked', 'Owes the temple a favour they can’t repay',
+  'Writes letters for those who can’t, and reads them all twice', 'Was a soldier once; won’t say for which side', 'Keeps bees, and tells them everyone’s secrets',
+  'Waters down the ale, but only for strangers', 'Engaged to someone in the next town, and someone in this one', 'Swears the old well is haunted, and is right',
+  'Trades rumours for drinks, half of them invented', 'Inherited a shop they don’t want and a rival who does', 'Never sits with their back to a door',
+  'Learning to read from a stolen book', 'Pays the watch to look the other way on market days', 'Lost an eye to a wolf and hunts nothing else now',
+  'Keeps a ledger of every slight against them', 'Hiding a deserter in the cellar', 'Sings beautifully and won’t do it for coin',
+  'Was promised a title by a lord who has since died', 'Feeds the stray dogs and knows each one by name', 'Brews a cough cure that works suspiciously well',
+  'The only witness to a crime nobody has reported', 'Smells of smoke however often they wash', 'Speaks four languages and pretends to speak none',
+  'Owes a hag a favour, due at midsummer', 'Wants to leave town but can’t sell the house', 'Thinks the party are the people they were warned about',
+  'Remembers the flood, and the bargain that ended it', 'Carves little wooden saints and leaves them on doorsteps', 'Keeps a sword they’ve never drawn',
+  'The guild’s best forger and its worst gambler', 'Lies about where they were born, badly', 'Wants revenge on the merchant who sold them a cursed ring',
+  'Runs the dice game behind the stables', 'Has a sister in the city watch and uses it shamelessly', 'Tells fortunes, and is now and then alarmingly right',
+  'Hasn’t slept properly since the comet', 'Jilted at the altar, and still wears the ring', 'Guards a gate nobody remembers the reason for',
+  'Collecting names to have the mayor thrown out', 'Hoards salt, sure a siege is coming', 'Took the blame for a friend’s theft and is still owed for it',
+  'Grows the best pears in the valley and guards them with a crossbow', 'The last of an old family, and acts like it', 'Lost their nerve when a dragon passed overhead',
+  'Pays in old coins from a kingdom that’s gone', 'Quietly in love with the innkeeper’s widow', 'Knows a way through the marsh, for a price',
+  'Sends money home to a family who think they’re dead', 'Cured of the plague by a stranger, and wants to find them', 'Keeps the keys to the crypt and wishes they didn’t',
+  'Plays both sides of a feud between two families', 'Ran from a monastery with its most precious relic', 'Far more frightened than they look',
+  'Brags about a monster they never saw', 'Bought a title and dreads anyone checking', 'Apprenticed to a wizard who vanished mid-sentence',
+  'Mends nets by day and smuggles by night', 'Has been banned from every tavern but one', 'Believes the king is an impostor, and has proof (it’s a drawing)'];
+const someone = () => WHO[Math.floor(Math.random() * WHO.length)];
 const SHORT2 = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 const mod = v => Math.floor((v - 10) / 2);
 function rollDice(expr) {   // "5d8+10" → a roll; avg when asked
@@ -132,7 +156,7 @@ V.quickNPC = async function () {
   const was = kinds.findIndex(k => k[0] === remembered.kind);
   let kind = was >= 0 ? was : mode === '2d6' ? 2 : 1;
   const name = h('input', { type: 'text', placeholder: 'Their name', style: 'flex:1', value: '' });
-  const who = h('textarea', { rows: 3, placeholder: '“Keeps the Drowned Rat, owes the guild money”', style: 'width:100%;resize:vertical' });
+  const who = h('textarea', { rows: 3, placeholder: '“' + someone() + '”', style: 'width:100%;resize:vertical' });
   const people = h('select', { title: 'Whose names to forge from (the wiki’s “Common Names of …” pages)', style: 'max-width:46%' }, h('option', { value: '' }, 'Names: anyone'));
   const sex = h('select', { title: 'A man’s or a woman’s name' }, h('option', { value: '' }, 'Either'), h('option', { value: 'm' }, 'Man'), h('option', { value: 'f' }, 'Woman'));
   let PEOPLE = [];
@@ -153,6 +177,24 @@ V.quickNPC = async function () {
     if (!name.value) roll();
   });
   const hpOut = h('b'), statLine = h('div', { class: 'npcstats' });
+  // hit points: with a class, its hit die at their level (the most at 1st, then the average or a roll) plus their
+  // Constitution each level; without one, the stat line's hit dice with their Constitution
+  const hpNow = () => {
+    const a = abil(), cm = mod(a[2]), cls = clsSel.value, lv = Math.max(1, Math.min(20, +lvIn.value || 1)), sg = n => n ? (n > 0 ? '+' : '') + n : '';
+    if (cls) {
+      const d = HIT_DIE[cls] || 8, expr = `${lv}d${d}${sg(cm * lv)}`;
+      if (rolled != null) return { v: rolled, expr, how: 'rolled' };
+      return { v: Math.max(1, d + cm) + (lv - 1) * Math.max(1, Math.floor(d / 2) + 1 + cm), expr, how: 'avg' };
+    }
+    const m = /^(\d+)d(\d+)/.exec(kinds[kind][2] || '1d8') || [0, 1, 8], n = +m[1], dd = +m[2], expr = `${n}d${dd}${sg(cm * n)}`;
+    if (rolled != null) return { v: rolled, expr, how: 'rolled' };
+    return { v: Math.max(1, Math.floor(n * (dd + 1) / 2) + cm * n), expr, how: 'avg' };
+  };
+  const rollHit = () => {
+    const a = abil(), cm = mod(a[2]), cls = clsSel.value, lv = Math.max(1, Math.min(20, +lvIn.value || 1)), r = d => 1 + Math.floor(Math.random() * d);
+    if (cls) { const d = HIT_DIE[cls] || 8; let t = Math.max(1, d + cm); for (let l = 2; l <= lv; l++) t += Math.max(1, r(d) + cm); return t; }
+    const m = /^(\d+)d(\d+)/.exec(kinds[kind][2] || '1d8') || [0, 1, 8]; let t = 0; for (let i = 0; i < +m[1]; i++) t += r(+m[2]); return Math.max(1, t + cm * +m[1]);
+  };
   let rolled = null, scores = null;   // scores: rolled 3d6+2 (in ABIL order), or null for the stat line's own
   // 5e: the race and class (from the Features: the SRD and the GM's books), the level, their kit and spells
   if (mode === '5e') await V.loadFeatures().catch(() => null);
@@ -160,7 +202,7 @@ V.quickNPC = async function () {
   let ed = mode === '5e' && V.edition ? V.edition() : '';
   let feats = [], RACES = [], CLASSES = [];
   const raceSel = h('select', { title: 'Their people: the racial traits go on the sheet', style: 'flex:1', onchange: () => draw() });
-  const clsSel = h('select', { title: 'The class on their sheet (its features at their level go on too)', style: 'flex:1', onchange: () => { subPicked = null; if (scores) scores = arrange(scores.slice().sort((a, b) => b - a)); draw(); } });
+  const clsSel = h('select', { title: 'The class on their sheet (its features at their level go on too)', style: 'flex:1', onchange: () => { subPicked = null; rolled = null; spellsPicked = null; if (scores) scores = arrange(scores.slice().sort((a, b) => b - a)); draw(); } });
   const useEdition = () => {
     feats = mode === '5e' && V.allFeatures ? V.allFeatures(ed) : [];
     RACES = [...new Set(feats.filter(f => f.kind === 'race').flatMap(f => f.races || []))].sort();
@@ -175,7 +217,7 @@ V.quickNPC = async function () {
     ...['2014', '2024'].map(k => h('button', { class: ed === k ? 'on' : null, onclick: e => {
       ed = k; for (const b of e.currentTarget.parentNode.children) b.classList.toggle('on', b === e.currentTarget);
       subPicked = null; dropped.clear(); added.length = 0; useEdition(); draw(); } }, k + ' rules'))) : null;
-  const lvIn = h('input', { type: 'number', min: 1, max: 20, value: 1, style: 'width:64px', title: 'Their level', oninput: () => draw() });
+  const lvIn = h('input', { type: 'number', min: 1, max: 20, value: 1, style: 'width:64px', title: 'Their level', oninput: () => { rolled = null; spellsPicked = null; draw(); } });
   // the subclass, once they're of a level to have one: the SRD's by default, or any the GM's books add (or none)
   const subsOf = cls => [...new Set(feats.filter(f => f.kind === 'class' && f.cls === cls && f.sub).map(f => f.sub))];
   const subLevel = cls => Math.min(...feats.filter(f => f.kind === 'class' && f.cls === cls && f.sub).map(f => f.level || 99), 99);
@@ -193,6 +235,7 @@ V.quickNPC = async function () {
   // their features: everything their race, class, subclass and level give, each one ticked; untick to leave one off,
   // or add any other feature from the list
   const dropped = new Set(), added = [];
+  const choices = new Map();   // a feature with options → the names picked (some picked for them to start with)
   const featList = h('div', { class: 'npcfeats' });
   const featKey = f => f.id || f.name;
   const baseFeatures = () => {
@@ -210,38 +253,76 @@ V.quickNPC = async function () {
   const drawFeats = () => {
     if (mode !== '5e') return;
     const base = baseFeatures(), all = base.concat(added.filter(f => !base.includes(f)));
-    featList.replaceChildren(...(all.length ? all.map(f => h('label', { class: 'npcfeat', title: (f.text || '').slice(0, 400) },
-      h('input', { type: 'checkbox', checked: !dropped.has(featKey(f)) || null, onchange: e => { e.target.checked ? dropped.delete(featKey(f)) : dropped.add(featKey(f)); } }),
-      h('span', null, fname(f)), h('small', null, f.kind === 'race' ? 'race' : f.sub ? f.sub.replace(/\s*\(.*\)$/, '') + ' ' + f.level : f.kind === 'class' ? (f.cls + ' ' + (f.level || '')) : f.kind))) : [h('span', { class: 'muted small' }, 'No features: pick a race or a class.')]));
+    const lv = Math.max(1, Math.min(20, +lvIn.value || 1));
+    featList.replaceChildren(...(all.length ? all.flatMap(f => {
+      const row = h('label', { class: 'npcfeat', title: (f.text || '').slice(0, 400) },
+        h('input', { type: 'checkbox', checked: !dropped.has(featKey(f)) || null, onchange: e => { e.target.checked ? dropped.delete(featKey(f)) : dropped.add(featKey(f)); } }),
+        h('span', null, fname(f)), h('small', null, f.kind === 'race' ? 'race' : f.sub ? f.sub.replace(/\s*\(.*\)$/, '') + ' ' + f.level : f.kind === 'class' ? (f.cls + ' ' + (f.level || '')) : f.kind));
+      const ch = V.featureChoices && V.featureChoices(f, lv, ed);
+      if (!ch) return [row];
+      const key = featKey(f);
+      let mine = (choices.get(key) || []).filter(n => ch.options.some(o => o.name === n)).slice(0, ch.count);
+      if (!choices.has(key)) mine = ch.options.slice().sort(() => Math.random() - 0.5).slice(0, ch.count).map(o => o.name);
+      choices.set(key, mine);
+      const opts = h('div', { class: 'npcopts' }, h('span', { class: 'muted small' }, ch.count === 1 ? 'Pick one:' : `Pick ${ch.count}:`),
+        ...ch.options.map(o => h('button', { class: 'npcopt' + (mine.includes(o.name) ? ' on' : ''), title: String(o.text || '').slice(0, 400), onclick: e => {
+          e.preventDefault();
+          let cur = choices.get(key) || [];
+          cur = cur.includes(o.name) ? cur.filter(x => x !== o.name) : cur.concat(o.name);
+          if (cur.length > ch.count) cur = cur.slice(cur.length - ch.count);   // (the oldest pick makes way)
+          choices.set(key, cur); drawFeats();
+        } }, o.name)));
+      return [row, opts];
+    }) : [h('span', { class: 'muted small' }, 'No features: pick a race or a class.')]));
     const have = new Set(all.map(featKey));
     addSel.replaceChildren(h('option', { value: '' }, '+ Add a feature…'),
       ...['feat', 'option', 'class', 'race'].map(k => { const list = feats.filter(f => (f.kind === k || (k === 'option' && f.parent)) && !have.has(featKey(f))).sort((a, b) => fname(a).localeCompare(fname(b)));
         return list.length ? h('optgroup', { label: { feat: 'Feats', option: 'Options (styles, invocations…)', class: 'Class features', race: 'Racial traits' }[k] }, ...list.slice(0, 400).map(f => h('option', { value: featKey(f) }, fname(f) + (f.cls ? ` (${f.cls}${f.level ? ' ' + f.level : ''})` : '')))) : null; }).filter(Boolean));
   };
-  const chosenFeatures = () => { const base = baseFeatures(); return base.concat(added.filter(f => !base.includes(f))).filter(f => !dropped.has(featKey(f))); };
+  // what goes on the sheet: each feature, and for one with options its picks as cards of their own
+  const chosenFeatures = () => {
+    const base = baseFeatures(), lv = Math.max(1, Math.min(20, +lvIn.value || 1));
+    return base.concat(added.filter(f => !base.includes(f))).filter(f => !dropped.has(featKey(f)))
+      .flatMap(f => { const ch = V.featureChoices && V.featureChoices(f, lv, ed); return ch && V.featureWithChoices ? V.featureWithChoices(f, choices.get(featKey(f)) || [], ch) : [f]; });
+  };
   const kitBox = h('input', { type: 'checkbox', checked: remembered.kit !== false || null });
-  const spellBox = h('input', { type: 'checkbox', checked: remembered.spells !== false || null });
+  const spellBox = h('input', { type: 'checkbox', checked: remembered.spells !== false || null, onchange: () => drawSpells() });
+  // their spells: picked for them (a caster's favourites first), or chosen here from their class's list
+  let spellsPicked = null, spellOpen = false;
+  const spellArea = h('div', { class: 'npcspells' });
+  const castPlan = () => { const a = abil(), ab = V.CASTING_ABILITY && V.CASTING_ABILITY[clsSel.value]; return V.spellPlanFor ? V.spellPlanFor(clsSel.value, +lvIn.value || 1, ab ? mod(a[SHORT2.indexOf(ab)]) : 0) : null; };
+  function drawSpells() {
+    if (mode !== '5e') return;
+    const plan = castPlan();
+    if (!spellBox.checked || !plan || !(plan.cantrips || plan.total)) { spellArea.replaceChildren(); return; }
+    if (!spellOpen) { spellArea.replaceChildren(h('button', { class: 'btn sm', onclick: async () => { await V.loadSpells().catch(() => null); spellOpen = true; drawSpells(); } },
+      spellsPicked ? `${spellsPicked.length} spells chosen: change…` : 'Choose their spells…'), h('span', { class: 'muted small' }, spellsPicked ? '' : '  (or they’re picked for them)')); return; }
+    if (!spellsPicked) spellsPicked = V.autoSpells(clsSel.value, plan, ed, LIKES[clsSel.value]);
+    spellArea.replaceChildren(V.spellPicker({ cls: clsSel.value, plan, ed, picked: spellsPicked, likes: LIKES[clsSel.value], onchange: list => { spellsPicked = list; } }));
+  }
   const fitRole = () => { const k = kinds[kind], c = ROLE_CLASS[k[0]] || ''; clsSel.value = CLASSES.includes(c) ? c : ''; lvIn.value = CR_LEVEL[k[3]] || 1; };
   // rolled scores, best to the class's own: [str, dex, con, int, wis, cha]
   const arrange = sorted => { const order = (PRIORITY[clsSel.value] || PRIORITY['']).split(' '), out = []; order.forEach((a, i) => { out[SHORT2.indexOf(a)] = sorted[i]; }); return out; };
   const d6 = () => 1 + Math.floor(Math.random() * 6);
-  const rollScores = () => { let set; do { set = Array.from({ length: 6 }, () => d6() + d6() + d6() + 2); } while (set.reduce((a, b) => a + b, 0) / 6 < 12); scores = arrange(set.sort((a, b) => b - a)); draw(); };
+  const rollScores = () => { let set; do { set = Array.from({ length: 6 }, () => d6() + d6() + d6() + 2); } while (set.reduce((a, b) => a + b, 0) / 6 < 12); scores = arrange(set.sort((a, b) => b - a)); rolled = null; draw(); };
   const abil = () => scores || kinds[kind][4];
   const draw = () => {
     const k = kinds[kind];
     if (mode === '5e') { fillSubs(); drawFeats(); }
     if (mode === '2d6') { statLine.textContent = `${k[1]} HP · armour ${k[2]} · attributes about ${k[3]} · ${k[4]}`; return; }
-    const hp = rolled == null ? average(k[2]) : rolled, a = abil(), sp = spellPlan(clsSel.value, +lvIn.value || 1);
+    const H = hpNow(), hp = H.v, a = abil(), sp = V.spellPlanFor ? V.spellPlanFor(clsSel.value, +lvIn.value || 1, mod(a[ABIL.indexOf(({ int: 'intelligence', wis: 'wisdom', cha: 'charisma' })[V.CASTING_ABILITY[clsSel.value]] || 'charisma')])) : spellPlan(clsSel.value, +lvIn.value || 1);
     const chip = (lab, v, sub) => h('div', { class: 'npcchip' }, h('span', null, lab), h('b', null, v), sub ? h('small', null, sub) : null);
     statLine.replaceChildren(
-      h('div', { class: 'npcchips' }, chip('AC', k[1]), chip('HP', hp, rolled == null ? `avg ${k[2]}` : `rolled ${k[2]}`), chip('CR', k[3]), chip('Level', +lvIn.value || 1, clsSel.value || 'no class')),
+      h('div', { class: 'npcchips' }, chip('AC', k[1]), chip('HP', hp, (H.how === 'rolled' ? 'rolled ' : 'avg ') + H.expr), chip('CR', k[3]), chip('Level', +lvIn.value || 1, clsSel.value || 'no class')),
       h('div', { class: 'npcabs' + (scores ? ' rolled' : '') }, ...ABIL.map((ab, i) => h('div', { class: 'npcab' }, h('span', null, ab.slice(0, 3).toUpperCase()), h('b', null, a[i]), h('small', null, (mod(a[i]) >= 0 ? '+' : '') + mod(a[i]))))),
       h('div', { class: 'npccast muted small' }, scores ? 'Rolled 3d6+2, the best to their class’s abilities. ' : 'The stat line’s own scores. ',
-        sp && (sp.top || sp.cantrips) ? `Casts ${sp.cantrips ? sp.cantrips + ' cantrips and ' : ''}spells up to level ${sp.top}.` : clsSel.value ? 'No spells at this level.' : ''));
+        sp && (sp.top || sp.cantrips) ? `Casts ${sp.cantrips ? sp.cantrips + ' cantrips and ' : ''}${sp.total ? sp.total + ' spells ' : 'spells '}up to level ${sp.top}.` : clsSel.value ? 'No spells at this level.' : ''));
+    drawSpells();
   };
   const kindSel = h('select', { style: 'width:100%', title: 'Their stat line: its AC, hit dice and scores (and a class and level to go with it)', onchange: e => { kind = +e.target.value; rolled = null; scores = null; fitRole(); draw(); } },
     ...kinds.map((k, i) => h('option', { value: i, selected: i === kind || null }, mode === '2d6' ? `${k[0]} (${k[1]} HP, armour ${k[2]})` : `${k[0]} (CR ${k[3]}, AC ${k[1]})`)));
-  const rollHP = mode === '5e' ? h('button', { class: 'btn sm', title: 'Roll their hit points rather than taking the average', onclick: () => { rolled = rollDice(kinds[kind][2]); draw(); } }, '🎲 Roll HP') : null;
+  const rollHP = mode === '5e' ? h('button', { class: 'btn sm', title: 'Roll their hit points rather than taking the average: their hit die each level (the most at 1st), with their Constitution', onclick: () => { rolled = rollHit(); draw(); } }, '🎲 Roll HP') : null;
+  const avgHP = mode === '5e' ? h('button', { class: 'btn sm', title: 'The average hit points again', onclick: () => { rolled = null; draw(); } }, 'Average') : null;
   const rollAb = mode === '5e' ? h('button', { class: 'btn sm', title: 'Roll their ability scores, 3d6+2 each (a set averaging under 12 is rolled again), the best to their class’s own', onclick: rollScores }, '🎲 Roll stats') : null;
   const resetAb = mode === '5e' ? h('button', { class: 'btn sm', title: 'Back to the stat line’s own scores', onclick: () => { scores = null; draw(); } }, 'Stat line') : null;
   if (mode === '5e') fitRole();
@@ -279,7 +360,7 @@ V.quickNPC = async function () {
       let cid, set = { character_name: nm };
       if (mode === '5e') {
         cid = await make5e(nm, k);
-        set = { hp: rolled == null ? average(k[2]) : rolled };
+        set = { hp: hpNow().v };
       } else {
       const r = await V.op({ t: 'char.create', char: { name: nm, sheet } });
       cid = r && r.op && r.op.char && r.op.char.id; if (!cid) throw new Error('No character made');
@@ -319,7 +400,7 @@ V.quickNPC = async function () {
   // then their kit (the SRD's cards, into their inventory) and, for a caster, their spells
   async function make5e(nm, k) {
     const cls = clsSel.value, level = Math.max(1, Math.min(20, +lvIn.value || 1)), race = raceSel.value, a = abil();
-    const hp = rolled == null ? average(k[2]) : rolled, abilities = {}; SHORT2.forEach((x, i) => { abilities[x] = a[i]; });
+    const hp = hpNow().v, abilities = {}; SHORT2.forEach((x, i) => { abilities[x] = a[i]; });
     const features = chosenFeatures().map(f => ({ name: fname(f), text: f.text, kind: f.kind }));
     const sub = subSel.hidden ? '' : subSel.value.replace(/\s*\(.*\)$/, '');
     const r = await V.send({ t: 'createChar5e', char: { name: nm, sheet, level, cls, race, sub, abilities, saves: SAVES[cls] || [], skills: (SKILLS[cls] || SKILLS['']).split(' '), hp, features } });
@@ -339,19 +420,11 @@ V.quickNPC = async function () {
       }
       await Promise.all(ops);
     }
-    const plan = spellBox.checked ? spellPlan(cls, level) : null;
-    if (plan) {
+    const plan = spellBox.checked ? castPlan() : null;
+    if (plan && (plan.cantrips || plan.total)) {
       await V.loadSpells().catch(() => null);
-      const all = V.allSpells ? V.allSpells(ed) : [], mine = all.filter(x => (x.classes || []).some(cc => norm(cc) === norm(cls)));
-      const likes = (LIKES[cls] || []).map(norm), picked = [];
-      for (let l = 0; l <= plan.top; l++) {
-        const want = l === 0 ? plan.cantrips : plan.per(l); if (!want) continue;
-        const pool = mine.filter(x => (x.level || 0) === l);
-        const first = pool.filter(x => likes.includes(norm(x.name))).sort((p, q) => likes.indexOf(norm(p.name)) - likes.indexOf(norm(q.name)));
-        const rest = pool.filter(x => !first.includes(x)).sort(() => Math.random() - .5);
-        picked.push(...first.concat(rest).slice(0, want));
-      }
-      await Promise.all(picked.map(sp => V.op({ t: 'spell.learn', char: cid, spell: sp }).catch(() => null)));
+      const picked = spellsPicked || V.autoSpells(cls, plan, ed, LIKES[cls]);
+      for (const sp of picked) await V.op({ t: 'spell.learn', char: cid, spell: sp }).catch(() => null);   // (in turn: each goes in the next free row)
     }
     return cid;
   }
@@ -363,7 +436,8 @@ V.quickNPC = async function () {
     sect('Who',
       h('div', { class: 'row' }, name, h('button', { class: 'btn', title: 'A name from the Name Forge, in the style of the world’s own names', onclick: roll }, '✦ Forge')),
       h('div', { class: 'row', style: 'margin-top:6px' }, people, sex),
-      h('label', null, 'Who they are'), who),
+      h('div', { class: 'row', style: 'margin:10px 0 4px;align-items:center' }, h('label', { style: 'margin:0;flex:1' }, 'Who they are'),
+        h('button', { class: 'btn sm', title: 'A line to start from (press again for another)', onclick: () => { who.value = someone(); who.placeholder = '“' + someone() + '”'; } }, '✦ Suggest')), who),
     sect('On the table',
       toggle(place, 'Put a token in the middle of the scene', canPlace ? '' : 'Open a scene first'),
       toggle(hidden, 'Hidden from the players (the GM layer)'),
@@ -377,11 +451,11 @@ V.quickNPC = async function () {
       mode === '5e' ? h('div', { class: 'npcbuild' }, raceSel, clsSel, h('label', { class: 'inline', title: 'Their level' }, 'Lv', lvIn)) : null,
       mode === '5e' ? h('div', { class: 'npcbuild' }, subSel) : null,
       statLine,
-      h('div', { class: 'npcrolls' }, rollAb, resetAb, rollHP)),
+      h('div', { class: 'npcrolls' }, rollAb, resetAb, rollHP, avgHP)),
     mode === '5e' ? sect('Features', featList, h('div', { class: 'row', style: 'margin-top:6px' }, addSel)) : null,
     mode === '5e' ? sect('Gear and magic',
       toggle(kitBox, 'Their class’s kit, in their inventory', 'Their class’s starting kit (or the stat line’s gear, with no class)'),
-      toggle(spellBox, 'Spells, if they cast', 'A caster’s cantrips and spells, by class and level')) : null);
+      toggle(spellBox, 'Spells, if they cast', 'A caster’s cantrips and spells, by class and level'), spellArea) : null);
   modal.replaceChildren(h('div', { class: 'dialog npcdlg' + (mode === '5e' ? ' two' : '') },
     h('div', { class: 'dh' }, h('h2', null, 'Quick NPC'), h('button', { onclick: close }, '×')),
     h('div', { class: 'db npcgrid' }, whoCol, whatCol),

@@ -114,6 +114,13 @@ module.exports = function site(S) {
   // borders, pin, hold }] }], rev }. Everyone sees the tales (bar GM-only ones); admins make them.
   const TOURS_FILE = path.join(DIR, 'tours.json'), TOURS_BAK = path.join(DIR, 'tour-backups');
   const toursRead = () => readJSON(TOURS_FILE, null) || { tours: [] };
+  // the map's music (music.json): { tracks: [ids of the tabletop's library], shuffle }
+  const MUSIC_FILE = path.join(DIR, 'music.json');
+  const musicRead = () => { const v = readJSON(MUSIC_FILE, null) || {}; return { tracks: Array.isArray(v.tracks) ? v.tracks : [], shuffle: v.shuffle !== false }; };
+  function musicFor() {
+    const M = musicRead(), L = S.soundLibrary ? S.soundLibrary() : { tracks: [] }, byId = new Map((L.tracks || []).map(t => [t.id, t]));
+    return { shuffle: M.shuffle, tracks: M.tracks.map(id => byId.get(id)).filter(Boolean).map(t => ({ id: t.id, name: t.name, dur: t.dur || null, url: '/api/site/music/file/' + t.id })) };
+  }
   function cleanTours(b) {
     const seen = new Set();
     const tours = (Array.isArray(b.tours) ? b.tours : []).slice(0, 200).map(t => {
@@ -259,12 +266,14 @@ module.exports = function site(S) {
     .sort((a, b) => String(a.created).localeCompare(String(b.created)));
   function saveAtlas(a) { a.savedAt = new Date().toISOString(); writeJSON(atlasFile(a.id), a); atlasCache.set(a.id, a); return a.savedAt; }
   // pictures made by make_tiles.bat as versions: maps/<folder>/mapinfo.js beside its tiles
-  const MAPS_DIR = fs.existsSync(path.join(DATA, 'maps')) ? path.join(DATA, 'maps') : path.join(ROOT, 'maps');   // (a world's own, when it has them)
+  // map versions' pictures: the world's own maps/ (where new ones go) and the site's, a folder of either
+  const mapsDir = () => path.join(DATA, 'maps');
   const cleanTiles = t => /^[a-z0-9_-]{1,60}$/i.test(String(t || '')) ? String(t) : '';
   function tileSets() {
     let dirs = [];
-    try { dirs = fs.readdirSync(MAPS_DIR, { withFileTypes: true }).filter(d => d.isDirectory() && cleanTiles(d.name) && fs.existsSync(path.join(MAPS_DIR, d.name, 'mapinfo.js'))).map(d => d.name); } catch (e) { /* no maps folder */ }
-    return dirs.map(d => ({ id: d, name: d.replace(/[-_]+/g, ' ') }));
+    for (const MAPS_DIR of [path.join(DATA, 'maps'), path.join(ROOT, 'maps')])
+    try { dirs.push(...fs.readdirSync(MAPS_DIR, { withFileTypes: true }).filter(d => d.isDirectory() && cleanTiles(d.name) && fs.existsSync(path.join(MAPS_DIR, d.name, 'mapinfo.js'))).map(d => d.name)); } catch (e) { /* no maps folder */ }
+    return [...new Set(dirs)].map(d => ({ id: d, name: d.replace(/[-_]+/g, ' ') }));
   }
 
   // ───────── the wiki ─────────
@@ -903,6 +912,28 @@ module.exports = function site(S) {
       saveSky(b, user);
       return sendJSON(res, 200, skyFor(true)), true;
     }
+    // ── the map's music: tunes from the tabletop's sound library that visitors can play on the site; admins choose them
+    if (q === '/music' && m === 'GET') return sendJSON(res, 200, musicFor()), true;
+    if (q === '/music/library' && m === 'GET') {
+      if (!admin) return deny(res), true;
+      const L = S.soundLibrary ? S.soundLibrary() : { tracks: [], playlists: [] };
+      return sendJSON(res, 200, { tracks: (L.tracks || []).map(t => ({ id: t.id, name: t.name, dur: t.dur || null, kind: t.kind || null })),
+        folders: (L.playlists || []).map(f => ({ id: f.id, name: f.name, kind: f.kind || null, tracks: (f.tracks || []).slice() })), chosen: musicRead() }), true;
+    }
+    if (q === '/music' && m === 'PUT') {
+      if (!admin) return deny(res), true;
+      const b = await bodyJSON(req, 1e5) || {};
+      const ids = Array.isArray(b.tracks) ? [...new Set(b.tracks.map(x => str(x, 40)).filter(Boolean))].slice(0, 500) : musicRead().tracks;
+      writeJSON(MUSIC_FILE, { tracks: ids, shuffle: b.shuffle == null ? musicRead().shuffle : !!b.shuffle });
+      return sendJSON(res, 200, musicFor()), true;
+    }
+    if ((mm = /^\/music\/file\/([\w-]{1,40})$/.exec(q)) && m === 'GET') {   // only the chosen tunes, for anyone who can see the site
+      const t = musicRead().tracks.includes(mm[1]) && S.soundLibrary && (S.soundLibrary().tracks || []).find(x => x.id === mm[1]);
+      const f = t && S.soundFile ? S.soundFile(t.url) : null;
+      if (!f || !fs.existsSync(f)) { res.writeHead(404); res.end('Not found'); return true; }
+      serveFile(req, res, f);
+      return true;
+    }
     // ── tales: everyone can watch them (but GM-only ones); admins make them
     if (q === '/tours' && m === 'GET') return sendJSON(res, 200, toursFor(admin)), true;
     if (q === '/tours' && m === 'PUT') {
@@ -1160,5 +1191,51 @@ module.exports = function site(S) {
     }, 500);
   })();
 
-  return { handle, settings, docToWiki, docxToMarkdown, calendar: () => calFor(true), calendarFor: calFor, getAtlas };
+  // ───────── for compendium packs (server/packs.js) ─────────
+  const packApi = {
+    // wiki pages in (their folders as they come, under a folder of the pack's own if asked); a title already in that
+    // folder is left alone
+    addPages(list, user) {
+      let made = 0, skipped = 0;
+      for (const x of list) {
+        const title = cleanTitle(x.title), folder = cleanFolder(x.folder);
+        if (!title || titleTaken(title, folder)) { skipped++; continue; }
+        const pg = { id: uid('p'), title, folder, md: str(x.md, 2e6), gmOnly: !!x.gmOnly, created: now(), updated: now(), by: user.id, rev: 1, summary: str(x.summary, 200) || 'From a compendium pack' };
+        pages.set(pg.id, pg); savePage(pg); ensureFolders(folder); made++;
+      }
+      saveDrive();
+      return { made, skipped };
+    },
+    pages: () => [...pages.values()].filter(x => !x.deleted).map(x => ({ title: x.title, folder: x.folder || '', md: x.md, gmOnly: !!x.gmOnly })),
+    world: () => JSON.parse(JSON.stringify(world)),
+    // a version of the world map, over a picture of its own (maps/<tiles>)
+    addAtlas(name, tiles, data, user) {
+      const d = Object.assign({ types: [], markers: [], unplaced: [], nations: [], borders: [], settings: {} }, data || {}); delete d.savedAt;
+      const a = { id: uid('a'), name: str(name, 80).trim() || 'A world map', tiles: cleanTiles(tiles), created: now(), by: user.id, data: d };
+      saveAtlas(a);
+      return { id: a.id, name: a.name, tiles: a.tiles };
+    },
+    atlases: () => listAtlases(),
+    // where map pictures (tile sets) go: the folder in use, so nothing the site already shows is hidden
+    mapsDir,
+    // the main map's own files: mapinfo.js, the land mask and the tiles (the world's, else the site's)
+    mainMapFiles() {
+      const base = fs.existsSync(path.join(DATA, 'mapinfo.js')) && fs.existsSync(path.join(DATA, 'tiles')) ? DATA : ROOT, out = [];
+      if (fs.existsSync(path.join(base, 'mapinfo.js'))) out.push({ name: 'mapinfo.js', file: path.join(base, 'mapinfo.js') });
+      const land = path.join(base, 'data', 'land.js'); if (fs.existsSync(land)) out.push({ name: 'land.js', file: land });
+      for (const f of walk(path.join(base, 'tiles'))) out.push({ name: 'tiles/' + f.name, file: f.file });
+      return out;
+    },
+    iconsDir: () => path.join(DATA, 'icons'),
+    rescanIcons: () => { iconCache = null; },
+    // the world's own map icons (its icons/ folder, and the Drive's Map icons folder)
+    ownIcons() {
+      const out = walk(path.join(DATA, 'icons')).filter(f => /\.(png|svg|webp|jpe?g|gif)$/i.test(f.name)).map(f => ({ name: f.name, file: f.file }));
+      for (const f of drive.files) if (!f.deleted && /^image\//.test(f.type) && (f.folder || '').split('/')[0].toLowerCase() === 'map icons') {
+        const file = path.join(DIR, 'files', f.id); if (fs.existsSync(file)) out.push({ name: [...(f.folder || '').split('/').slice(1), f.name].filter(Boolean).join('/'), file });
+      }
+      return out;
+    }
+  };
+  return { handle, settings, docToWiki, docxToMarkdown, calendar: () => calFor(true), calendarFor: calFor, getAtlas, packApi };
 };

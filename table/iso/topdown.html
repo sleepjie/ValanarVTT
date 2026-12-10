@@ -51,6 +51,8 @@
     <div class="row k-dun"><label for="gdens">Crowded</label><input type="range" id="gdens" min="0" max="100" value="50" title="More rooms, packed tighter"></div>
     <div class="row k-dun"><label for="gloops">Loops</label><input type="range" id="gloops" min="0" max="100" value="30" title="More than one way round"></div>
     <div class="row k-dun"><label for="gwater">Water</label><input type="range" id="gwater" min="0" max="100" value="30" title="Pools and flooding"></div>
+    <div class="row k-dun"><label for="gwide">Passages</label><select id="gwide" title="How wide the passages between rooms are (they narrow to a doorway at each room)"><option value="mixed" selected>Mixed widths</option><option value="wide">Mostly wide</option><option value="narrow">Narrow</option></select></div>
+    <label class="chk k-bld" title="The yard round the building: grass, a path to the door, trees, a cart. Off: just the building, the dark round it"><input type="checkbox" id="gyard" checked> The outside round it (a yard)</label>
     <label class="chk"><input type="checkbox" id="gdark" checked> <span id="gdarkl">Dark: sight on, lit by its torches and fires</span></label>
     <label class="chk" title="Chests, barrels, crates and sacks to suit each room, as objects you can open; each fills from a loot table the first time it's opened"><input type="checkbox" id="gloot" checked> Containers with loot</label>
     <label class="chk k-above" title="Rain, snow and fog outside, and the light following the time of day, from the clock"><input type="checkbox" id="gweather"> Weather and the time of day</label>

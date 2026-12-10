@@ -1,0 +1,326 @@
+{
+ "name": "Bard",
+ "desc": "The Bard class from the SRD 5.1 (CC-BY-4.0, Wizards of the Coast), with its SRD subclass. Make your own from the classes you've brought in: Skill trees › Make from a class.",
+ "system": "5e",
+ "cls": "Bard",
+ "edition": "2014",
+ "levels": 20,
+ "cols": 5,
+ "branches": [
+  {
+   "col": 0,
+   "name": "Bard"
+  },
+  {
+   "col": 2,
+   "name": "Lore"
+  }
+ ],
+ "groups": [
+  {
+   "id": "gycf0moo8",
+   "name": "Bard College",
+   "pick": 1,
+   "at": []
+  }
+ ],
+ "nodes": [
+  {
+   "id": "nzhfjsnge",
+   "name": "Bardic Inspiration",
+   "text": "You can inspire others through stirring words or music. To do so, you use a bonus action on your turn to choose one creature other than yourself within 60 feet of you who can hear you. That creature gains one Bardic Inspiration die, a d6. Once within the next 10 minutes, the creature can roll the die and add the number rolled to one ability check, attack roll, or saving throw it makes. The creature can wait until after it rolls the d20 before deciding to use the Bardic Inspiration die, but must decide before the GM says whether the roll succeeds or fails. Once the Bardic Inspiration die is rolled, it is lost. A creature can have only one Bardic Inspiration die at a time.\n\nYou can use this feature a number of times equal to your Charisma modifier (a minimum of once). You regain any expended uses when you finish a long rest.\n\nYour Bardic Inspiration die changes when you reach certain levels in this class. The die becomes a d8 at 5th level, a d10 at 10th level, and a d12 at 15th level.",
+   "icon": "musical-notes",
+   "x": 0,
+   "level": 1,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Bard",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "nmdjrp7bn",
+   "name": "Spellcasting: Bard",
+   "text": "You have learned to untangle and reshape the fabric of reality in harmony with your wishes and music. Your spells are part of your vast repertoire, magic that you can tune to different situations.",
+   "icon": "spell-book",
+   "x": 1,
+   "level": 1,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Bard",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "ny66pbvi3",
+   "name": "Jack of All Trades",
+   "text": "Starting at 2nd level, you can add half your proficiency bonus, rounded down, to any ability check you make that doesn't already include your proficiency bonus.",
+   "icon": "star-swirl",
+   "x": 0,
+   "level": 2,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Bard",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "napl46n2r",
+   "name": "Song of Rest",
+   "text": "Beginning at 2nd level, you can use soothing music or oration to help revitalize your wounded allies during a short rest. If you or any friendly creatures who can hear your performance regain hit points at the end of the short rest by spending one or more Hit Dice, each of those creatures regains an extra 1d6 hit points.\n\nThe extra hit points increase when you reach certain levels in this class: to 1d8 at 9th level, to 1d10 at 13th level, and to 1d12 at 17th level.",
+   "icon": "lyre",
+   "x": 1,
+   "level": 2,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Bard",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "n9086i6tt",
+   "name": "Bard College",
+   "text": "At 3rd level, you delve into the advanced techniques of a bard college of your choice, such as the College of Lore. Your choice grants you features at 3rd level and again at 6th and 14th level.",
+   "icon": "lyre",
+   "x": 0,
+   "level": 3,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Bard",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "n55ww6xzr",
+   "name": "Expertise",
+   "text": "At 3rd level, choose two of your skill proficiencies. Your proficiency bonus is doubled for any ability check you make that uses either of the chosen proficiencies. At 10th level, you can choose another two skill proficiencies to gain this benefit.",
+   "icon": "star-swirl",
+   "x": 1,
+   "level": 3,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Bard",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "nrfo5meyb",
+   "name": "Ability Score Improvement",
+   "text": "When you reach 4th level, and again at 8th, 12th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can't increase an ability score above 20 using this feature.",
+   "icon": "muscle-up",
+   "x": 0,
+   "level": 4,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "note",
+   "card": {
+    "kind": "class",
+    "cls": "Bard",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "nxibb4phw",
+   "name": "Font of Inspiration",
+   "text": "Beginning when you reach 5th level, you regain all of your expended uses of Bardic Inspiration when you finish a short or long rest.",
+   "icon": "musical-notes",
+   "x": 0,
+   "level": 5,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Bard",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "npteivb34",
+   "name": "Countercharm",
+   "text": "At 6th level, you gain the ability to use musical notes or words of power to disrupt mind-influencing effects. As an action, you can start a performance that lasts until the end of your next turn. During that time, you and any friendly creatures within 30 feet of you have advantage on saving throws against being frightened or charmed. A creature must be able to hear you to gain this benefit. The performance ends early if you are incapacitated or silenced or if you voluntarily end it (no action required).",
+   "icon": "shield-reflect",
+   "x": 0,
+   "level": 6,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Bard",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "nn2iosjds",
+   "name": "Magical Secrets",
+   "text": "By 10th level, you have plundered magical knowledge from a wide spectrum of disciplines. Choose two spells from any class, including this one. A spell you choose must be of a level you can cast, as shown on the Bard table, or a cantrip.\n\nThe chosen spells count as bard spells for you and are included in the number in the Spells Known column of the Bard table.\n\nYou learn two additional spells from any class at 14th level and again at 18th level.",
+   "icon": "book-aura",
+   "x": 0,
+   "level": 10,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Bard",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "nlgcmldsa",
+   "name": "Superior Inspiration",
+   "text": "At 20th level, when you roll initiative and have no uses of Bardic Inspiration left, you regain one use.",
+   "icon": "musical-notes",
+   "x": 0,
+   "level": 20,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Bard",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "n6x21wahq",
+   "name": "Lore",
+   "text": "The Lore bard college: its features come at the levels below.\n\nWhen you join the College of Lore at 3rd level, you gain proficiency with three skills of your choice.",
+   "icon": "anvil",
+   "x": 2,
+   "level": 3,
+   "needs": [
+    "n9086i6tt"
+   ],
+   "group": "gycf0moo8",
+   "auto": false,
+   "kind": "subclass",
+   "card": {
+    "kind": "class",
+    "cls": "Bard",
+    "sub": "Lore (Bard College)"
+   }
+  },
+  {
+   "id": "nmanuajok",
+   "name": "Bonus Proficiencies",
+   "text": "When you join the College of Lore at 3rd level, you gain proficiency with three skills of your choice.",
+   "icon": "anvil",
+   "x": 3,
+   "level": 3,
+   "needs": [
+    "n6x21wahq"
+   ],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Bard",
+    "sub": "Lore (Bard College)",
+    "source": ""
+   }
+  },
+  {
+   "id": "npetjg9ij",
+   "name": "Cutting Words",
+   "text": "Also at 3rd level, you learn how to use your wit to distract, confuse, and otherwise sap the confidence and competence of others.\n\nWhen a creature that you can see within 60 feet of you makes an attack roll, an ability check, or a damage roll, you can use your reaction to expend one of your uses of Bardic Inspiration, rolling a Bardic Inspiration die and subtracting the number rolled from the creature's roll.\n\nYou can choose to use this feature after the creature makes its roll, but before the GM determines whether the attack roll or ability check succeeds or fails, or before the creature deals its damage. The creature is immune if it can't hear you or if it's immune to being charmed.",
+   "icon": "sonic-shout",
+   "x": 4,
+   "level": 3,
+   "needs": [
+    "n6x21wahq"
+   ],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Bard",
+    "sub": "Lore (Bard College)",
+    "source": ""
+   }
+  },
+  {
+   "id": "n6hlu69t5",
+   "name": "Additional Magical Secrets",
+   "text": "At 6th level, you learn two spells of your choice from any class. A spell you choose must be of a level you can cast, as shown on the Bard table, or a cantrip. The chosen spells count as bard spells for you but don't count against the number of bard spells you know.",
+   "icon": "book-aura",
+   "x": 2,
+   "level": 6,
+   "needs": [
+    "n6x21wahq"
+   ],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Bard",
+    "sub": "Lore (Bard College)",
+    "source": ""
+   }
+  },
+  {
+   "id": "np9hyxstm",
+   "name": "Peerless Skill",
+   "text": "Starting at 14th level, when you make an ability check, you can expend one use of Bardic Inspiration. Roll a Bardic Inspiration die and add the number rolled to your ability check. You can choose to do so after you roll the die for the ability check, but before the GM tells you whether you succeed or fail.",
+   "icon": "star-swirl",
+   "x": 2,
+   "level": 14,
+   "needs": [
+    "n6x21wahq"
+   ],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Bard",
+    "sub": "Lore (Bard College)",
+    "source": ""
+   }
+  }
+ ]
+}

@@ -156,7 +156,7 @@ body.view-wiki #maptools, body.view-wiki #maptools + .tbsep, #maptools:not(:has(
   padding: 8px 12px 0; background: var(--chrome); border: 1px solid var(--chrome-line); border-radius: 12px; box-shadow: 0 12px 32px rgba(0,0,0,.38);
   max-width: calc(100vw - 24px); flex-wrap: wrap; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
 }
-body.panel-open #editbar { max-width: calc(100vw - 424px); }
+body.panel-open #editbar { max-width: calc(100vw - var(--hot) - 436px); }
 #editbar[hidden] { display: none; }
 #editbar .ebg { display: flex; flex-direction: column; gap: 6px; padding-bottom: 9px; min-width: 0; }
 #editbar .ebg + .ebg { padding-left: 14px; border-left: 1px solid var(--chrome-line); }
@@ -183,6 +183,22 @@ body.panel-open #editbar { max-width: calc(100vw - 424px); }
 #palette button img { width: 100%; height: 100%; object-fit: contain; }
 #palette button:hover { border-color: var(--gold); transform: translateY(-1px); }
 #palette button.on { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold); }
+/* the + after the icons: the kinds of place */
+#palette button.paladd { display: grid; place-items: center; background: transparent; border: 2px dashed color-mix(in srgb, var(--fg) 30%, transparent); color: color-mix(in srgb, var(--fg) 75%, transparent); }
+#palette button.paladd svg { width: 18px; height: 18px; }
+#palette button.paladd:hover, #palette button.paladd.on { border-style: solid; border-color: var(--gold); color: var(--gold); }
+/* the drawing tool in hand: its own controls along the bar, under the groups */
+#ebmodes { grid-column: 1 / -1; contain: inline-size; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 -12px; padding: 8px 12px 9px; border-top: 1px solid var(--chrome-line);
+  background: color-mix(in srgb, var(--gold) 6%, transparent); }
+#ebmodes[hidden] { display: none; }
+#ebmodes > .ebl { color: var(--gold); }
+#ebmodes .ebrow { flex: none; flex-wrap: wrap; }
+#ebmodes .tool span { white-space: nowrap; }
+#ebmodes select { height: 34px; padding: 0 8px; border-radius: 8px; border: 1px solid var(--chrome-line); background: color-mix(in srgb, var(--k0) 60%, transparent); color: var(--fg); font: 13px var(--sans); }
+#ebmodes .ebhint { flex: 1 1 260px; min-width: 0; font-size: 11.5px; line-height: 1.35; color: color-mix(in srgb, var(--fg) 62%, transparent); }
+/* the weather painter, when it's the bar's tool */
+.wpaint.inbar { position: static; transform: none; max-width: none; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; z-index: auto; width: 100%; }
+.wpaint.inbar .wphint { flex-basis: 100%; }
 #status { display: flex; gap: 6px; align-items: center; padding: 0 4px; white-space: nowrap; }
 #editbar #status { grid-column: 1 / -1; margin: 0 -12px; padding: 5px 12px 6px; gap: 7px; border-top: 1px solid var(--chrome-line); border-radius: 0 0 12px 12px;
   background: color-mix(in srgb, var(--k0) 28%, transparent); font-size: 11.5px; color: color-mix(in srgb, var(--fg) 72%, transparent); }
@@ -202,6 +218,8 @@ body.panel-open #editbar { max-width: calc(100vw - 424px); }
   background: var(--gold); color: var(--ink); border-radius: 4px; box-shadow: 0 2px 10px rgba(0,0,0,0.4);
 }
 #banner[hidden] { display: none; }
+/* with the edit bar up, the banner sits at the foot of the map, clear of the bar */
+body.editing #banner { top: auto; bottom: 56px; }
 #banner b { font-weight: 700; }
 #banner button { height: 26px; padding: 0 10px; cursor: pointer; border-radius: 3px; border: 1px solid rgba(0,0,0,0.35); background: color-mix(in srgb, var(--hi) 35%, transparent); }
 #banner button:hover { background: color-mix(in srgb, var(--hi) 60%, transparent); }
@@ -330,6 +348,12 @@ body.panel-open #editbar { max-width: calc(100vw - 424px); }
 .dialog { width: min(980px, 94vw); max-height: 88vh; display: flex; flex-direction: column; background: var(--parch); color: var(--ink); border-radius: 6px; box-shadow: 0 10px 40px rgba(0,0,0,0.5); }
 .dialog .dh { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
 .dialog .dh h3 { margin: 0; font: 600 18px var(--serif); }
+.dialog .dh h2 { flex: 1; margin: 0; font: 600 19px var(--serif); }
+.dialog .dh > button:last-child:not(.btn) { margin-left: auto; width: 30px; height: 30px; border: 0; border-radius: 6px; background: none; color: var(--ink-soft); font-size: 22px; line-height: 1; cursor: pointer; }
+.dialog .dh > button:last-child:not(.btn):hover { background: color-mix(in srgb, var(--ink) 8%, transparent); color: var(--ink); }
+.dialog .db { padding: 12px 18px; overflow-y: auto; flex: 1; min-height: 0; }
+.dialog .df { display: flex; align-items: center; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--line); }
+.dialog .grow { flex: 1; }
 .dialog .tabs { display: flex; gap: 4px; margin-left: 12px; }
 .dialog .tabs button { height: 28px; padding: 0 10px; border-radius: 3px; border: 1px solid var(--line); background: #fffaf0; cursor: pointer; }
 .dialog .tabs button.on { background: var(--ink); color: var(--parch); border-color: var(--ink); }
@@ -1772,6 +1796,59 @@ body.sky-night .ambtitle b, body.sky-night .ambtitle .pre, body.sky-night .ambti
 .ambvol .lab { font-weight: 600; letter-spacing: .04em; opacity: .8; }
 .ambvol input[type=range] { width: 150px; accent-color: var(--gold, var(--gold)); cursor: pointer; }
 .ambvol span { min-width: 34px; text-align: right; font-variant-numeric: tabular-nums; opacity: .85; }
+
+/* ---------- the map's jukebox: the player by the tool bar, the corner player elsewhere, the admin's chooser ---------- */
+#musicToggle.playing:not(.on) svg { color: var(--gold); }
+.jukepop { position: fixed; z-index: 2000; width: 250px; padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 8px;
+  background: var(--chrome, color-mix(in srgb, var(--k1) 35.8%, var(--k0))); border: 1px solid var(--chrome-line, color-mix(in srgb, var(--k1) 96.6%, var(--k0))); border-radius: 10px; box-shadow: 0 10px 28px rgba(0,0,0,.45); color: var(--fg); font: 13px var(--sans); }
+.jukepop[hidden], .jukemini[hidden] { display: none; }
+.jukepop .jhead { display: flex; align-items: center; justify-content: space-between; }
+.jukepop .jhead b { font: 600 11px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: color-mix(in srgb, var(--fg) 60%, transparent); }
+.jukepop .jlink { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--chrome-line); background: none; color: var(--fg); cursor: pointer; font: 12px var(--sans); }
+.jukepop .jlink svg { width: 15px; height: 15px; }
+.jukepop .jlink:hover { border-color: var(--gold); color: var(--gold); }
+.jukepop .jnow { font: 600 14px var(--serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--fg-hi, var(--fg)); }
+.jukepop .jctl { display: flex; gap: 6px; align-items: center; }
+.jib { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border-radius: 50%; border: 1px solid var(--chrome-line); background: color-mix(in srgb, var(--hi) 5%, transparent); color: var(--fg); cursor: pointer; }
+.jib svg { width: 16px; height: 16px; }
+.jib:hover { border-color: var(--gold); color: var(--gold); }
+.jib.on { color: var(--gold); border-color: color-mix(in srgb, var(--gold) 60%, transparent); }
+.jukepop .jctl .jib:nth-child(2) { width: 42px; height: 42px; background: var(--gold); border-color: var(--gold); color: #1d1a16; }
+.jukepop .jctl .jib:nth-child(4) { margin-left: auto; }
+.jukepop .jvol { display: flex; align-items: center; gap: 10px; color: color-mix(in srgb, var(--fg) 70%, transparent); font-size: 12px; }
+.jukepop .jvol input { flex: 1; accent-color: var(--gold); cursor: pointer; }
+.jukepop .jnone, .jukechoose .jnone { margin: 0; font-size: 12.5px; line-height: 1.4; color: color-mix(in srgb, var(--fg) 65%, transparent); }
+.jukemini { position: fixed; z-index: 2600; left: 14px; bottom: 14px; display: flex; align-items: center; gap: 8px; max-width: 320px; padding: 6px 8px 6px 12px; border-radius: 999px;
+  background: var(--chrome, color-mix(in srgb, var(--k1) 35.8%, var(--k0))); border: 1px solid var(--chrome-line); box-shadow: 0 6px 18px rgba(0,0,0,.4); color: var(--fg); font: 12.5px var(--sans); }
+.jukemini .jmic svg { width: 16px; height: 16px; color: var(--gold); display: block; }
+.jukemini .jmname { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.jukemini .jib { width: 28px; height: 28px; flex: none; }
+.jukemini .jib svg { width: 13px; height: 13px; }
+.jukechoose { position: fixed; inset: 0; z-index: 3000; display: grid; place-items: center; background: rgba(0,0,0,.5); }
+.jukechoose .jcbox { width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 80px); display: flex; flex-direction: column; background: var(--chrome, color-mix(in srgb, var(--k1) 35.8%, var(--k0))); color: var(--fg);
+  border: 1px solid var(--chrome-line); border-radius: 12px; box-shadow: 0 18px 50px rgba(0,0,0,.55); font: 13px var(--sans); }
+.jukechoose .jchead { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 4px; }
+.jukechoose .jchead b { font: 600 18px var(--serif); }
+.jukechoose .jchead .x { width: 30px; height: 30px; border: 0; background: none; color: var(--fg); font-size: 20px; cursor: pointer; }
+.jukechoose .jcsub { margin: 0; padding: 0 16px 10px; font-size: 12.5px; line-height: 1.4; color: color-mix(in srgb, var(--fg) 65%, transparent); }
+.jukechoose .jclist { overflow: auto; padding: 4px 16px; border-top: 1px solid var(--chrome-line); border-bottom: 1px solid var(--chrome-line); }
+.jukechoose .jcf { padding: 4px 0; }
+.jukechoose .jcfh { display: flex; align-items: center; gap: 8px; }
+.jukechoose .jcft { flex: 1; display: flex; align-items: baseline; gap: 6px; text-align: left; padding: 6px 4px; border: 0; background: none; color: var(--fg); font: 600 13.5px var(--sans); cursor: pointer; }
+.jukechoose .jcft i { font-style: normal; font-weight: 400; color: color-mix(in srgb, var(--fg) 55%, transparent); font-size: 12px; }
+.jukechoose .jcft em { margin-left: auto; font-style: normal; font-weight: 400; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: color-mix(in srgb, var(--fg) 45%, transparent); }
+.jukechoose .jcft-list { padding: 0 0 4px 26px; }
+.jukechoose .jcrow { display: flex; align-items: center; gap: 8px; padding: 3px 0; cursor: pointer; }
+.jukechoose .jcrow span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.jukechoose .jcrow i { font-style: normal; font-size: 11.5px; color: color-mix(in srgb, var(--fg) 50%, transparent); font-variant-numeric: tabular-nums; }
+.jukechoose input[type=checkbox] { accent-color: var(--gold); width: 15px; height: 15px; cursor: pointer; }
+.jukechoose .jcfoot { display: flex; align-items: center; gap: 10px; padding: 12px 16px; }
+.jukechoose .jccount { margin-right: auto; color: color-mix(in srgb, var(--fg) 65%, transparent); font-size: 12px; }
+.jukechoose .jcshuf { display: flex; align-items: center; gap: 6px; font-size: 12.5px; }
+.jukechoose .btn { height: 32px; padding: 0 14px; border-radius: 7px; background: none; border: 1px solid var(--chrome-line); color: var(--fg); font: 13px var(--sans); }
+.jukechoose .btn:hover { border-color: var(--gold); color: var(--gold); }
+.jukechoose .btn.primary { background: var(--gold); border-color: var(--gold); color: #1d1a16; font-weight: 600; }
+.jukechoose .btn.primary:hover { filter: brightness(1.08); color: #1d1a16; }
 body.no-labelhalo .mk .lbl, body.no-labelhalo .mk.txt .tl { text-shadow: none; }
 
 /* ───────── the hotbar's new tools ───────── */
@@ -2427,3 +2504,53 @@ html.fsauto.barpeek #topbar { transform: none; }
 #topbar, #hotbar, #map { transition: left .2s ease, width .2s ease, top .2s ease; }
 #skyBtn.skycard { opacity: .3; transition: opacity .25s ease, right .2s ease; }
 #skyBtn.skycard:hover, #skyBtn.skycard:focus-visible, #skyBtn.skycard.on { opacity: 1; }
+
+/* ---------- Admin › Compendium packs ---------- */
+.packs.pkdrop { outline: 2px dashed var(--gold); outline-offset: 6px; border-radius: 8px; }
+.packs .pktop { gap: 12px; align-items: stretch; flex-wrap: wrap; margin-bottom: 6px; }
+.packs .pktop .pkup { flex: 0 1 300px; }
+.packs .pkgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 14px; margin-top: 12px; }
+.packs .pkempty { margin: 12px 0; color: var(--ink-soft); line-height: 1.5; }
+.pkcard { display: flex; gap: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: color-mix(in srgb, var(--parch) 92%, #fff); }
+.pkcard.in { border-color: color-mix(in srgb, var(--gold) 70%, var(--line)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--gold) 30%, transparent); }
+.pkcover { flex: none; width: 84px; height: 84px; border-radius: 8px; overflow: hidden; background: color-mix(in srgb, var(--ink) 12%, transparent); display: grid; place-items: center; }
+.pkcover img { width: 100%; height: 100%; object-fit: cover; }
+.pkcover .pkph { font: 700 34px var(--serif); color: color-mix(in srgb, var(--ink) 45%, transparent); }
+.pkbody { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.pkname b { font: 600 17px var(--serif); }
+.pkdesc { margin: 2px 0; font-size: 13px; line-height: 1.4; color: var(--ink-soft); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.pkchips { display: flex; flex-wrap: wrap; gap: 4px; }
+.pkchip { font-size: 11.5px; padding: 2px 7px; border-radius: 999px; background: color-mix(in srgb, var(--gold) 14%, transparent); color: var(--ink); }
+.pkstate { color: var(--ink-soft); font-style: italic; }
+.pkcard.in .pkstate { color: color-mix(in srgb, var(--gold-dark, var(--gold)) 90%, var(--ink)); font-style: normal; }
+.pkact { gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.pkact .btn { height: 28px; font-size: 12.5px; text-decoration: none; display: inline-flex; align-items: center; }
+.dialog.pkdlg { width: min(640px, calc(100vw - 30px)); }
+.pkpicks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; margin: 10px 0; }
+.pkpick { display: flex; gap: 8px; align-items: flex-start; flex-direction: column; margin: 6px 0; }
+label.pkpick { flex-direction: row; }
+.pkpick input[type=checkbox] { margin-top: 3px; }
+.pkalready { color: var(--gold-dark, var(--gold)); font-size: 11.5px; }
+.pkcamp { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+.pkindent { margin-left: 22px; font-size: 13px; }
+.pksub { margin-left: 22px; font-size: 13px; }
+.pksub summary { cursor: pointer; color: var(--ink-soft); }
+.pksubl { display: flex; flex-direction: column; gap: 2px; max-height: 180px; overflow: auto; padding: 4px 0; }
+.pkgrid2 { display: grid; grid-template-columns: 1fr 1fr 100px; gap: 10px; }
+.pkmake label { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; }
+.pkmake label.inline { flex-direction: row; align-items: center; }
+.pkmake h3 { margin: 14px 0 4px; font: 600 15px var(--serif); }
+.pkcampbox { margin-left: 22px; }
+@media (max-width: 640px) { .pkpicks, .pkgrid2 { grid-template-columns: 1fr; } }
+.pkdlg input[type=text], .pkdlg textarea, .pkdlg select { background: #fffaf0; color: var(--ink); border: 1px solid var(--line); border-radius: 4px; padding: 5px 8px; font: 13.5px var(--sans); }
+.pkdlg textarea { resize: vertical; }
+.pkdlg input[type=checkbox] { accent-color: var(--gold-dark, var(--gold)); width: 15px; height: 15px; }
+/* the world maps: switching between them */
+.worldspop { position: fixed; z-index: 2000; min-width: 220px; padding: 8px; display: flex; flex-direction: column; gap: 2px;
+  background: var(--chrome, color-mix(in srgb, var(--k1) 35.8%, var(--k0))); border: 1px solid var(--chrome-line); border-radius: 10px; box-shadow: 0 10px 28px rgba(0,0,0,.45); color: var(--fg); font: 13px var(--sans); }
+.worldspop[hidden] { display: none; }
+.worldspop b { font: 600 11px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: color-mix(in srgb, var(--fg) 60%, transparent); padding: 2px 6px 6px; }
+.worldspop button { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 7px 8px; border: 0; border-radius: 6px; background: none; color: var(--fg); text-align: left; cursor: pointer; font: 13.5px var(--sans); }
+.worldspop button:hover { background: color-mix(in srgb, var(--gold) 14%, transparent); }
+.worldspop button.on { color: var(--gold); }
+.worldspop button i { font-style: normal; font-size: 11px; opacity: .7; }

@@ -77,8 +77,9 @@ V.openCreator = async function () {
 
   const c = { name: '', sheet: (sheets.find(([, v]) => v.mode === state.camp.mode) || sheets[0])[0], level: 1, race: '', cls: classes.includes('Fighter') ? 'Fighter' : classes[0] || '',
     sub: '', method: '3d6', scores: null, assign: {}, bonus: { str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0 }, classSkills: [], bgSkills: [], feat: '', background: '', allFeats: false,
-    asi: {} };   // asi: level → { type: 'asi', a, b } (+2 to a, or +1 to a and b) | { type: 'feat', feat: id, plus: ability or '' }
-  const STEPS = ['Who', 'Species', 'Class', 'Abilities', 'Skills', 'Feat', 'Level-ups', 'Done'];
+    asi: {}, hpRolls: null, choices: {}, spells: null };   // asi: level → { type: 'asi', a, b } (+2 to a, or +1 to a and b) | { type: 'feat', feat: id, plus: ability or '' }
+  // hpRolls: the hit die rolled for each level after the first (null: the average); choices: feature → options picked; spells: the spells chosen (null: none yet)
+  const STEPS = ['Who', 'Species', 'Class', 'Abilities', 'Skills', 'Feat', 'Level-ups', 'Spells', 'Done'];
   let step = 0, rolling = false;
 
   const base = k => (c.scores && c.assign[k] != null ? c.scores[c.assign[k]] : 10) + (+c.bonus[k] || 0);
@@ -105,12 +106,18 @@ V.openCreator = async function () {
     }
   };
   const die = () => DIE[c.cls] || 8;
+  // hit points: the most at 1st level, then each level's hit die (the average, or as rolled), with Constitution each level
   const hp = () => {
     const cm = mod(final('con'));
     let t = Math.max(1, die() + cm);   // the most at 1st level
-    for (let l = 2; l <= c.level; l++) t += Math.max(1, Math.floor(die() / 2) + 1 + cm);
+    for (let l = 2; l <= c.level; l++) t += Math.max(1, (c.hpRolls && c.hpRolls[l - 2] != null ? c.hpRolls[l - 2] : Math.floor(die() / 2) + 1) + cm);
     return t;
   };
+  const rollHp = () => { c.hpRolls = Array.from({ length: Math.max(0, c.level - 1) }, () => 1 + Math.floor(Math.random() * die())); };
+  const hpLine = () => h('p', { class: 'cc-hp' }, `Hit points at level ${c.level}: `, h('b', null, String(hp())),
+    h('span', { class: 'muted small' }, c.level > 1 ? (c.hpRolls ? `  (rolled: ${c.hpRolls.join(', ')} on d${die()}, each with ${sg(mod(final('con')))} Constitution) ` : `  (d${die()}: the most at 1st, the average after, with ${sg(mod(final('con')))} Constitution each level) `) : `  (d${die()} ${sg(mod(final('con')))})`),
+    c.level > 1 ? h('button', { class: 'btn sm', onclick: () => { rollHp(); draw(); }, title: 'Roll the hit die for each level after the first (with Constitution, at least 1 a level)' }, c.hpRolls ? '🎲 Roll again' : '🎲 Roll them') : null,
+    c.level > 1 && c.hpRolls ? h('button', { class: 'btn sm', onclick: () => { c.hpRolls = null; draw(); } }, 'Average') : null);
   const subLevel = () => { const s = subsOf(c.cls).find(([n]) => n === c.sub); return s ? s[1] : 3; };
   const gained = () => {
     const fs = V.featuresFor({ class: c.cls, base_level: c.level, subclass: c.sub && c.level >= subLevel() ? c.sub : '', race: c.race }, ed);
@@ -149,6 +156,7 @@ V.openCreator = async function () {
     if (s === 4) { const need = (CLASS_SKILLS[c.cls] || [2])[0]; if (c.classSkills.length < need) return `Pick ${need - c.classSkills.length} more class skill${need - c.classSkills.length === 1 ? '' : 's'}`; }
     if (s === 5 && !c.feat && feats.length) return 'Pick a feat';
     if (s === 6) for (const l of asiLevels(c.cls, c.level)) { const a = c.asi[l]; if (!a || (a.type === 'feat' ? !a.feat : !a.a || (a.two && (!a.b || a.b === a.a)))) return `Choose the level ${l} improvement`; }
+    if (s === 6) for (const { f, ch } of choosy()) { const n = (c.choices[f.id || f.name] || []).length; if (n < ch.count) return `${shortName(f)}: pick ${ch.count - n} more`; }
     return '';
   };
   function go(s) {
@@ -162,14 +170,14 @@ V.openCreator = async function () {
     next.textContent = step === STEPS.length - 1 ? 'Make the character' : 'Next';
     why.textContent = '';
     if (step === 6) fillAsi();
-    body.replaceChildren(...[who, species, klass, abilities, skills, feat, levelups, done][step]());
+    body.replaceChildren(...[who, species, klass, abilities, skills, feat, levelups, spells, done][step]());
   }
 
   // ── 1. who ──
   function who() {
     const nm = h('input', { value: c.name, placeholder: 'Their name', style: 'width:100%', oninput: e => { c.name = e.target.value; } });
     setTimeout(() => nm.focus(), 0);
-    const lv = h('select', { class: 'cc-level', onchange: e => { c.level = +e.target.value; fillAsi(); draw(); } }, ...Array.from({ length: 20 }, (_, i) => h('option', { value: i + 1, selected: c.level === i + 1 || null }, `Level ${i + 1}`)));
+    const lv = h('select', { class: 'cc-level', onchange: e => { c.level = +e.target.value; c.spells = null; c.hpRolls = null; fillAsi(); draw(); } }, ...Array.from({ length: 20 }, (_, i) => h('option', { value: i + 1, selected: c.level === i + 1 || null }, `Level ${i + 1}`)));
     const edSeg = h('div', { class: 'seg cc-ed', title: '2014: the SRD 5.1 and its books (PHB 2014, Xanathar’s, Tasha’s…). 2024: the 2024 Player’s Handbook and the books since.' },
       ...['2014', '2024'].map(k => h('button', { class: ed === k ? 'on' : null, onclick: () => {
         if (ed === k) return; ed = k; useEdition();
@@ -191,13 +199,14 @@ V.openCreator = async function () {
       bgs.some(b => b.name === c.background) ? h('p', { class: 'muted small' }, 'The background gives its two skills, its own feat (on top of your free level 0 feat) and +2/+1 to its ability scores; change the skills and bonuses on the later steps.') : null,
       sheets.length > 1 ? h('div', { class: 'row', style: 'gap:12px;margin-top:10px' },
         h('label', null, 'Sheet ', h('select', { onchange: e => { c.sheet = e.target.value; } }, ...sheets.map(([k, v]) => h('option', { value: k, selected: k === c.sheet || null }, v.name))))) : null,
-      h('p', { class: 'muted small' }, 'Hit points: the most at 1st level (the whole hit die plus Constitution), then the average for each level after.')];
+      h('p', { class: 'muted small' }, 'Hit points: the most at 1st level (the whole hit die plus Constitution), then the average for each level after, or rolled (on the Abilities step).')];
   }
   // ── 2. species ──
   function species() {
     const traits = h('div', { class: 'cc-preview' });
     const show = () => {
-      const fs = all.filter(f => f.kind === 'race' && !f.parent && (f.races || []).includes(c.race));
+      // a subrace's traits and its race's ("Hill Dwarf": the dwarf's and the hill dwarf's), as the sheet will have them
+      const fs = c.race ? V.featuresFor({ race: c.race }, ed).filter(f => f.kind === 'race') : [];
       traits.replaceChildren(...(c.race ? [h('h3', null, c.race), ...fs.map(f => h('div', { class: 'cc-feat' }, h('b', null, shortName(f)), md(f.text)))] : [h('p', { class: 'muted' }, 'Pick one to see their traits.')]));
     };
     const list = h('div', { class: 'cc-list' }, ...races.map(r => h('button', { class: 'cc-pick' + (r === c.race ? ' on' : ''), onclick: e => {
@@ -220,10 +229,10 @@ V.openCreator = async function () {
     };
     subSel.onchange = e => { c.sub = e.target.value; fill(); };
     const list = h('div', { class: 'cc-list' }, ...classes.map(k => h('button', { class: 'cc-pick' + (k === c.cls ? ' on' : ''), onclick: e => {
-      c.cls = k; c.classSkills = []; c.asi = {}; if (c.scores) autoAssign(); for (const b of list.children) b.classList.toggle('on', b === e.currentTarget); fill();
+      c.cls = k; c.classSkills = []; c.asi = {}; c.spells = null; c.choices = {}; c.hpRolls = null; if (c.scores) autoAssign(); for (const b of list.children) b.classList.toggle('on', b === e.currentTarget); fill();
     } }, k)));
     fill();
-    const lvSel = h('select', { onchange: e => { c.level = +e.target.value; fillAsi(); fill(); } }, ...Array.from({ length: 20 }, (_, i) => h('option', { value: i + 1, selected: c.level === i + 1 || null }, String(i + 1))));
+    const lvSel = h('select', { onchange: e => { c.level = +e.target.value; c.spells = null; c.hpRolls = null; fillAsi(); fill(); } }, ...Array.from({ length: 20 }, (_, i) => h('option', { value: i + 1, selected: c.level === i + 1 || null }, String(i + 1))));
     return [h('div', { class: 'cc-split' }, list, h('div', null, h('div', { class: 'row', style: 'gap:10px;align-items:end' }, h('div', { style: 'flex:1' }, h('label', null, 'Subclass'), subSel), h('div', null, h('label', null, 'Level'), lvSel)), preview))];
   }
   // ── 4. abilities ──
@@ -263,7 +272,7 @@ V.openCreator = async function () {
           h('a', { href: '#', onclick: e => { e.preventDefault(); autoAssign(); redraw(); } }, `Arrange them for a ${c.cls}`), '.'),
         V.isGM() ? h('p', { class: 'muted small' }, h('a', { href: '#', onclick: e => { e.preventDefault(); c.scores = null; c.assign = {}; redraw(); } }, 'Roll again'), ' (you’re the GM)') : null,
         asiLevels(c.cls, c.level).length ? h('p', { class: 'muted small' }, `Totals here are before the Ability Score Improvements from levels ${asiLevels(c.cls, c.level).join(', ')} (the Level-ups step).`) : null,
-        h('p', null, `Hit points at level ${c.level}: `, h('b', null, String(hp())))];
+        hpLine()];
     };
     redraw();
     return [out];
@@ -303,10 +312,27 @@ V.openCreator = async function () {
     return [origin.length ? h('label', { class: 'row', style: 'gap:6px;margin-bottom:6px' }, h('input', { type: 'checkbox', checked: c.allFeats || null, onchange: e => { c.allFeats = e.target.checked; fill(); } }),
       `Show every feat, not just the ${origin.length} origin feats`) : null, h('div', { class: 'cc-split' }, list, preview)];
   }
-  // ── 7. level-ups: each Ability Score Improvement on the way to their level ──
+  // the features they have that come with options (a fighting style, maneuvers, invocations…)
+  const choosy = () => gained().map(f => ({ f, ch: V.featureChoices ? V.featureChoices(f, c.level, ed) : null })).filter(x => x.ch);
+  function choicesBox() {
+    const list = choosy(); if (!list.length) return null;
+    const out = h('div', { class: 'cc-choices' });
+    const redraw = () => out.replaceChildren(h('h3', null, 'Choices'), ...list.map(({ f, ch }) => {
+      const key = f.id || f.name, mine = c.choices[key] || (c.choices[key] = []);
+      return h('div', { class: 'cc-choice' }, h('div', null, h('b', null, shortName(f)), h('span', { class: 'muted small' }, ch.count === 1 ? '  pick one' : `  pick ${ch.count}`)),
+        h('div', { class: 'npcopts' }, ...ch.options.map(o => h('button', { class: 'npcopt' + (mine.includes(o.name) ? ' on' : ''), title: String(o.text || '').slice(0, 500), onclick: () => {
+          let cur = mine.includes(o.name) ? mine.filter(x => x !== o.name) : mine.concat(o.name);
+          if (cur.length > ch.count) cur = cur.slice(cur.length - ch.count);
+          c.choices[key] = cur; redraw();
+        } }, o.name))));
+    }));
+    redraw();
+    return out;
+  }
+  // ── 7. level-ups: the features with options, and each Ability Score Improvement on the way to their level ──
   function levelups() {
-    const ls = asiLevels(c.cls, c.level);
-    if (!ls.length) return [h('p', { class: 'muted' }, `Nothing to choose: a ${c.cls}'s first Ability Score Improvement is at level ${(ASI_LEVELS[c.cls] || [4])[0]}.`)];
+    const ls = asiLevels(c.cls, c.level), cb = choicesBox();
+    if (!ls.length) return [cb, h('p', { class: 'muted' }, `No improvements to choose: a ${c.cls}'s first Ability Score Improvement is at level ${(ASI_LEVELS[c.cls] || [4])[0]}.`)];
     const general = feats.filter(f => !isOrigin(f) && !/^ability score improvement$/i.test(f.name)).sort((a, b) => a.name.localeCompare(b.name));   // (an ASI is the other two choices)
     const out = h('div');
     const redraw = () => {
@@ -336,11 +362,24 @@ V.openCreator = async function () {
         h('p', null, 'Scores now: ', h('b', null, AB.map(k => `${k.toUpperCase()} ${v[k]}`).join(' · ')), h('span', { class: 'muted small' }, `  · ${hp()} hit points`)));
     };
     redraw();
-    return [out];
+    return [cb, out];
+  }
+  // ── 8. spells: a caster's cantrips and spells, from their class's list ──
+  const castPlan = () => { const ab = V.CASTING_ABILITY && V.CASTING_ABILITY[c.cls]; return V.spellPlanFor ? V.spellPlanFor(c.cls, c.level, ab ? mod(final(ab)) : 0) : null; };
+  function spells() {
+    const plan = castPlan();
+    if (!plan || !(plan.cantrips || plan.total)) return [h('p', { class: 'muted' }, plan ? `A ${c.cls} has no spells yet at level ${c.level}.` : `A ${c.cls} doesn’t cast spells.`)];
+    const box = h('div', null, h('p', { class: 'muted small' }, 'Loading the spells…'));
+    V.loadSpells().then(() => {
+      if (!c.spells) c.spells = V.autoSpells(c.cls, plan, ed);
+      box.replaceChildren(h('p', { class: 'muted small' }, `${plan.cantrips ? plan.cantrips + ' cantrips, and ' : ''}${plan.total} spells ${plan.prepares ? 'prepared' : 'known'} (up to level ${plan.top})${plan.book ? `; a wizard’s spellbook holds ${plan.book} to prepare from` : ''}. Some are picked to start with: change them as you like.`),
+        V.spellPicker({ cls: c.cls, plan, ed, picked: c.spells, onchange: list => { c.spells = list; } }));
+    }).catch(e => box.replaceChildren(h('p', { class: 'muted' }, 'Couldn’t load the spells: ' + e.message)));
+    return [box];
   }
   // ── 8. done ──
   function done() {
-    const fs = gained(), f = feats.find(x => x.id === c.feat), bg = bgs.find(b => b.name === c.background), bf = bg && bg.feat ? bg.feat : '';
+    const fs = withChoices(), f = feats.find(x => x.id === c.feat), bg = bgs.find(b => b.name === c.background), bf = bg && bg.feat ? bg.feat : '';
     return [h('div', { class: 'cc-sum' },
       h('h3', null, c.name || 'Unnamed'),
       h('p', null, [c.race, `${c.cls} ${c.level}`, c.sub && c.level >= subLevel() ? c.sub : '', c.background].filter(Boolean).join(' · ')),
@@ -351,15 +390,18 @@ V.openCreator = async function () {
       asiLevels(c.cls, c.level).length ? h('p', null, 'Level-ups: ' + asiLevels(c.cls, c.level).map(l => { const a = c.asi[l] || {}; return `${l}: ` + (a.type === 'feat' ? ((feats.find(x => x.id === a.feat) || {}).name || '?') + (a.plus ? ` (+1 ${a.plus.toUpperCase()})` : '') : a.b ? `+1 ${String(a.a).toUpperCase()}, +1 ${a.b.toUpperCase()}` : `+2 ${String(a.a).toUpperCase()}`); }).join(' · ')) : null,
       h('p', { class: 'muted small' }, `Onto the sheet: ${fs.length + (f ? 1 : 0)} features and traits (${fs.map(shortName).concat(f ? [f.name] : []).join(', ')}).`),
       c.level >= subLevel() && !c.sub && subsOf(c.cls).length ? h('p', { class: 'muted small' }, 'No subclass picked: add its features later by dragging them onto the sheet.') : null,
-      h('p', { class: 'muted small' }, 'Spells, equipment and anything else go on the sheet afterwards: drag spells and item cards onto it.'))];
+      c.spells && c.spells.length && castPlan() ? h('p', null, 'Spells: ' + c.spells.map(x => x.name).join(', ')) : null,
+      h('p', { class: 'muted small' }, 'Equipment and anything else go on the sheet afterwards: drag item cards (and more spells) onto it.'))];
   }
+  // the features, each with its options picked as cards of their own
+  const withChoices = () => gained().flatMap(f => { const ch = V.featureChoices ? V.featureChoices(f, c.level, ed) : null; return ch && V.featureWithChoices ? V.featureWithChoices(f, c.choices[f.id || f.name] || [], ch) : [f]; });
 
   async function make() {
     for (let i = 0; i < STEPS.length - 1; i++) { const b = blocker(i); if (b) { step = i; draw(); why.textContent = b; return; } }
     next.disabled = true;
     const f = feats.find(x => x.id === c.feat);
     const bg = bgs.find(b => b.name === c.background), bgf = bg && bg.feat ? (bgFeat(bg) ? { name: bg.feat, text: bgFeat(bg).text } : { name: bg.feat, text: `From the ${bg.name} background.` }) : null;
-    const features = gained().map(x => ({ name: shortName(x), text: x.text, kind: x.kind })).concat(f ? [{ name: f.name, text: f.text, kind: 'feat' }] : [])
+    const features = withChoices().map(x => ({ name: shortName(x), text: x.text, kind: x.kind })).concat(f ? [{ name: f.name, text: f.text, kind: 'feat' }] : [])
       .concat(bgf && (!f || f.name.toLowerCase() !== bgf.name.toLowerCase()) ? [{ name: bgf.name, text: bgf.text, kind: 'feat' }] : [])
       .concat(asiLevels(c.cls, c.level).map(l => c.asi[l]).filter(a => a && a.type === 'feat').map(a => feats.find(x => x.id === a.feat)).filter(Boolean).map(x => ({ name: x.name, text: x.text, kind: 'feat' })));
     const abilitiesOut = {}; for (const k of AB) abilitiesOut[k] = final(k);
@@ -368,8 +410,9 @@ V.openCreator = async function () {
         background: c.background.trim(), abilities: abilitiesOut, saves: SAVES[c.cls] || [], skills: c.classSkills.concat(c.bgSkills), hp: hp(), features } });
       close();
       V.toast(`${c.name.trim()} is ready`);
-      // open their sheet once they're in the Journal
+      // open their sheet once they're in the Journal (their spells first)
       for (let i = 0; i < 40 && !(state.camp.characters || []).some(x => x.id === r.id); i++) await new Promise(res => setTimeout(res, 100));
+      if (c.spells && c.spells.length && castPlan()) for (const sp of c.spells) await V.op({ t: 'spell.learn', char: r.id, spell: sp }).catch(() => null);
       if (V.openSheet) V.openSheet(r.id);
     } catch (e) { V.toast(e.message, true); next.disabled = false; }
   }

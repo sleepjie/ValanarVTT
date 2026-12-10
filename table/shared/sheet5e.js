@@ -7,7 +7,10 @@
  *          inspiration, personality, ideals, bonds, flaws, appearance, backstory, notes,
  *          weapons: [{ name, ability: 'str' | 'dex' | 'finesse' | …, magic, damage, dtype, range, ranged }],
  *          spells: [{ level, name, school, time, range, duration, components: 'V, S, M (…)', desc, higher, prepared, ritual, concentration }],
- *          items: [{ name, qty, weight, desc }], features: [{ name, desc, source }] }
+ *          items: [{ name, qty, weight, desc }], features: [{ name, desc, source, sourceType }] }
+ * Both sheets keep features in the same list (Legacy's Features & Traits, repeating_traits: name, source, source_type,
+ * description), so they need no carrying across. The Community sheet once kept them as three blocks of text instead:
+ * migrate() moves any such text into the list.
  */
 (function (root) {
   'use strict';
@@ -73,8 +76,9 @@
   // Community armour types are formulas (the option values of its select)
   const ATYPE = { light: '@{dexterity_mod} + 0.002', medium: '(ceil((@{dexterity_mod}-1)/1e10)*2 - floor((@{dexterity_mod}-2)/1e10)*@{dexterity_mod}) + 0.003', heavy: '0.004' };
   const LTYPE = { light: 'Light Armor', medium: 'Medium Armor', heavy: 'Heavy Armor', shield: 'Shield' };
-  // Community keeps features as three blocks of text; Legacy as a list
+  // Features: one list on both sheets. Community kept them as three blocks of text before it had the list.
   const FEAT_TEXT = { class: 'class_features', race: 'racial_traits', feat: 'class_abilities_and_feats' };
+  const SOURCE_OUT = { race: 'Racial', class: 'Class', feat: 'Feat', background: 'Background', other: 'Other' };
   const FEAT_LABEL = { class: 'Class features', race: 'Racial traits', feat: 'Feats and notes' };
   const HIT_DIE = { barbarian: 12, fighter: 10, paladin: 10, ranger: 10, sorcerer: 6, wizard: 6 };
   // Community has four proficiency boxes; Legacy one ("Languages: …" lines)
@@ -125,8 +129,10 @@
     }
     return out;
   }
-  const featureText = list => list.map(f => f.name === FEAT_LABEL[f.source] ? f.desc : f.desc ? `${f.name}: ${f.desc}` : f.name).join('\n\n');
-  const legacySource = s => /racial/i.test(s || 'Racial') ? 'race' : /class/i.test(s) ? 'class' : 'feat';
+  // (a row with no source shows its sheet's default: Racial, on both)
+  const legacySource = s => /racial/i.test(s || 'Racial') ? 'race' : /class/i.test(s) ? 'class' : /background/i.test(s) ? 'background' : /other/i.test(s) ? 'other' : 'feat';
+  const featureRows = a => rowsById(a, 'traits').filter(([, r]) => r.name).map(([id, r]) =>
+    ({ ref: { sec: 'traits', id }, e: { name: r.name, desc: r.description || '', source: legacySource(r.source), sourceType: r.source_type || '' } }));
 
   // The character's lists, each entry with where it lives on the sheet (ref)
   function listRows(sheet, a) {
@@ -146,7 +152,7 @@
         const ar = parseArmor(r.itemmodifiers);
         if (ar) L.armor.push({ ref: { sec: 'inventory', id }, e: Object.assign({ name: r.itemname }, ar, { worn: r.equipped == null ? true : on(r.equipped) }) });
       }
-      for (const [id, r] of rowsById(a, 'traits')) if (r.name) L.features.push({ ref: { sec: 'traits', id }, e: { name: r.name, desc: r.description || '', source: legacySource(r.source) } });
+      L.features.push(...featureRows(a));
     } else {
       for (const kind of ['melee', 'ranged']) for (let i = 1; i <= 6; i++) {
         const name = a[`${kind}weaponname${i}`]; if (!name) continue;
@@ -168,7 +174,8 @@
           type: t.includes('0.002') ? 'light' : t.includes('0.003') ? 'medium' : t.includes('0.004') ? 'heavy' : /shield/i.test(name) ? 'shield' : 'other',
           magic: n(a['armourmagicbonus' + i]), worn: a['armouractive' + i] == null ? true : on(a['armouractive' + i]) } });
       }
-      for (const src of ['class', 'race', 'feat']) for (const f of parseFeatures(a[FEAT_TEXT[src]], src)) L.features.push({ ref: { text: src }, e: f });
+      L.features.push(...featureRows(a));
+      for (const src of ['class', 'race', 'feat']) for (const f of parseFeatures(a[FEAT_TEXT[src]], src)) L.features.push({ ref: { text: src }, e: f });   // (not moved in yet)
     }
     return L;
   }
@@ -311,7 +318,7 @@
     }
     if (list === 'items') return legacy ? { itemname: e.name, itemcount: e.qty, itemweight: e.weight, itemcontent: e.desc }
       : { inventoryname: e.name, inventoryqty: e.qty, inventoryweight: e.weight, inventorydescription: e.desc };
-    if (list === 'features') return { name: e.name, description: e.desc, source: e.source === 'race' ? 'Racial' : e.source === 'class' ? 'Class' : 'Feat' };
+    if (list === 'features') return { name: e.name, description: e.desc, source: SOURCE_OUT[e.source] || 'Feat', source_type: e.sourceType || '' };
     if (list === 'armor') return { amourname: e.name, armouracbase: e.base, armourtype: ATYPE[e.type] || '0.001', armourmagicbonus: e.magic || 0, armouractive: e.worn ? `@{armourtotalAC${i}}` : '0' };
   }
   // Community slot keys: "meleeweaponname3", "inventoryqty12", "armouracbase2"
@@ -438,23 +445,9 @@
       }
     }
 
-    // features: Legacy's list, Community's three blocks of text
-    {
-      const p = plan(src.features || [], snapL('features'), T.features, nameKey);
-      if (legacy) {
-        for (const [row, e] of p.update) diffRow(rowPrefix(row.ref), rowFields(to, 'features', e), rowFields(to, 'features', row.e));
-        for (const e of p.add) newRow('traits', Object.assign(rowFields(to, 'features', e), { source_type: '' }));
-        for (const row of p.remove) dropRow(row.ref);
-      } else if (p.update.length || p.add.length || p.remove.length) {
-        let list = T.features.map(x => x.e);
-        for (const [row, e] of p.update) list = list.map(x => x === row.e ? e : x);
-        list = list.filter(x => !p.remove.some(r => r.e === x)).concat(p.add);
-        for (const s of ['class', 'race', 'feat']) {
-          const before = featureText(T.features.map(x => x.e).filter(x => x.source === s)), after = featureText(list.filter(x => x.source === s));
-          if (before !== after) set[FEAT_TEXT[s]] = after;
-        }
-      }
-    }
+    // features: the same list on both sheets, so nothing to carry; any text the Community sheet still kept goes into it
+    if (from === 'dnd5e') Object.assign(set, migrate(Object.assign({}, a, set)));
+
     for (const [sec, ids] of Object.entries(order)) set['_reporder_repeating_' + sec] = ids.join(',');
 
     const after = Object.assign({}, a);
@@ -477,7 +470,6 @@
         addRows(s, attrs, sec, list.map(x => closed(rowFields(sheet, 'spells', x))));
       }
       if (m.items && m.items.length && !rows(attrs, 'inventory').length) addRows(s, attrs, 'inventory', m.items.map(i => closed(rowFields(sheet, 'items', i))));
-      if (m.features && m.features.length && !rows(attrs, 'traits').length) addRows(s, attrs, 'traits', m.features.map(f => closed(Object.assign(rowFields(sheet, 'features', f), { source_type: '' }))));
     } else {
       const used = { melee: 0, ranged: 0 };
       for (const kind of ['melee', 'ranged']) for (let i = 1; i <= 6; i++) if (attrs[`${kind}weaponname${i}`]) used[kind] = i;
@@ -495,24 +487,47 @@
       let slot = 0;
       for (let i = 1; i <= 40; i++) if (attrs['inventoryname' + i]) slot = i;
       if (!slot) for (const it of (m.items || []).slice(0, 40)) { slot++; for (const [k, v] of Object.entries(rowFields(sheet, 'items', it))) put(k + slot, v); }
-      const feats = (m.features || []).map(f => Object.assign({}, f, { source: f.source === 'race' ? 'race' : f.source === 'class' ? 'class' : 'feat' }));
-      for (const src of ['class', 'race', 'feat']) if (!attrs[FEAT_TEXT[src]] && feats.some(f => f.source === src)) put(FEAT_TEXT[src], featureText(feats.filter(f => f.source === src)));
     }
+    if (m.features && m.features.length && !rows(attrs, 'traits').length) addRows(s, attrs, 'traits', m.features.map(f => closed(rowFields(sheet, 'features', f))));
     return s;
   }
 
+  // An item card's armour, if it is some: { base, type: 'light' | 'medium' | 'heavy' | 'shield', magic }, else null.
+  // (Cards say it as type "Heavy Armor" and ac "16", "14 + Dex (max 2)" or "+2" for a shield.)
+  function armorOf(it) {
+    if (!it) return null;
+    const type = String(it.type || ''), name = String(it.name || '');
+    if (!(it.kind === 'armor' || /armou?r|shield/i.test(type))) return null;
+    const t = /shield/i.test(type) || /^shield\b/i.test(name) ? 'shield' : /light/i.test(type) ? 'light' : /medium/i.test(type) ? 'medium' : /heavy/i.test(type) ? 'heavy' : null;
+    if (!t) return null;
+    const m = /(\d+)/.exec(String(it.ac || ''));
+    const plus = /(?:^|[\s,(])\+(\d)(?=$|[\s,)])/.exec(name);
+    return { base: m ? +m[1] : t === 'shield' ? 2 : 0, type: t, magic: plus ? +plus[1] : 0 };
+  }
+  // what's worn already: body armour, and a shield
+  const shieldish = e => e.type === 'shield' || /shield/i.test(e.name || '');
+  function wornNow(sheet, attrs) {
+    const L = listRows(sheet, attrs).armor.filter(x => x.e.worn && (x.e.base || x.e.magic));
+    return { body: L.some(x => !shieldish(x.e)), shield: L.some(x => shieldish(x.e)) };
+  }
+
   // One item card going into a character's inventory: a patch of attributes. A row of the same name gets one more;
-  // a weapon also gets an attack (Legacy) or a weapon slot (Community) so it can be rolled.
-  // it: { name, qty, weight, text, weapon: { damage, dtype, range, ranged, finesse, magic } }
+  // a weapon also gets an attack (Legacy) or a weapon slot (Community) so it can be rolled, and armour counts towards
+  // the Armour Class on both: Legacy's row gets the armour's modifiers, Community's armour list a row of its own. It's
+  // worn straight away unless they're wearing armour of that sort (body armour, or a shield) already.
+  // it: { name, qty, weight, text, weapon: { damage, dtype, range, ranged, finesse, magic }, armor: armorOf(card) }
   function addItem(sheet, attrs, it) {
     attrs = attrs || {};
     const s = {}, legacy = sheet === 'dnd5e_legacy', qty = Math.max(1, +it.qty || 1);
     const put = (k, v) => { if (v != null && v !== '') s[k] = String(v); };
     const w = it.weapon, ability = w ? (w.ranged ? 'dex' : w.finesse ? 'dex' : 'str') : null;
+    const ar = it.armor && it.armor.type ? it.armor : null;
+    const wear = ar ? !wornNow(sheet, attrs)[ar.type === 'shield' ? 'shield' : 'body'] : false;
     if (legacy) {
       const same = rowsById(attrs, 'inventory').find(([, r]) => (r.itemname || '').toLowerCase() === it.name.toLowerCase());
       if (same) put(`repeating_inventory_${same[0]}_itemcount`, (+same[1].itemcount || 1) + qty);
-      else addRows(s, attrs, 'inventory', [{ 'options-flag': '0', itemname: it.name, itemcount: qty, itemweight: it.weight || 0, itemcontent: it.text || '', equipped: '1' }]);
+      else addRows(s, attrs, 'inventory', [{ 'options-flag': '0', itemname: it.name, itemcount: qty, itemweight: it.weight || 0, itemcontent: it.text || '',
+        itemmodifiers: ar ? armorMods(ar) : null, equipped: ar && !wear ? '0' : '1' }]);
       if (w && !rows(attrs, 'attack').some(r => (r.atkname || '').toLowerCase() === it.name.toLowerCase()))
         addRows(s, attrs, 'attack', [{ 'options-flag': '0', atkname: it.name, atkflag: '{{attack=1}}', atkattr_base: `@{${ABF[ability]}_mod}`, atkmagic: w.magic || '',
           dmgflag: '{{damage=1}} {{dmg1flag=1}}', dmgbase: w.damage, dmgcustcrit: w.damage, dmgattr: `@{${ABF[ability]}_mod}`, dmgtype: w.dtype, atkrange: w.range || '', atkprofflag: '(@{pb})' }]);
@@ -535,6 +550,70 @@
           put(`${kind}critdmg${i}`, w.damage || ''); put(`${kind}weaponcritrange${i}`, 20);   // (a crit rolls the same dice again)
         }
       }
+      if (ar) {
+        let i = 0, have = false;
+        for (let k = 1; k <= 10; k++) { const n = attrs['amourname' + k]; if (n && n.toLowerCase() === it.name.toLowerCase()) have = true; if (!n && !i) i = k; }
+        if (!have && i) for (const [k, v] of Object.entries(rowFields(sheet, 'armor', Object.assign({ name: it.name, worn: wear }, ar), i))) s[slotKey({ kind: 'armour', i }, k)] = String(v);
+      }
+    }
+    return s;
+  }
+
+  // Armour cards that went into the inventory before armour counted: the rows of those names made to count (once)
+  function fixArmor(sheet, attrs, cards) {
+    let a = Object.assign({}, attrs || {}); const s = {}, legacy = sheet === 'dnd5e_legacy';
+    for (const card of cards || []) {
+      const ar = armorOf(card); if (!ar) continue;
+      const name = norm(card.name), L = listRows(sheet, a);
+      if (L.armor.some(x => norm(x.e.name) === name)) continue;   // counts already
+      const wear = !wornNow(sheet, a)[ar.type === 'shield' ? 'shield' : 'body'];
+      const patch = {};
+      if (legacy) {
+        const row = L.items.find(x => norm(x.e.name) === name); if (!row) continue;
+        const pre = `repeating_inventory_${row.ref.id}_`;
+        patch[pre + 'itemmodifiers'] = armorMods(ar, a[pre + 'itemmodifiers']);
+        patch[pre + 'equipped'] = wear ? '1' : '0';
+        patch.custom_ac_flag = a.custom_ac_flag || '0';   // (its workers work the Armour Class out again)
+      } else {
+        if (!L.items.some(x => norm(x.e.name) === name)) continue;
+        let i = 0; for (let k = 1; k <= 10 && !i; k++) if (!a['amourname' + k]) i = k;
+        if (!i) continue;
+        for (const [k, v] of Object.entries(rowFields(sheet, 'armor', Object.assign({ name: card.name, worn: wear }, ar), i))) patch[slotKey({ kind: 'armour', i }, k)] = String(v);
+      }
+      Object.assign(s, patch); Object.assign(a, patch);
+    }
+    return s;
+  }
+
+  // Some of an item leaving the inventory (sold, given away, dropped): fewer of the row of that name, or the row gone;
+  // armour gone from the inventory stops counting towards the Armour Class (Community: its row in the armour list).
+  function removeItem(sheet, attrs, it, qty) {
+    const a = attrs || {}, s = {}, legacy = sheet === 'dnd5e_legacy', name = norm(it && it.name);
+    qty = Math.max(1, +qty || 1);
+    if (!name) return s;
+    if (legacy) {
+      const same = rowsById(a, 'inventory').find(([, r]) => norm(r.itemname) === name);
+      if (!same) return s;
+      const [id, r] = same, left = n(r.itemcount, 1) - qty;
+      if (left > 0) { s[`repeating_inventory_${id}_itemcount`] = String(left); return s; }
+      const pre = `repeating_inventory_${id}_`;
+      for (const k of Object.keys(a)) if (k.toLowerCase().startsWith(pre)) s[k] = null;
+      s._reporder_repeating_inventory = (a._reporder_repeating_inventory || '').split(',').filter(x => x && x.toLowerCase() !== id).join(',');
+      if (parseArmor(r.itemmodifiers)) s.custom_ac_flag = a.custom_ac_flag || '0';   // (its workers work the Armour Class out again)
+      return s;
+    }
+    let gone = false;
+    for (let i = 1; i <= 40; i++) {
+      if (norm(a['inventoryname' + i]) !== name) continue;
+      const left = n(a['inventoryqty' + i], 1) - qty;
+      if (left > 0) s['inventoryqty' + i] = String(left);
+      else { for (const k of Object.keys(a)) if (new RegExp(`^inventory[a-z]+${i}$`).test(k)) s[k] = null; gone = true; }
+      break;
+    }
+    if (gone) for (let i = 1; i <= 10; i++) if (norm(a['amourname' + i]) === name) {
+      for (const k of Object.keys(a)) if (new RegExp(`^(armour[a-z]+|amourname)${i}$`).test(k)) s[k] = null;
+      s['armouractive' + i] = '0';   // (an empty row counts as worn unless it's said otherwise)
+      break;
     }
     return s;
   }
@@ -579,23 +658,17 @@
     return s;
   }
 
-  // A feature card (a class feature, racial trait or feat) onto the sheet: Legacy's Features & Traits list, or the
-  // matching block of text on the Community sheet. Nothing happens if one of that name is there already.
-  // f: { name, text, kind: 'class' | 'race' | 'feat', cls }
+  // A feature card (a class feature, racial trait or feat) onto the sheet's Features & Traits list (the same on both
+  // sheets). Nothing happens if one of that name is there already.
+  // f: { name, text, kind: 'class' | 'race' | 'feat' | 'background' | 'other', cls, sourceType }
   const plainText = t => String(t || '').replace(/\*\*\*|\*\*|__/g, '').replace(/(^|\s)\*([^*\n]+)\*/g, '$1$2').replace(/^#{1,6}\s*/gm, '').trim();
   function addFeature(sheet, attrs, f) {
     attrs = attrs || {};
-    const s = {}, src = f.kind === 'race' ? 'race' : f.kind === 'class' ? 'class' : 'feat', name = String(f.name || '').trim(), desc = plainText(f.text);
+    const s = {}, src = SOURCE_OUT[f.kind] ? f.kind : 'feat', name = String(f.name || '').trim(), desc = plainText(f.text);
     if (!name) return s;
-    if (sheet === 'dnd5e_legacy') {
-      if (rows(attrs, 'traits').some(r => norm(r.name) === norm(name))) return s;
-      addRows(s, attrs, 'traits', [{ 'options-flag': '0', name, description: desc, source: src === 'race' ? 'Racial' : src === 'class' ? 'Class' : 'Feat',
-        source_type: src === 'class' ? (f.cls || '') : '' }]);
-    } else {
-      const key = FEAT_TEXT[src], cur = String(attrs[key] || '');
-      if (parseFeatures(cur, src).some(x => norm(x.name) === norm(name))) return s;
-      s[key] = (cur.trim() ? cur.trim() + '\n\n' : '') + `${name}: ${desc}`;
-    }
+    if (rows(attrs, 'traits').some(r => norm(r.name) === norm(name))) return s;
+    if (sheet !== 'dnd5e_legacy') for (const t of ['class', 'race', 'feat']) if (parseFeatures(attrs[FEAT_TEXT[t]], t).some(x => norm(x.name) === norm(name))) return s;   // (old text)
+    addRows(s, attrs, 'traits', [{ 'options-flag': '0', name, description: desc, source: SOURCE_OUT[src], source_type: f.sourceType != null ? String(f.sourceType) : src === 'class' ? (f.cls || '') : '' }]);
     return s;
   }
 
@@ -621,6 +694,78 @@
     return s;
   }
 
-  const api = { toModel, fromModel, sync, addItem, addSpell, addFeature, addBackground, plainText, SKILLS, CLASSES };
+  // The Community sheet's old blocks of feature text, moved into the list (a row for each "Name: what it does";
+  // writing that isn't in that form becomes one row of its own). The text is kept, out of sight, as old_<name>.
+  function migrate(attrs) {
+    const a = attrs || {}, s = {}, list = [];
+    for (const src of ['class', 'race', 'feat']) {
+      const t = a[FEAT_TEXT[src]];
+      if (t == null || !String(t).trim()) { if (t != null) s[FEAT_TEXT[src]] = null; continue; }
+      list.push(...parseFeatures(t, src));
+      s['old_' + FEAT_TEXT[src]] = String(t); s[FEAT_TEXT[src]] = null;
+    }
+    const have = new Set(rows(a, 'traits').map(r => norm(r.name)));
+    const add = list.filter(f => !have.has(norm(f.name)) && have.add(norm(f.name)));
+    if (add.length) addRows(s, a, 'traits', add.map(f => closed(rowFields('dnd5e', 'features', f))));
+    return s;
+  }
+  const needsMigrate = (sheet, attrs) => sheet === 'dnd5e' && Object.values(FEAT_TEXT).some(k => attrs && attrs[k] != null);
+  // A feature row taken off again (by name): the attributes to remove, and the new order
+  function removeFeature(attrs, name) {
+    const a = attrs || {}, s = {}, ids = [];
+    for (const [id, r] of rowsById(a, 'traits')) if (norm(r.name) === norm(name)) ids.push(id);
+    if (!ids.length) return s;
+    for (const id of ids) { const pre = `repeating_traits_${id}_`; for (const k of Object.keys(a)) if (k.toLowerCase().startsWith(pre)) s[k] = null; }
+    s._reporder_repeating_traits = (a._reporder_repeating_traits || '').split(',').filter(x => x && !ids.includes(x.toLowerCase())).join(',');
+    return s;
+  }
+
+  // The classes on a sheet and their levels: { fighter: 3, wizard: 1 } (Legacy's main class and its three multiclass rows)
+  function classLevels(sheet, attrs) {
+    const a = attrs || {}, out = {};
+    if (sheet === 'dnd5e_legacy') {
+      const main = norm(a.class === '' && a.cust_classname ? a.cust_classname : a.class);
+      if (main) out[main] = n(a.base_level, 1);
+      for (let i = 1; i <= 3; i++) if (a['multiclass' + i + '_flag'] === '1' && a['multiclass' + i]) out[norm(a['multiclass' + i])] = (out[norm(a['multiclass' + i])] || 0) + n(a['multiclass' + i + '_lvl'], 1);
+    } else for (const c of CLASSES) { const l = n(a[c + '_level']); if (l > 0) out[c] = l; }
+    return out;
+  }
+  const mod = v => Math.floor((n(v, 10) - 10) / 2);
+  // One level more in a class (a new one: multiclassing): the attributes to change. o: { cls, sub, hp: gained,
+  // scores: { str: 16, … } (the new scores, after an improvement) }. Null when the sheet has no room (Legacy: three
+  // classes besides the first).
+  function levelUp(sheet, attrs, o) {
+    const a = attrs || {}, s = {}, legacy = sheet === 'dnd5e_legacy', key = norm(o.cls);
+    if (!key) return null;
+    const lv = classLevels(sheet, a), now = (lv[key] || 0) + 1, Cls = cap(key), sub = String(o.sub || '').trim();
+    if (legacy) {
+      const main = norm(a.class === '' && a.cust_classname ? a.cust_classname : a.class);
+      if (!main || main === key) {
+        if (CLASSES.includes(key)) { s.class = Cls; } else { s.class = ''; s.cust_classname = o.cls; }
+        s.base_level = String(now); if (sub) s.subclass = sub;
+      } else {
+        let slot = 0;
+        for (let i = 1; i <= 3 && !slot; i++) if (a['multiclass' + i + '_flag'] === '1' && norm(a['multiclass' + i]) === key) slot = i;
+        for (let i = 1; i <= 3 && !slot; i++) if (a['multiclass' + i + '_flag'] !== '1') slot = i;
+        if (!slot) return null;
+        s['multiclass' + slot + '_flag'] = '1'; s['multiclass' + slot] = Cls; s['multiclass' + slot + '_lvl'] = String(now);
+        if (sub) s['multiclass' + slot + '_subclass'] = sub;
+      }
+      s.hit_dice = String(n(a.hit_dice, Object.values(lv).reduce((x, y) => x + y, 0)) + 1);
+    } else {
+      if (!CLASSES.includes(key)) return null;
+      s[key + '_level'] = String(now);
+      if (!a.class) s.class = Cls;
+      if (sub && !Object.keys(lv).some(c => c !== key)) s.subclass = sub;   // (one class: its subclass; the sheet has no field for more)
+      const d = HIT_DIE[key] || 8; s['hd_d' + d] = String(n(a['hd_d' + d]) + 1);
+    }
+    if (o.hp) { s.hp_max = String(n(a.hp_max) + o.hp); s.hp = String(n(a.hp, n(a.hp_max)) + o.hp); }
+    if (o.scores) for (const ab of AB) { const v = o.scores[AB3[ab]]; if (v != null) s[legacy ? ab + '_base' : ab] = String(Math.max(1, Math.min(30, Math.round(v)))); }
+    return s;
+  }
+  // a score as the sheet works it out (Legacy adds its bonuses to the base), and its modifier
+  const scoreOf = (sheet, a, k) => sheet === 'dnd5e_legacy' ? n(a[ABF[k]], n(a[ABF[k] + '_base'], 10)) : n(a[ABF[k]], 10);
+
+  const api = { classLevels, levelUp, scoreOf, mod, toModel, fromModel, sync, addItem, addSpell, addFeature, addBackground, removeFeature, migrate, needsMigrate, armorOf, removeItem, fixArmor, plainText, SKILLS, CLASSES, HIT_DIE };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Sheet5e = api;
 })(this);

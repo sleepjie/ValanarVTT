@@ -10,6 +10,17 @@ It started as the site for one homebrew world (Valanar) and is released so anyon
 
 **New here? Start with [Getting started with your own world](docs/GETTING-STARTED.md).**
 
+## Download
+
+**Windows:** get `Valanar-VTT-Setup-0.93.0.exe` from the [Releases page](https://github.com/sleepjie/ValanarVTT/releases)
+and run it. The app is the whole site in its own window, with its server built in: no Node.js, nothing else to install.
+Your worlds are kept in `%APPDATA%\Valanar VTT`, and players on your network can join from any browser
+(*Players › Let players on my network join*).
+
+The installer isn't code-signed yet, so Windows may say it "protected your PC": click **More info › Run anyway**.
+
+On a Mac or Linux, or to host it on a server, run it from the source (below).
+
 ## What's in it
 
 **The world map**
@@ -62,18 +73,31 @@ It started as the site for one homebrew world (Valanar) and is released so anyon
 - Journal of characters and handouts in folders, with per-player permissions; pop-out sheets.
 - Import scenes (walls, lights, tokens) and D&D 5e actors from Foundry VTT exports.
 
+**The Map Forge** (battle maps)
+- Build a battle map by hand or generate one, in the same editor: **top-down** (dungeons, caves, buildings, places
+  outdoors) or **isometric** (outdoors, underground, indoors).
+- Generators with size, crowding, loops, water and a seed; containers that fill from loot tables when first opened.
+- Painted top-down maps follow the time of year (snow only in winter, and only outdoors); isometric maps have summer and
+  winter sets, and see-through walls and trees when a token walks behind them.
+- Undo, a piece palette with search, walls and doors that join up by themselves, and export as a PNG.
+
+**Everywhere**
+- A first-time setup for a new world (your map, your lore, how years are written) and a short Guide after it.
+- Pick your own accent colour; the site and the table follow it.
+- Everyone can change their name and profile picture at any time (the menu under your name).
+
 | | |
 |---|---|
 | ![Wiki](docs/screenshot-wiki.jpg) | ![Table](docs/screenshot-table.jpg) |
 | ![Files](docs/screenshot-files.jpg) | ![Item cards](docs/screenshot-cards.jpg) |
 
-## Try it
+## Run it from the source
 
 You need [Node.js](https://nodejs.org) 18 or newer. Nothing else to install.
 
 ```
-git clone <this repository>
-cd valanar-table
+git clone https://github.com/sleepjie/ValanarVTT.git
+cd ValanarVTT
 node server/server.js
 ```
 
@@ -109,6 +133,8 @@ Details in [docs/HOSTING.md](docs/HOSTING.md).
 - [Your world](docs/YOUR-WORLD.md): your map, icons, places, scale and pages.
 - [Hosting](docs/HOSTING.md): at home, on a server, with Docker; backups and updates.
 - [Contributing](CONTRIBUTING.md): how the code is laid out.
+- [Changelog](CHANGELOG.md): what's new in each release.
+- [The desktop app](desktop/README.md): building the Windows installer.
 
 ## Licence
 

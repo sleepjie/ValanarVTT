@@ -43,6 +43,18 @@ const PATHS = {
   usersgo: '<circle cx="8.5" cy="8.5" r="3"/><path d="M3 18.5c.7-3 2.8-4.6 5.5-4.6s4.8 1.6 5.5 4.6"/><path d="M15 9h6M18.5 6.5 21 9l-2.5 2.5"/>',
   newcard: '<rect x="5" y="2.5" width="14" height="19" rx="2"/><path d="M12 8.5v7M8.5 12h7"/>',
   link: '<path d="M10 14a4 4 0 0 0 5.7 0l3.3-3.3a4 4 0 0 0-5.7-5.7l-1.2 1.2"/><path d="M14 10a4 4 0 0 0-5.7 0L5 13.3A4 4 0 0 0 10.7 19l1.2-1.2"/>',
+  // (objects)
+  chest: '<path d="M3.5 10.5h17v9h-17z"/><path d="M3.5 10.5c0-3.3 2.5-5.5 5-5.5h7c2.5 0 5 2.2 5 5.5"/><path d="M10.5 10.5v3h3v-3M3.5 14h7M13.5 14h7"/>',
+  look: '<path d="M3.5 10.5h17v9h-17z"/><path d="M3.5 10.5 6 4.5h12l2.5 6"/><circle cx="12" cy="15" r="2"/>',
+  lock: '<rect x="5.5" y="10.5" width="13" height="10" rx="1.5"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/><path d="M12 14.5v2.5"/>',
+  unlock: '<rect x="5.5" y="10.5" width="13" height="10" rx="1.5"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 6.8-1.2"/><path d="M12 14.5v2.5"/>',
+  block: '<rect x="4" y="4" width="16" height="16" rx="1"/><path d="M4 20 20 4"/>',
+  dice: '<rect x="3.5" y="3.5" width="17" height="17" rx="3"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/>',
+  eyedark: '<path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3" fill="currentColor" fill-opacity=".45"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  tree: '<circle cx="12" cy="4.5" r="2"/><circle cx="5.5" cy="12" r="2"/><circle cx="18.5" cy="12" r="2"/><circle cx="5.5" cy="19.5" r="2"/><circle cx="18.5" cy="19.5" r="2"/><path d="M10.6 6l-3.7 4.4M13.4 6l3.7 4.4M5.5 14v3.5M18.5 14v3.5"/>',
+  levelup: '<path d="M12 20V7M6.5 12.5L12 7l5.5 5.5"/><path d="M5 4h14"/>',
+  list: '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.1" fill="currentColor"/><circle cx="4.5" cy="12" r="1.1" fill="currentColor"/><circle cx="4.5" cy="18" r="1.1" fill="currentColor"/>',
 };
 const icon = (k, cls) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'ic' + (cls ? ' ' + cls : '')); s.innerHTML = PATHS[k] || ''; return s; };
 V.icon = icon;
@@ -74,8 +86,10 @@ V.tokenOpen = function (id) {
   const ch = charOf(t);
   if (ch) V.openSheet(ch.id); else V.openTokenPanel(id);
 };
-const zoomBy = (t, dir) => V.clamp(Math.round((t.scale || 1) * (dir > 0 ? 1.1 : 1 / 1.1) * 100) / 100, 0.1, 6);
-const LIGHTS = [['none', 'No light', 0, 0, 'none'], ['candle', 'Candle · 5/10 ft', 5, 10, 'candle'], ['torch', 'Torch · 20/40 ft', 20, 40, 'torch'], ['lantern', 'Lantern · 30/60 ft', 30, 60, 'torch']];
+const zoomBy = (t, dir) => V.clamp(Math.round(V.tokenScale(t) * (dir > 0 ? 1.1 : 1 / 1.1) * 100) / 100, 0.1, 6);
+// seeing in the dark (sight.dark, feet): 5e's darkvision ranges
+const DARKVISION = [[0, 'None'], [30, '30 ft'], [60, '60 ft'], [90, '90 ft'], [120, '120 ft']];
+const presetIcon = k => PATHS[k] ? k : 'flame';
 
 // rect: the token on screen ({ left, top, width, height }, page pixels)
 V.tokenMenu = function (id, rect, opts) {
@@ -101,6 +115,7 @@ function render() {
   const btn = (ic, tip, fn, o) => h('button', Object.assign({ class: 'hb' + (o && o.on ? ' on' : '') + (o && o.danger ? ' danger' : '') + (o && o.pop && hud.pop === o.pop ? ' open' : ''), 'data-tip': tip, 'aria-label': tip,
     onclick: e => { e.stopPropagation(); fn(e); } }), icon(ic));
 
+  if (t.prop || t.item) return renderObject(t, { gm, mine, set, setAll, togglePop, btn });
   // ── left column
   const left = [
     t.item && V.showItemCard ? btn('card', 'Show its card', () => { close(); V.showItemCard(t.item, { token: id }); }) : null,
@@ -154,19 +169,24 @@ function render() {
   if (hud.pop === 'cond') {
     const conds = new Set(t.conditions || []);
     pop = h('div', { class: 'hpop condpop' }, h('div', { class: 'pt' }, 'Conditions'),
-      h('div', { class: 'cgrid' }, ...V.CONDITIONS.map(([n, badge, col]) => h('button', { class: 'ct' + (conds.has(n) ? ' on' : ''), style: `--cc:${col}`, title: n,
+      h('div', { class: 'cgrid' }, ...V.CONDITIONS.map(([n, badge, col, ic]) => h('button', { class: 'ct' + (conds.has(n) ? ' on' : ''), style: `--cc:${col}`, title: n,
         onclick: () => { const on = !conds.has(n); setAll(tt => { const c = new Set(tt.conditions || []); on ? c.add(n) : c.delete(n); return { conditions: [...c] }; }); } },
-        h('span', { class: 'cb' }, badge), h('span', { class: 'cn' }, n)))),
+        h('span', { class: 'cb' }, (ic && V.condSvg(ic)) || badge), h('span', { class: 'cn' }, n)))),
       conds.size ? h('button', { class: 'pclear', onclick: () => setAll(() => ({ conditions: [] })) }, 'Clear all') : null);
   } else if (hud.pop === 'light') {
-    const l = t.light || {};
+    const l = t.light || {}, lit = (l.bright || 0) > 0 || (l.dim || 0) > 0, dark = (t.sight && t.sight.dark) || 0;
+    const same = pr => lit && (l.bright || 0) === pr.bright && (l.dim || 0) === pr.dim && (l.color || '') === (pr.color || '') && (l.angle || 360) === (pr.angle || 360);
     pop = h('div', { class: 'hpop lights' }, h('div', { class: 'pt' }, 'Carry a light'),
-      h('div', { class: 'lrow' }, ...LIGHTS.map(([ic, label, b, d, anim]) => h('button', { class: 'lt' + ((l.bright || 0) === b && (l.dim || 0) === d ? ' on' : ''), title: label,
-        onclick: () => setAll(tt => ({ light: d ? Object.assign({ color: '#ffc477', intensity: 0.5, angle: 360, dir: 0 }, tt.light || {}, { bright: b, dim: d, anim }) : null })) },
-        icon(ic), h('span', null, label.split(' · ')[0])))),
+      h('div', { class: 'lrow wrap' },
+        h('button', { class: 'lt' + (!lit ? ' on' : ''), title: 'No light', onclick: () => setAll(() => ({ light: null })) }, icon('none'), h('span', null, 'None')),
+        ...V.lightPresets().map(pr => h('button', { class: 'lt' + (same(pr) ? ' on' : ''), title: `${pr.name} · ${pr.bright}/${pr.dim} ft${pr.angle && pr.angle < 360 ? ' · a ' + pr.angle + '° cone' : ''}`,
+          onclick: () => setAll(() => ({ light: V.lightFromPreset(pr) })) }, icon(presetIcon(pr.icon)), h('span', null, pr.name)))),
+      gm ? h('div', { class: 'pt' }, 'Sees in the dark') : null,
+      gm ? h('div', { class: 'lrow' }, ...DARKVISION.map(([ft, label]) => h('button', { class: 'lt' + (dark === ft ? ' on' : ''), title: ft ? `Darkvision ${ft} ft: sees in the dark that far (dimly)` : 'No darkvision',
+        onclick: () => setAll(tt => ({ sight: Object.assign({ on: true, range: 0 }, tt.sight || {}, { dark: ft }) })) }, icon(ft ? 'eyedark' : 'none'), h('span', null, label)))) : null,
       h('button', { class: 'pclear', onclick: () => { close(); V.openTokenPanel(id); } }, 'Colour, reach and flicker…'));
   } else if (hud.pop === 'look') {
-    const ring = V.tokenRing(t), zoom = t.scale || 1;
+    const ring = V.tokenRing(t), zoom = V.tokenScale(t);
     const stepper = (label, val, dec, inc, tip) => h('div', { class: 'step', title: tip }, h('span', { class: 'sl' }, label),
       h('button', { onclick: dec }, icon('minus')), h('b', null, val), h('button', { onclick: inc }, icon('plus')));
     pop = h('div', { class: 'hpop look' }, h('div', { class: 'pt' }, 'Look'),
@@ -177,7 +197,7 @@ function render() {
       stepper('Squares', String(t.size || 1), () => setAll(tt => ({ size: Math.max(0.25, (tt.size || 1) - ((tt.size || 1) <= 1 ? 0.25 : 1)) })), () => setAll(tt => ({ size: Math.min(30, (tt.size || 1) + ((tt.size || 1) < 1 ? 0.25 : 1)) })), 'How many squares it covers'),
       h('div', { class: 'seg' },
         h('button', { class: t.pixel ? 'on' : null, title: 'Sharp edges when scaled: for pixel-art sprites', onclick: () => setAll(() => ({ pixel: !t.pixel })) }, icon('pixel'), 'Pixel art'),
-        h('button', { class: zoom !== 1 ? null : 'on', title: 'Picture back to 100%', onclick: () => setAll(() => ({ scale: 1 })) }, '100%')));
+        h('button', { class: t.scale ? null : 'on', title: 'The picture at the scene’s size for tokens', onclick: () => setAll(() => ({ scale: null })) }, 'Default')));
   } else if (hud.pop === 'order') {
     pop = h('div', { class: 'hpop order' }, h('div', { class: 'pt' }, 'Order'),
       h('div', { class: 'lrow' },
@@ -188,6 +208,11 @@ function render() {
         h('button', { class: 'lt' + ((t.layer || 'tokens') === k ? ' on' : ''), onclick: () => { setAll(() => ({ layer: k })); hud.pop = null; close(); } }, h('span', null, label)))));
   }
 
+  place(left, right, top, pop);
+}
+// the columns either side of the token, its hit points above, a pop-out beside
+function place(left, right, top, pop) {
+  const rc = hud.rect;
   const L = h('div', { class: 'hcol l' }, ...left), R = h('div', { class: 'hcol r' }, ...right);
   hud.el.replaceChildren(L, R, top || h('span'), pop || h('span'));
   // place it: the columns hug the token, everything stays on screen
@@ -205,5 +230,37 @@ function render() {
     const flip = fromRight ? x + pop.offsetWidth > W - 4 : x < 4;   // no room on that side: the other side
     place(pop, flip ? (fromRight ? rc.left - gap - bw - 10 - pop.offsetWidth : rc.left + rc.width + gap + bw + 10) : x, cy - pop.offsetHeight / 2);
   }
+}
+// ── an object (scenery, a chest, an item on the floor): what you'd do with a thing, not a creature
+function renderObject(t, o) {
+  const { gm, mine, set, setAll, togglePop, btn } = o, id = t.id, c = t.container;
+  const left = [
+    t.item && V.showItemCard ? btn('card', 'Show its card', () => { close(); V.showItemCard(t.item, { token: id }); }) : null,
+    c ? btn('look', 'Look inside', () => { close(); V.openContainer(id); }) : null,
+    gm ? btn('gear', 'Its settings', () => { close(); V.openTokenPanel(id); }) : null,
+    gm && c ? btn(c.locked ? 'lock' : 'unlock', c.locked ? 'Locked: players can’t open it. Click to unlock' : 'Unlocked: click to lock it', () => set({ container: Object.assign({}, c, { locked: !c.locked }) }), { on: !!c.locked }) : null,
+    gm && c && c.table && !c.rolled ? btn('dice', 'Roll its loot table now', () => V.op({ t: 'container.roll', scene: state.scene.id, id })) : null,
+    mine ? btn('flip', 'Flip it (mirror)', () => setAll(tt => ({ flip: !tt.flip })), { on: !!t.flip }) : null,
+  ].filter(Boolean);
+  const right = [
+    gm && t.prop ? btn('chest', c ? 'A container (players can open it). Click to make it plain scenery' : 'Make it a container (players can open it and take what’s inside)', () => set({ container: c ? null : { items: [] } }), { on: !!c }) : null,
+    gm && t.prop ? btn('block', t.blocks ? 'Blocks light and sight. Click to let them through' : 'Let it block light and sight (like a wall)', () => setAll(tt => ({ blocks: !tt.blocks })), { on: !!t.blocks }) : null,
+    gm ? btn(t.layer === 'gm' ? 'eyeoff' : 'eye', t.layer === 'gm' ? 'Hidden from players: show it' : 'Hide from players (GM layer)', () => setAll(() => ({ layer: t.layer === 'gm' ? 'tokens' : 'gm' })), { on: t.layer === 'gm' }) : null,
+    gm && !hud.opts.world ? btn('layers', 'Order and layer: to front / to back, map, token or GM layer', () => togglePop('order'), { pop: 'order' }) : null,
+    gm ? btn('copy', 'Copy it beside', () => { close(); const cp = Object.assign({}, t); delete cp.id; delete cp._i; cp.x += V.grid().size || 70; if (cp.container) cp.container = Object.assign({}, cp.container, { items: [], rolled: false }); V.op({ t: 'token.create', scene: state.scene.id, token: cp }); }) : null,
+    gm ? btn('trash', 'Delete', () => { close(); const ids = state.sel.has(id) ? [...state.sel] : [id]; const ops = ids.map(x => ({ t: 'token.delete', scene: state.scene.id, id: x })); V.op(ops.length === 1 ? ops[0] : { t: 'batch', ops }); }, { danger: true }) : null,
+  ].filter(Boolean);
+  if (!left.length && !right.length) return close();
+  let pop = null;
+  if (hud.pop === 'order') {
+    pop = h('div', { class: 'hpop order' }, h('div', { class: 'pt' }, 'Order'),
+      h('div', { class: 'lrow' },
+        h('button', { class: 'lt', onclick: () => { V.op({ t: 'token.order', scene: state.scene.id, id, to: 'front' }); hud.pop = null; render(); } }, icon('front'), h('span', null, 'To front')),
+        h('button', { class: 'lt', onclick: () => { V.op({ t: 'token.order', scene: state.scene.id, id, to: 'back' }); hud.pop = null; render(); } }, icon('back'), h('span', null, 'To back'))),
+      h('div', { class: 'pt' }, 'Layer'),
+      h('div', { class: 'lrow' }, ...[['map', 'Map'], ['tokens', 'Token'], ['gm', 'GM']].map(([k, label]) =>
+        h('button', { class: 'lt' + ((t.layer || 'tokens') === k ? ' on' : ''), onclick: () => { setAll(() => ({ layer: k })); hud.pop = null; close(); } }, h('span', null, label)))));
+  }
+  place(left, right, null, pop);
 }
 })();

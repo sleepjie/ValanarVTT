@@ -1,0 +1,328 @@
+{
+ "name": "Cleric",
+ "desc": "The Cleric class from the SRD 5.1 (CC-BY-4.0, Wizards of the Coast), with its SRD subclass. Make your own from the classes you've brought in: Skill trees › Make from a class.",
+ "system": "5e",
+ "cls": "Cleric",
+ "edition": "2014",
+ "levels": 20,
+ "cols": 6,
+ "branches": [
+  {
+   "col": 0,
+   "name": "Cleric"
+  },
+  {
+   "col": 3,
+   "name": "Life"
+  }
+ ],
+ "groups": [
+  {
+   "id": "gueasupos",
+   "name": "Divine Domain",
+   "pick": 1,
+   "at": []
+  }
+ ],
+ "nodes": [
+  {
+   "id": "nwaj9pkr3",
+   "name": "Divine Domain",
+   "text": "Choose one domain related to your deity, such as Knowledge, Life, Light, Nature, Tempest, Trickery, or War. Only the Life domain is detailed in the Open Game Licensed SRD. Additional Domains are described in the official rulebooks or products from other publishers.\n\nYour domain grants you domain spells and other features when you choose it at 1st level. It also grants you additional ways to use Channel Divinity when you gain that feature at 2nd level, and additional benefits at 6th, 8th, and 17th levels.",
+   "icon": "hand-of-god",
+   "x": 0,
+   "level": 1,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Cleric",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "nmmwi5ce9",
+   "name": "Domain Spells",
+   "text": "Each domain has a list of spells--its domain spells--that you gain at the cleric levels noted in the domain description. Once you gain a domain spell, you always have it prepared, and it doesn't count against the number of spells you can prepare each day.\n\nIf you have a domain spell that doesn't appear on the cleric spell list, the spell is nonetheless a cleric spell for you.",
+   "icon": "spell-book",
+   "x": 1,
+   "level": 1,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Cleric",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "nqf00jbf0",
+   "name": "Spellcasting: Cleric",
+   "text": "As a conduit for divine power, you can cast cleric spells.",
+   "icon": "spell-book",
+   "x": 2,
+   "level": 1,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Cleric",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "n9cta8q9u",
+   "name": "Channel Divinity",
+   "text": "At 2nd level, you gain the ability to channel divine energy directly from your deity, using that energy to fuel magical effects. You start with two such effects: Turn Undead and an effect determined by your domain. Some domains grant you additional effects as you advance in levels, as noted in the domain description.\n\nWhen you use your Channel Divinity, you choose which effect to create. You must then finish a short or long rest to use your Channel Divinity again.\n\nSome Channel Divinity effects require saving throws. When you use such an effect from this class, the DC equals your cleric spell save DC.\n\nBeginning at 6th level, you can use your Channel Divinity twice between rests, and beginning at 18th level, you can use it three times between rests. When you finish a short or long rest, you regain your expended uses.",
+   "icon": "hand-of-god",
+   "x": 0,
+   "level": 2,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Cleric",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "nv40hc99e",
+   "name": "Channel Divinity: Turn Undead",
+   "text": "As an action, you present your holy symbol and speak a prayer censuring the undead. Each undead that can see or hear you within 30 feet of you must make a Wisdom saving throw. If the creature fails its saving throw, it is turned for 1 minute or until it takes any damage.\n\nA turned creature must spend its turns trying to move as far away from you as it can, and it can't willingly move to a space within 30 feet of you. It also can't take reactions. For its action, it can use only the Dash action or try to escape from an effect that prevents it from moving. If there's nowhere to move, the creature can use the Dodge action.",
+   "icon": "holy-symbol",
+   "x": 1,
+   "level": 2,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Cleric",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "n1jeibr0i",
+   "name": "Ability Score Improvement",
+   "text": "When you reach 4th level, and again at 8th, 12th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can't increase an ability score above 20 using this feature.",
+   "icon": "muscle-up",
+   "x": 0,
+   "level": 4,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "note",
+   "card": {
+    "kind": "class",
+    "cls": "Cleric",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "nmch7infj",
+   "name": "Destroy Undead",
+   "text": "Starting at 5th level, when an undead fails its saving throw against your Turn Undead feature, the creature is instantly destroyed if its challenge rating is at or below a certain threshold.",
+   "icon": "holy-symbol",
+   "x": 0,
+   "level": 5,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Cleric",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "n47ah7ukc",
+   "name": "Divine Intervention",
+   "text": "Beginning at 10th level, you can call on your deity to intervene on your behalf when your need is great.\n\nImploring your deity's aid requires you to use your action. Describe the assistance you seek, and roll percentile dice. If you roll a number equal to or lower than your cleric level, your deity intervenes. The GM chooses the nature of the intervention; the effect of any cleric spell or cleric domain spell would be appropriate.\n\nIf your deity intervenes, you can't use this feature again for 7 days. Otherwise, you can use it again after you finish a long rest.\n\nAt 20th level, your call for intervention succeeds automatically, no roll required.",
+   "icon": "hand-of-god",
+   "x": 0,
+   "level": 10,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Cleric",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "nt7c5omxy",
+   "name": "Supreme Healing",
+   "text": "Starting at 17th level, when you would normally roll one or more dice to restore hit points with a spell, you instead use the highest number possible for each die. For example, instead of restoring 2d6 hit points to a creature, you restore 12.",
+   "icon": "healing",
+   "x": 0,
+   "level": 17,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Cleric",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "n31n85hy4",
+   "name": "Divine Intervention Improvement",
+   "text": "At 20th level, your call for intervention succeeds automatically, no roll required.",
+   "icon": "hand-of-god",
+   "x": 0,
+   "level": 20,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Cleric",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "n5y58bz29",
+   "name": "Life",
+   "text": "The Life divine domain: its features come at the levels below.\n\nWhen you choose this domain at 1st level, you gain proficiency with heavy armor.",
+   "icon": "anvil",
+   "x": 3,
+   "level": 1,
+   "needs": [
+    "nwaj9pkr3"
+   ],
+   "group": "gueasupos",
+   "auto": false,
+   "kind": "subclass",
+   "card": {
+    "kind": "class",
+    "cls": "Cleric",
+    "sub": "Life (Divine Domain)"
+   }
+  },
+  {
+   "id": "n5bb3swib",
+   "name": "Bonus Proficiency",
+   "text": "When you choose this domain at 1st level, you gain proficiency with heavy armor.",
+   "icon": "anvil",
+   "x": 4,
+   "level": 1,
+   "needs": [
+    "n5y58bz29"
+   ],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Cleric",
+    "sub": "Life (Divine Domain)",
+    "source": ""
+   }
+  },
+  {
+   "id": "nexqr00bn",
+   "name": "Disciple of Life",
+   "text": "Also starting at 1st level, your healing spells are more effective. Whenever you use a spell of 1st level or higher to restore hit points to a creature, the creature regains additional hit points equal to 2 + the spell's level.",
+   "icon": "healing",
+   "x": 5,
+   "level": 1,
+   "needs": [
+    "n5y58bz29"
+   ],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Cleric",
+    "sub": "Life (Divine Domain)",
+    "source": ""
+   }
+  },
+  {
+   "id": "nkzwdknbe",
+   "name": "Channel Divinity: Preserve Life",
+   "text": "Starting at 2nd level, you can use your Channel Divinity to heal the badly injured.\n\nAs an action, you present your holy symbol and evoke healing energy that can restore a number of hit points equal to five times your cleric level.\n\nChoose any creatures within 30 feet of you, and divide those hit points among them. This feature can restore a creature to no more than half of its hit point maximum. You can't use this feature on an undead or a construct.",
+   "icon": "healing",
+   "x": 3,
+   "level": 2,
+   "needs": [
+    "n5y58bz29"
+   ],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Cleric",
+    "sub": "Life (Divine Domain)",
+    "source": ""
+   }
+  },
+  {
+   "id": "nvdsksoxh",
+   "name": "Blessed Healer",
+   "text": "Beginning at 6th level, the healing spells you cast on others heal you as well. When you cast a spell of 1st level or higher that restores hit points to a creature other than you, you regain hit points equal to 2 + the spell's level.",
+   "icon": "healing",
+   "x": 3,
+   "level": 6,
+   "needs": [
+    "n5y58bz29"
+   ],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Cleric",
+    "sub": "Life (Divine Domain)",
+    "source": ""
+   }
+  },
+  {
+   "id": "n0ytkk25i",
+   "name": "Divine Strike",
+   "text": "At 8th level, you gain the ability to infuse your weapon strikes with divine energy. Once on each of your turns when you hit a creature with a weapon attack, you can cause the attack to deal an extra 1d8 radiant damage to the target. When you reach 14th level, the extra damage increases to 2d8.",
+   "icon": "sun",
+   "x": 3,
+   "level": 8,
+   "needs": [
+    "n5y58bz29"
+   ],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Cleric",
+    "sub": "Life (Divine Domain)",
+    "source": ""
+   }
+  }
+ ]
+}

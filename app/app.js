@@ -1004,14 +1004,14 @@ function openPanel(mode) {
   if (mode !== 'marker') selectedId = null;
   if (mode !== 'multi') multiSel.clear();
   if (panelMode !== 'political') cancelDraw();
-  renderPanel(); applyVisibility(); renderEditBar(); syncPolitical();
+  renderPanel(); applyVisibility(); renderEditBar(); syncPolitical(); renderBanner();
 }
 function closePanel() {
   if (MT && ['routes', 'names'].includes(panelMode)) MT.panelClosed();
   const prevMode = panelMode;
   panelMode = null; selectedId = null; multiSel.clear(); cancelDraw(); selBorder = null;
   if (PANELS[prevMode] && PANELS[prevMode].closed) PANELS[prevMode].closed();
-  renderPanel(); applyVisibility(); renderEditBar(); syncPolitical();
+  renderPanel(); applyVisibility(); renderEditBar(); syncPolitical(); renderBanner();
 }
 
 function panelShell(title, ...body) {
@@ -1960,7 +1960,7 @@ function claimAt(p) {
 }
 
 function setActiveNation(id) { activeNation = id; syncPolitical(); if (panelMode === 'political') renderPanel(); renderBanner(); }
-function setPolTool(t) { if (t !== 'draw') cancelDraw(); polTool = t; if (t !== 'edit') selBorder = null; syncPolitical(); renderPanel(); renderBanner(); }
+function setPolTool(t) { if (t !== 'draw') cancelDraw(); polTool = t; if (t !== 'edit') selBorder = null; syncPolitical(); renderPanel(); renderBanner(); renderModes(); }
 
 function addNation() {
   const used = new Set(data.nations.map(n => n.color.toLowerCase()));
@@ -1996,11 +1996,8 @@ const TOOL_HINT = {
 
 function politicalPanel() {
   const set = (n, fn, opts = { panel: false }) => change(() => fn(findNation(n.id)), opts);
-  const tool = (id, label) => h('button', { class: polTool === id ? 'on' : '', onclick: () => setPolTool(id) }, label);
   setTimeout(renderPolWarn);
   return panelShell('Nations and borders', h('div', { class: 'form' },
-    h('div', { class: 'segs' }, tool('edit', 'Edit lines'), tool('draw', 'Draw border'), tool('claim', 'Claim land')),
-    h('p', { class: 'small muted' }, TOOL_HINT[polTool]),
     !Land.ready ? h('p', { class: 'pwarn' }, 'No land mask (data/land.js), so the colours can’t be filled in. Borders still draw.') : null,
     h('div', { class: 'pwarn', id: 'polWarn', hidden: true }),
     h('h2', null, `Nations · ${data.nations.length}`),
@@ -2752,7 +2749,7 @@ function setEditMode(on) {
   $('#editbar').hidden = !on;
   $('#editToggle').classList.toggle('on', on);
   if (EMBED) try { parent.postMessage({ t: 'mapEdit', on }, location.origin); } catch (e) { /* not in the table */ }
-  if (!on) { stopPlacing(); if (['political', 'types', 'unplaced', 'routes', 'names'].includes(panelMode)) { if (MT && ['routes', 'names'].includes(panelMode)) MT.panelClosed(); panelMode = null; } cancelDraw(); }
+  if (!on) { stopPlacing(); stopWeather(); if (['political', 'types', 'unplaced', 'routes', 'names'].includes(panelMode)) { if (MT && ['routes', 'names'].includes(panelMode)) MT.panelClosed(); panelMode = null; } cancelDraw(); }
   syncMarkers(); syncPolitical(); if (MT) MT.sync(); if (ARMY) ARMY.sync(); renderPanel(); renderEditBar(); renderBanner();
   if (rulerOn) drawRuler();
 }
@@ -2764,16 +2761,57 @@ function renderEditBar() {
     class: placing && placing.kind === 'type' && placing.type === t.id ? 'on' : '',
     title: `Place a ${t.label}`,
     onclick: () => (placing && placing.kind === 'type' && placing.type === t.id) ? stopPlacing() : startPlacing({ kind: 'type', type: t.id })
-  }, t.text ? h('span', { class: 'aa' }, 'Aa') : iconEl(t.icon, 'pal'))));
+  }, t.text ? h('span', { class: 'aa' }, 'Aa') : iconEl(t.icon, 'pal'))),
+    // the kinds of place themselves: add one, or change their icons, sizes and when they show
+    h('button', { class: 'paladd' + (panelMode === 'types' ? ' on' : ''), title: 'Kinds of place: add one, or change their icons, sizes, fields and when they show',
+      'aria-label': 'Kinds of place', onclick: () => { if (painting) stopWeather(); openPanel('types'); },
+      html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>' }));
   $('#unplacedCount').textContent = data.unplaced.length; $('#unplacedCount').dataset.n = data.unplaced.length;
   $('#btnUnplaced').classList.toggle('on', panelMode === 'unplaced');
-  $('#btnTypes').classList.toggle('on', panelMode === 'types');
-  $('#btnBorders').classList.toggle('on', panelMode === 'political');
-  for (const [id, m] of [['btnRoutes', 'routes'], ['btnNames', 'names'], ['btnArmies', 'armies'], ['btnSettings', 'settings']]) { const b = $('#' + id); if (b) b.classList.toggle('on', panelMode === m); }
+  $('#btnBorders').classList.toggle('on', panelMode === 'political' && !painting);
+  for (const [id, m] of [['btnRoutes', 'routes'], ['btnNames', 'names'], ['btnArmies', 'armies'], ['btnSettings', 'settings']]) { const b = $('#' + id); if (b) b.classList.toggle('on', panelMode === m && !painting); }
+  { const b = $('#btnWeather'); if (b) { b.hidden = !(SKY && SKY.paint); b.classList.toggle('on', painting); } }
   $('#btnUndo').disabled = !undoStack.length;
   $('#btnRedo').disabled = !redoStack.length;
+  renderModes();
   renderStatus();
 }
+// The drawing tool in hand, along the bar under the groups: Borders (edit lines, draw, claim land), Routes (plot a
+// voyage, draw one), Names (add one), Armies (add one), Weather (the painter's brush, drawn here by sky.js). Drawing
+// is done from the bar; the side panel keeps the lists and the details of what's picked.
+const MODE_ICON = {
+  edit: '<path d="M5 3.5l13 7-5.6 1.6L9.8 18z"/>',
+  draw: '<path d="M4 20l1.2-4.6L15.6 5a2 2 0 0 1 2.8 0l.6.6a2 2 0 0 1 0 2.8L8.6 18.8z"/><path d="M13.5 7l3.5 3.5"/>',
+  claim: '<path d="M6 21V4"/><path d="M6 4.5c3-1.6 5.4 1.6 8.6 0 1.4-.7 2.6-.8 3.4-.5v8.4c-.8-.3-2-.2-3.4.5-3.2 1.6-5.6-1.6-8.6 0"/>'
+};
+const modeSvg = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${MODE_ICON[k] || k}</svg>`;
+let painting = false;   // the weather painter is the tool in hand
+function renderModes() {
+  const el = $('#ebmodes'); if (!el || painting) return;
+  let label = null, kids = null, hint = '';
+  if (editMode && panelMode === 'political') {
+    const tool = (id, text) => h('button', { class: 'tool' + (polTool === id ? ' on' : ''), title: TOOL_HINT[id], onclick: () => setPolTool(id), html: modeSvg(id) + `<span>${text}</span>` });
+    label = 'Borders'; kids = [tool('edit', 'Edit lines'), tool('draw', 'Draw a border'), tool('claim', 'Claim land')]; hint = TOOL_HINT[polTool];
+  } else if (editMode && MT && MT.modes && ['routes', 'names'].includes(panelMode)) ({ label, kids, hint } = MT.modes(panelMode));
+  else if (editMode && panelMode === 'armies' && ARMY && ARMY.modes) ({ label, kids, hint } = ARMY.modes());
+  el.hidden = !kids;
+  if (!kids) { el.replaceChildren(); return; }
+  el.replaceChildren(h('span', { class: 'ebl' }, label), h('div', { class: 'ebrow' }, ...kids.filter(Boolean)), hint ? h('span', { class: 'ebhint' }, hint) : null);
+}
+// the weather painter as one of the bar's drawing tools (also from the clock's Paint weather)
+function weatherTool() {
+  if (!SKY || !SKY.paint) return false;
+  if (painting) return true;
+  if (!editMode) { setEditMode(true); if (!editMode) return false; }
+  if (placing) stopPlacing();
+  if (['political', 'routes', 'names', 'armies', 'types', 'unplaced', 'marker', 'multi'].includes(panelMode)) closePanel();
+  const el = $('#ebmodes');
+  painting = true; el.hidden = false; el.replaceChildren();
+  SKY.paint(el, () => { painting = false; el.hidden = true; el.replaceChildren(); renderEditBar(); });
+  renderEditBar();
+  return true;
+}
+function stopWeather() { if (painting && SKY && SKY.stopPaint) SKY.stopPaint(true); }
 
 let bannerMsg = null;      // { text, actions: [[label, fn]] } for one-off messages like the draft restore
 function renderBanner() {
@@ -2800,7 +2838,7 @@ function renderBanner() {
       : [h('span', null, 'Pick a nation in the list, then click land to claim it.')];
   }
   b.hidden = !content;
-  b.replaceChildren(...(content || []));
+  b.replaceChildren(...(content || []).filter(x => x != null && x !== false));
 }
 
 // ───────────────────────── saving ─────────────────────────
@@ -3323,6 +3361,7 @@ function calSheet(on) {
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('cal-open') && !isTyping()) location.hash = '#/map'; });
 function setView(v) {
   view = v;
+  if (typeof JUKE !== 'undefined' && JUKE) JUKE.view(v);   // (its corner player, away from the map)
   if (v !== 'map') { try { if (TALES) TALES.leave(); if (WAYF && WAYF.playing()) WAYF.stop(); } catch (e) { /* not made yet */ } }
   if (v !== 'map') calSheet(false);
   document.body.classList.toggle('view-wiki', v === 'wiki' || v === 'files' || v === 'admin');
@@ -3762,9 +3801,9 @@ $('#btnUndo').addEventListener('click', undo);
 $('#btnRedo').addEventListener('click', redo);
 $('#btnImport').addEventListener('click', () => $('#fileCsv').click());
 $('#btnUnplaced').addEventListener('click', () => openPanel('unplaced'));
-$('#btnTypes').addEventListener('click', () => openPanel('types'));
-$('#btnBorders').addEventListener('click', () => { if (placing) stopPlacing(); openPanel('political'); });
-for (const [id, m] of [['btnRoutes', 'routes'], ['btnNames', 'names'], ['btnArmies', 'armies'], ['btnSettings', 'settings'], ['lookToggle', 'settings']]) { const b = $('#' + id); if (b) b.addEventListener('click', () => { if (placing) stopPlacing(); if (panelMode === 'political') cancelDraw(); openPanel(m); }); }
+$('#btnBorders').addEventListener('click', () => { if (placing) stopPlacing(); stopWeather(); openPanel('political'); });
+{ const b = $('#btnWeather'); if (b) b.addEventListener('click', () => { if (painting) stopWeather(); else weatherTool(); }); }
+for (const [id, m] of [['btnRoutes', 'routes'], ['btnNames', 'names'], ['btnArmies', 'armies'], ['btnSettings', 'settings'], ['lookToggle', 'settings']]) { const b = $('#' + id); if (b) b.addEventListener('click', () => { if (placing) stopPlacing(); if (id !== 'lookToggle') stopWeather(); if (panelMode === 'political') cancelDraw(); openPanel(m); }); }
 window.addEventListener('beforeunload', e => { if (editMode && unsaved && (dirHandle || SERVER)) { saveNow(); e.preventDefault(); e.returnValue = ''; } });
 
 // ───────────────────────── start ─────────────────────────
@@ -3788,7 +3827,9 @@ MT = window.ValanarMapTools ? window.ValanarMapTools({
     for (const m of data.markers) { if (!isFinite(m.x) || !isFinite(m.y)) continue; const d = (m.x - x) ** 2 + (m.y - y) ** 2; if (d < bd) { const nm = nationOfMarker(m); if (nm) { bd = d; best = nm; } } }
     return best;
   },
-  hint: msg => { let el = $('#mthint'); if (!msg) { if (el) el.remove(); return; } if (!el) { el = h('div', { id: 'mthint' }); document.body.append(el); } el.textContent = msg; },
+  // (while the edit bar shows the tool, its hint is along the bar)
+  hint: msg => { let el = $('#mthint'); if (editMode && $('#ebmodes') && !$('#ebmodes').hidden) msg = null; if (!msg) { if (el) el.remove(); return; } if (!el) { el = h('div', { id: 'mthint' }); document.body.append(el); } el.textContent = msg; },
+  renderModes: () => renderModes(),
   unitsChanged: () => { if (rulerOn) drawRuler(); },
   onLook: () => { try { if (SKY && SKY.calendar) SKY.setCalendar(SKY.calendar); } catch (e) { /* the sky isn't made yet */ } if (AMB) AMB.refresh(); }
 }) : null;
@@ -4267,7 +4308,7 @@ const ADMIN = SERVER && SERVER.admin && window.ValanarAdmin ? window.ValanarAdmi
 var AMB = null, AGES = null, lastSky = null;
 var TALES = null, WAYF = null, REACH = null, NAMES = null, PRESENCE = null, POSTCARD = null, ARMSHOP = null, HERALD = window.ValanarHeraldry || null;
 const SKY = SERVER && window.ValanarSky && window.WorldCalendar ? window.ValanarSky(Object.assign({}, modCtx, { map, L, NATIVE, toPixel, toLatLng, size: { w: INFO.width, h: INFO.height }, embedded: EMBED, scene: SCENE, isMapView: () => view === 'map', nightStrength: () => (MT ? +MT.look().sky.night : 1),
-  climateAt: () => climateLookup(),
+  climateAt: () => climateLookup(), weatherTool: () => weatherTool(),
   onSky: s => { lastSky = s; if (AMB) AMB.sky(s); if (AGES) AGES.year(); },
   onStrike: s => { if (AMB) AMB.thunder(s); },
   aurora: () => { const lf = MT ? MT.look().life : null; if (!lf || lf.aurora === false || lf.cold === 'none') return 0; return lf.cold === 'south' ? -1 : 1; },
@@ -4282,6 +4323,10 @@ AMB = window.ValanarAmbience ? window.ValanarAmbience({ map, L, NATIVE, toLatLng
   // the nation at a point (the borders are worked out once if they aren't showing)
   nationAt: (x, y) => { if ((!pol || pol.sig !== polSignature()) && Land.ready) { try { computePolitical(); } catch (e) { return null; } } return nationAt(x, y); } }) : null;
 if (AMB && lastSky) AMB.sky(lastSky);
+// the map's jukebox: music for visitors (not inside the table, whose own jukebox plays there)
+var JUKE = SERVER && !EMBED && window.ValanarJukebox ? window.ValanarJukebox({ h, toast, admin: !!SERVER.admin, isMapView: () => view === 'map' }) : null;
+// a world with more than one map (one brought by a compendium pack, say): a button to switch between them
+if (SERVER && !EMBED && window.ValanarWorldMaps) window.ValanarWorldMaps({ h, siteName: () => siteName });
 
 // ── Through the ages (the main map): a slider through the versions of the map that have a year (Admin: set the years
 // here), stepping the places, borders and names back in time; "Now" is the main map. Nothing is saved while looking.

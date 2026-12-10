@@ -76,6 +76,7 @@ window.ValanarAdmin = function (ctx) {
       } }, 'Add person'));
     // each part of the page: its picture, its name, what it's for; the rail down the left goes to them
     const ICONS = {
+      packs: '<path d="M4 7.5 12 3.5l8 4v9l-8 4-8-4z"/><path d="M4 7.5l8 4 8-4M12 11.5v9"/><path d="M8 5.5l8 4"/>',
       site: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.5 3.6 5.3 3.6 8.5s-1.2 6-3.6 8.5c-2.4-2.5-3.6-5.3-3.6-8.5s1.2-6 3.6-8.5z"/>',
       people: '<circle cx="9" cy="8.5" r="3.3"/><path d="M3 19.5c0-3.4 2.7-5.5 6-5.5s6 2.1 6 5.5"/><circle cx="16.8" cy="9.5" r="2.6"/><path d="M15.5 14.3c3 .1 5.5 1.9 5.5 5.2"/>',
       setup: '<path d="M4.5 19.5 14 10"/><path d="m12.5 8.5 3 3"/><path d="M17.5 3v3.5M15.75 4.75h3.5M20.5 10v2.5M19.25 11.25h2.5M8.5 3.5V6M7.25 4.75h2.5"/>',
@@ -117,11 +118,13 @@ window.ValanarAdmin = function (ctx) {
           fetch('/api/site/wiki/import-zip', { method: 'POST', body: f, headers: { 'Content-Type': 'application/zip' } }).then(async r => { const j = await r.json(); if (!r.ok) throw new Error(j.error); return j; })
             .then(j => { toast(`Made ${j.made} page${j.made === 1 ? '' : 's'}${j.skipped ? `, left out ${j.skipped}` : ''}.`); return ctx.reload(); }).catch(err => toast(err.message, true));
         } }), pic('import'), h('span', null, h('b', null, 'Choose a .zip'), h('br'), h('span', { class: 'muted' }, 'or drop one here')))),
+      window.ValanarPacks ? sec('packs', 'packs', 'Compendium packs', 'Supplements for a world in folders anyone can read: a world map and its icons, wiki pages, monsters, items, spells, shops, battle maps, art, music, a game system. Bring a pack into this world, or make one from it to share (and, with the Steam release, the Workshop).',
+        window.ValanarPacks(ctx)) : null,
       sec('backup', 'backup', 'Backups', 'Everything the site keeps (accounts, the map, the wiki and its history, files, campaigns) in one .zip. Keep a copy somewhere safe now and then.',
         h('div', { class: 'row' }, h('a', { class: 'btn primary', href: '/api/site/admin/backup' }, 'Download a full backup'),
           h('a', { class: 'btn', href: '/api/site/wiki/export' }, 'Download the wiki as Markdown files')))
     ].filter(Boolean);
-    const NAMES = { site: 'The site', people: 'People', setup: 'Setup and the guide', map: 'The map', import: 'Bring in a wiki', backup: 'Backups' };
+    const NAMES = { site: 'The site', people: 'People', setup: 'Setup and the guide', map: 'The map', import: 'Bring in a wiki', packs: 'Compendium packs', backup: 'Backups' };
     const rail = h('nav', { class: 'adnav' }, h('div', { class: 'adtitle' }, h('h1', null, 'Admin'), h('p', null, s.siteName)),
       ...parts.map(el => { const id = el.id.slice(3); return h('a', { href: '#/admin', 'data-sec': el.id, onclick: e => { e.preventDefault(); el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } },
         pic(id === 'backup' ? 'backup' : id), NAMES[id], id === 'people' ? h('span', { class: 'n' }, String(users.users.length)) : null); }));

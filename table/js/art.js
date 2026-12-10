@@ -104,7 +104,6 @@ function draw() {
   }
   panel.replaceChildren(
     h('div', { class: 'aph' }, h('b', null, 'Art'), h('span', { class: 'muted small' }, `${all.length || ''}`), h('div', { class: 'grow' }),
-      h('button', { class: 'btn sm', title: 'Loot tables for chests and other containers', onclick: () => V.openLootTables() }, 'Loot tables…'),
       h('button', { class: 'apx', title: 'Close (V)', onclick: () => V.setTool('select') }, '×')),
     h('div', { class: 'apbar' }, search, fsel),
     grid,

@@ -1,7 +1,7 @@
 {
   "name": "valanar-vtt-desktop",
   "productName": "Valanar VTT",
-  "version": "0.1.0",
+  "version": "0.93.0",
   "description": "The desktop app: the world atlas, wiki and virtual tabletop, with its server built in",
   "license": "AGPL-3.0-only",
   "private": true,
@@ -50,7 +50,10 @@
           "!vtt-data*/**",
           "!**/*.psd",
           "!tools/**",
-          "!deploy/**"
+          "!deploy/**",
+          "!table/shared/sfx.js",
+          "!table/shared/sfx/**",
+          "!**/__pycache__/**"
         ]
       }
     ],
@@ -61,6 +64,7 @@
       "signAndEditExecutable": false
     },
     "nsis": {
+      "artifactName": "Valanar-VTT-Setup-${version}.${ext}",
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "perMachine": false,

@@ -151,7 +151,7 @@ SPELL_SCHOOL = {'abjuration': 'magic-shield', 'conjuration': 'magic-portal', 'di
     'evocation': 'magic-swirl', 'illusion': 'domino-mask', 'necromancy': 'skull-crossed-bones', 'transmutation': 'cycle'}
 
 # the icons the card editor offers for your own cards (and the side bar's tab icons), on top of the ones above
-EXTRA = ['revolver', 'blunderbuss', 'crossed-pistols', 'bayonet', 'bullets', 'heavy-bullets', 'cowboy-holster', 'flint-spark', 'reload-gun-barrel',
+EXTRA = ['shop', 'potion-ball', 'fizzing-flask', 'sailboat', 'church', 'bed', 'meal', 'revolver', 'blunderbuss', 'crossed-pistols', 'bayonet', 'bullets', 'heavy-bullets', 'cowboy-holster', 'flint-spark', 'reload-gun-barrel',
     'sawed-off-shotgun', 'gun-stock', 'saber-and-pistol', 'cannon-shot', 'powder', 'hunting-horn', 'barrel', 'sword-brandish', 'sparkles', 'toolbox', 'knapsack', 'chest-armor', 'horse-head', 'coins', 'gold-bar', 'key', 'skeleton-key', 'locked-chest',
     'open-treasure-chest', 'skull', 'crown', 'scroll-unfurled', 'tied-scroll', 'letter-bomb', 'envelope', 'wax-seal', 'treasure-map', 'treasure-map', 'compass',
     'meat', 'shiny-apple', 'bread', 'cheese-wedge', 'wine-bottle', 'beer-stein', 'mushroom-gills', 'herbs-bundle', 'flower-pot', 'bone-gnawer', 'crossed-bones', 'heart-organ',

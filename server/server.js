@@ -51,6 +51,7 @@ const Foundry = require('./foundry.js');
 const Roll20 = require('./roll20.js');
 const DDB = require('./ddb.js');
 const Loot = require('./loot.js');
+const Shops = require('./shops.js');
 
 const ROOT = path.resolve(__dirname, '..');
 const DATA = process.env.VTT_DATA ? path.resolve(process.env.VTT_DATA) : path.join(ROOT, 'vtt-data');
@@ -59,6 +60,18 @@ const MAX_UPLOAD = 80 * 1024 * 1024;
 // Character sheets on offer (table/sheets/registry.json): which attribute holds hit points, which game mode they suit.
 let SHEETS = {};
 try { SHEETS = JSON.parse(fs.readFileSync(path.join(ROOT, 'table', 'sheets', 'registry.json'), 'utf8')); } catch (e) { console.log('No sheet registry:', e.message); }
+const BUILT_IN_SHEETS = new Set(Object.keys(SHEETS));
+// a world's own character sheets (a game system from a compendium pack): vtt-data/sheets/<id>/ with sheet.html and
+// sheet.json ({ name, mode, hp, hpMax }); served at /table/sheets/<id>/ like the table's own
+function reloadSheets() {
+  const dir = path.join(DATA, 'sheets');
+  let ds = []; try { ds = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return; }
+  for (const d of ds) {
+    if (!d.isDirectory() || !/^[a-z0-9_]{1,30}$/.test(d.name) || BUILT_IN_SHEETS.has(d.name) || !fs.existsSync(path.join(dir, d.name, 'sheet.html'))) continue;
+    const j = readJSON(path.join(dir, d.name, 'sheet.json'), {}) || {};
+    SHEETS[d.name] = { name: str(j.name, 80) || d.name, mode: str(j.mode, 30) || d.name, hp: str(j.hp, 60) || 'hp', hpMax: str(j.hpMax, 60) || 'hp_max', credit: str(j.credit, 300) || undefined, own: true };
+  }
+}
 const UNDO_LIMIT = 200;
 const CHAT_KEPT = 1000;
 
@@ -212,8 +225,17 @@ function normaliseCampaign(c) {
   for (const s of c.scenes) { s.tokens = s.tokens || []; s.templates = s.templates || []; s.fogShapes = s.fogShapes || []; s.walls = s.walls || []; s.lights = s.lights || []; s.sounds = s.sounds || []; }
   // weapons put on a sheet before crits were written: a critical hit rolls the same dice again
   for (const ch of c.characters || []) {
-    const a = ch.attrs; if (!a || ch.sheet !== 'dnd5e') continue;
-    for (const k of ['melee', 'ranged']) for (let i = 1; i <= 6; i++) if (a[k + 'weaponname' + i] && a[k + 'dmg' + i] && !a[k + 'critdmg' + i]) a[k + 'critdmg' + i] = a[k + 'dmg' + i];
+    const a = ch.attrs; if (!a || !/^dnd5e/.test(ch.sheet)) continue;
+    if (ch.sheet === 'dnd5e') for (const k of ['melee', 'ranged']) for (let i = 1; i <= 6; i++) if (a[k + 'weaponname' + i] && a[k + 'dmg' + i] && !a[k + 'critdmg' + i]) a[k + 'critdmg' + i] = a[k + 'dmg' + i];
+    // the Community sheet's features were three blocks of text: now the same list as the Legacy sheet's
+    const put = set => { for (const [k, v] of Object.entries(set)) { const kk = k.toLowerCase(); if (v === null) delete a[kk]; else a[kk] = v; } };
+    if (Sheet5e.needsMigrate(ch.sheet, a)) put(Sheet5e.migrate(a));
+    // armour put in the bag before armour counted towards the Armour Class: it counts now (once; it can be taken off)
+    if (!ch.armorFixed) {
+      ch.armorFixed = 1;
+      const set = Sheet5e.fixArmor(ch.sheet, a, (ch.items || []).map(e => e.item));
+      if (Object.keys(set).length) { put(set); ch.recalc = [...new Set((ch.recalc || []).concat(Object.keys(set).map(k => k.toLowerCase()).filter(k => a[k] != null)))].slice(0, 3000); }
+    }
   }
   return c;
 }
@@ -268,14 +290,14 @@ const ISO_LIGHTS = {
 const ISO_KIND = { house: 'in', hall: 'in', ruins: 'under', ruins_ice: 'under', cave: 'under', keep: 'under' };   // (maps saved before the forge said)
 function cleanIso(m) {
   const w = Math.round(num(m.w, 0, 1, 128)), h = Math.round(num(m.h, 0, 1, 128)), b64 = (v, n) => { const t = String(v || ''); return /^[A-Za-z0-9+/=]*$/.test(t) && t.length <= Math.ceil(n / 3) * 4 + 4 ? t : ''; };
-  return { v: 2, biome: /^[a-z_]{1,16}$/.test(String(m.biome || '')) ? String(m.biome) : 'grass', w, h, terr: b64(m.terr, w * h), over: b64(m.over, w * h * 2), obj: b64(m.obj, w * h * 2), edge: b64(m.edge, w * h), flip: b64(m.flip, w * h), lv: b64(m.lv, w * h), sc: b64(m.sc, w * h), off: b64(m.off, w * h * 2),   // (pieces sized and nudged off the grid in the forge)
+  return { v: 2, biome: /^[a-z_]{1,16}$/.test(String(m.biome || '')) ? String(m.biome) : 'grass', w, h, yard: m.yard ? 1 : undefined, terr: b64(m.terr, w * h), over: b64(m.over, w * h * 2), obj: b64(m.obj, w * h * 2), edge: b64(m.edge, w * h), flip: b64(m.flip, w * h), lv: b64(m.lv, w * h), sc: b64(m.sc, w * h), off: b64(m.off, w * h * 2),   // (pieces sized and nudged off the grid in the forge)
       // (the land's height: the forge's rises and their cliffs)
     // what the forge worked out for the table: the sort of map, where its lights are (cells, a kind each), the houses' footprints
     kind: ['out', 'under', 'in'].includes(m.kind) ? m.kind : null,
     lights: (Array.isArray(m.lights) ? m.lights : []).slice(0, 300).filter(l => Array.isArray(l) && l.length >= 3).map(l => [num(l[0], 0, -1, 129), num(l[1], 0, -1, 129), Object.hasOwn(ISO_LIGHTS, String(l[2])) ? String(l[2]) : 'torch']),
     houses: (Array.isArray(m.houses) ? m.houses : []).slice(0, 400).filter(q => Array.isArray(q) && q.length >= 4).map(q => q.slice(0, 4).map(v => Math.round(num(v, 0, -1, 129)))) };   // edge: indoors, walls and doors between cells
 }
-const SCENE_KEYS = ['name', 'folder', 'kind', 'image', 'grid', 'darkness', 'fog', 'vision', 'notes', 'bg', 'area', 'explored', 'rings', 'clock', 'weather', 'atlas', 'climate', 'journeys', 'plan', 'iso'];
+const SCENE_KEYS = ['name', 'folder', 'kind', 'image', 'grid', 'darkness', 'fog', 'vision', 'notes', 'bg', 'area', 'explored', 'rings', 'clock', 'weather', 'atlas', 'climate', 'journeys', 'plan', 'iso', 'tokenScale', 'bounds'];
 function cleanSceneMeta(p) {
   const out = {};
   if ('name' in p) out.name = str(p.name, 80) || 'Scene';
@@ -286,7 +308,9 @@ function cleanSceneMeta(p) {
   if ('fog' in p) out.fog = !!p.fog;
   if ('vision' in p) out.vision = !!p.vision;
   if ('notes' in p) out.notes = str(p.notes, 20000);
-  if ('bg' in p) out.bg = /^#[0-9a-f]{6}$/i.test(p.bg) ? p.bg : '#1b1d22';
+  if ('bg' in p) out.bg = /^#[0-9a-f]{6}$/i.test(p.bg) ? p.bg : '#000000';
+  if ('tokenScale' in p) out.tokenScale = p.tokenScale == null || +p.tokenScale === 1 ? null : Math.round(num(p.tokenScale, 1, 0.25, 4) * 100) / 100;   // tokens' pictures, unless set one by one
+  if ('bounds' in p) out.bounds = p.bounds === 'off' ? 'off' : null;   // off: players may look past what they've seen (else the view keeps to it)
   if ('plan' in p) out.plan = p.plan ? Plan.normalize(p.plan) : null;   // the room planner's squares (table/shared/plan.js): it makes the walls
   // a map from the map forge (table/iso): isometric tiles, its cells packed as base64 (table/iso/iso-core.js)
   if ('iso' in p) out.iso = p.iso && typeof p.iso === 'object' ? cleanIso(p.iso) : null;
@@ -720,11 +744,13 @@ function importFoundry(room, user, b) {
   return out;
 }
 function newScene(p) {
-  return Object.assign({ id: id('s'), name: 'Scene', image: null, grid: cleanGrid({}), darkness: 0, fog: false, vision: false, notes: '', bg: '#1b1d22', area: { cols: 30, rows: 20 },
+  return Object.assign({ id: id('s'), name: 'Scene', image: null, grid: cleanGrid({}), darkness: 0, fog: false, vision: false, notes: '', bg: '#000000', area: { cols: 30, rows: 20 },
     explored: 0, tokens: [], templates: [], fogShapes: [], walls: [], lights: [], sounds: [] }, cleanSceneMeta(p || {}), { id: id('s') });
 }
 const TOKEN_KEYS = ['name', 'x', 'y', 'size', 'img', 'color', 'owners', 'layer', 'hp', 'bar2', 'conditions', 'barsPublic', 'nameShown', 'known', 'sheet', 'rot', 'flip'];
 const PLAYER_TOKEN_KEYS = ['x', 'y', 'hp', 'bar2', 'conditions', 'rot', 'flip', 'light'];
+// what a character's tokens remember from the last time one was set up: the next one dragged out comes out the same
+const PROTO_KEYS = ['size', 'scale', 'ring', 'pixel', 'light', 'sight', 'barsPublic', 'nameShown'];
 const WALL_KINDS = ['wall', 'door', 'secret', 'window', 'invisible', 'oneway', 'shade'];
 const LIGHT_ANIMS = ['none', 'torch', 'candle', 'pulse', 'fairy', 'sunbeam'];
 const pt = p => [num(p && p[0], 0, -1e5, 1e5), num(p && p[1], 0, -1e5, 1e5)];
@@ -818,6 +844,102 @@ function cleanLootTable(p) {
     entries: (Array.isArray(p.entries) ? p.entries : []).slice(0, 300).filter(e => e && (e.ref || e.item)).map(e => Object.assign(
       e.item ? { item: cleanItem(e.item) } : { ref: str(e.ref, 80) }, { w: num(e.w, 1, 0, 1000), qty: dice(e.qty) || '1' })),
     coins };
+}
+// ── shops (server/shops.js): a shop's stock rows, a shop, and the GM's own lists of what a kind of shop sells
+const shopDice = v => { const s = str(v, 30).trim(); if (!s) return ''; if (s === 'any') return s; try { if (!/^\d+$/.test(s)) Dice.roll(s); return s; } catch (e) { return ''; } };
+function cleanShopRow(r) {
+  r = r && typeof r === 'object' ? r : {};
+  return { uid: /^[a-z0-9_-]{1,40}$/i.test(r.uid || '') ? r.uid : id('w'), item: cleanItem(r.item),
+    qty: r.qty == null ? null : Math.round(num(r.qty, 1, 0, 99999)), price: Shops.roundCp(num(r.price, 0, 0, 1e9)) };
+}
+function cleanShop(p) {
+  p = p && typeof p === 'object' ? p : {};
+  return { id: /^[a-z0-9_-]{1,30}$/i.test(p.id || '') ? p.id : id('h'), name: str(p.name, 80) || 'A shop', keeper: str(p.keeper, 80),
+    kind: Shops.KIND_NAME[p.kind] ? p.kind : 'general', wealth: Shops.WEALTH[p.wealth] ? p.wealth : 'modest', list: str(p.list, 80) || null,
+    markup: num(p.markup, 1, 0.05, 20), buys: num(p.buys, 0.5, 0, 5), purse: p.purse == null || p.purse === '' ? null : Shops.roundCp(num(p.purse, 0, 0, 1e9)),
+    open: !!p.open, notes: str(p.notes, 4000),
+    stock: (Array.isArray(p.stock) ? p.stock : []).slice(0, 600).filter(r => r && r.item && typeof r.item === 'object').map(cleanShopRow) };
+}
+// ── skill trees: a character's progression (a class and its subclasses, or any game's talents) as a grid of nodes, a row
+// for each level; picking a node puts its feature (or spell) on the sheet. See table/js/trees.js.
+//   { id, name, desc, system: '5e' | '2d6' | '' (any), cls (whose class level opens the rows; else the character's level),
+//     edition, levels, cols, branches: [{ col, name }], groups: [{ id, name, pick, at: [[level, how many]…] }],
+//     nodes: [{ id, name, text, icon, x, level, needs: [node ids], group, auto, kind, card }] }
+// kind: feature (onto the sheet's features), subclass (the sheet's subclass), spell (card: the spell), note (nothing)
+const safeId = (v, pre) => /^[a-z0-9_-]{1,40}$/i.test(String(v || '')) ? String(v) : id(pre);
+function cleanTreeNode(n) {
+  n = n && typeof n === 'object' ? n : {};
+  const kind = ['feature', 'subclass', 'spell', 'note'].includes(n.kind) ? n.kind : 'feature';
+  const card = n.card && typeof n.card === 'object' ? (kind === 'spell'
+    ? { spell: n.card.spell && typeof n.card.spell === 'object' ? JSON.parse(JSON.stringify(n.card.spell).slice(0, 60000)) : null }
+    : { kind: ['class', 'race', 'feat', 'background', 'other'].includes(n.card.kind) ? n.card.kind : 'class', cls: str(n.card.cls, 40), sub: str(n.card.sub, 80), source: str(n.card.source, 20) }) : null;
+  return { id: safeId(n.id, 'n'), name: str(n.name, 120) || 'Node', text: str(n.text, 30000), icon: /^[a-z0-9-]{1,60}$/.test(String(n.icon || '')) ? n.icon : '',
+    x: Math.round(num(n.x, 0, 0, 39)), level: Math.round(num(n.level, 1, 1, 40)), needs: (Array.isArray(n.needs) ? n.needs : []).slice(0, 16).map(x => str(x, 40)).filter(Boolean),
+    group: str(n.group, 40), auto: !!n.auto, kind, card,
+    options: (Array.isArray(n.options) ? n.options : []).slice(0, 120).map(o => ({ name: str(o && o.name, 120).replace(/:/g, ' ').trim(), text: str(o && o.text, 20000) })).filter(o => o.name),
+    pick: Math.round(num(n.pick, 1, 1, 60)), pickAt: (Array.isArray(n.pickAt) ? n.pickAt : []).slice(0, 40).filter(Array.isArray).map(([l, k]) => [Math.round(num(l, 1, 1, 40)), Math.round(num(k, 1, 0, 60))]) };
+}
+function cleanTree(p) {
+  p = p && typeof p === 'object' ? p : {};
+  const t = { id: safeId(p.id, 'k'), name: str(p.name, 80) || 'Skill tree', desc: str(p.desc, 4000), system: ['5e', '2d6'].includes(p.system) ? p.system : '',
+    cls: str(p.cls, 40), edition: ['2014', '2024'].includes(p.edition) ? p.edition : '', levels: Math.round(num(p.levels, 20, 1, 40)), cols: Math.round(num(p.cols, 5, 1, 40)),
+    branches: (Array.isArray(p.branches) ? p.branches : []).slice(0, 40).map(b => ({ col: Math.round(num(b && b.col, 0, 0, 39)), name: str(b && b.name, 60) })).filter(b => b.name),
+    groups: (Array.isArray(p.groups) ? p.groups : []).slice(0, 200).map(g => ({ id: safeId(g && g.id, 'g'), name: str(g && g.name, 80) || 'Choose',
+      pick: Math.round(num(g && g.pick, 1, 1, 60)), at: (Array.isArray(g && g.at) ? g.at : []).slice(0, 40).filter(Array.isArray).map(([l, k]) => [Math.round(num(l, 1, 1, 40)), Math.round(num(k, 1, 0, 60))]) })),
+    nodes: (Array.isArray(p.nodes) ? p.nodes : []).slice(0, 800).map(cleanTreeNode) };
+  const seen = new Set(); t.nodes = t.nodes.filter(n => !seen.has(n.id) && seen.add(n.id));
+  const groups = new Set(t.groups.map(g => g.id));
+  for (const n of t.nodes) { n.needs = n.needs.filter(x => seen.has(x) && x !== n.id); if (n.group && !groups.has(n.group)) n.group = ''; }
+  t.cols = Math.max(t.cols, ...t.nodes.map(n => n.x + 1), 1);
+  t.levels = Math.max(t.levels, ...t.nodes.map(n => n.level), 1);
+  return t;
+}
+// another game's sheet: a row in the repeating section its registry entry names ({ section, name, text, note })
+const lowName = s => String(s || '').trim().toLowerCase();
+function sheetRows(a, sec) {
+  const out = new Map(), re = new RegExp(`^repeating_${sec}_(-[^_]+)_(.+)$`, 'i');
+  for (const [k, v] of Object.entries(a)) { const m = re.exec(k); if (!m) continue; const r = out.get(m[1].toLowerCase()) || {}; r[m[2].toLowerCase()] = v; out.set(m[1].toLowerCase(), r); }
+  return out;
+}
+function addSheetRow(a, f, name, text, note) {
+  const sec = String(f.section || '').toLowerCase(); if (!sec) return {};
+  for (const r of sheetRows(a, sec).values()) if (lowName(r[f.name || 'name']) === lowName(name)) return {};
+  const rid = ('-' + Date.now().toString(36).slice(-6) + crypto.randomBytes(7).toString('hex')).slice(0, 20).toLowerCase(), s = {};
+  s[`repeating_${sec}_${rid}_${f.name || 'name'}`] = name;
+  if (f.text) s[`repeating_${sec}_${rid}_${f.text}`] = Sheet5e.plainText(text);
+  if (f.note && note) s[`repeating_${sec}_${rid}_${f.note}`] = note;
+  s[`_reporder_repeating_${sec}`] = (a[`_reporder_repeating_${sec}`] ? a[`_reporder_repeating_${sec}`] + ',' : '') + rid;
+  return s;
+}
+function removeSheetRow(a, f, name) {
+  const sec = String(f.section || '').toLowerCase(), s = {}, gone = [];
+  for (const [rid, r] of sheetRows(a, sec)) if (lowName(r[f.name || 'name']) === lowName(name)) gone.push(rid);
+  if (!gone.length) return s;
+  for (const k of Object.keys(a)) if (gone.some(rid => k.toLowerCase().startsWith(`repeating_${sec}_${rid}_`))) s[k] = null;
+  s[`_reporder_repeating_${sec}`] = String(a[`_reporder_repeating_${sec}`] || '').split(',').filter(x => x && !gone.includes(x.toLowerCase())).join(',');
+  return s;
+}
+const norm = s => String(s || '').trim().toLowerCase();
+// how many of a group a character may have at a level
+const groupPick = (g, lv) => { if (!g) return Infinity; let k = g.at && g.at.length ? 0 : g.pick; for (const [l, n] of g.at || []) if (lv >= l) k = n; return k; };
+// a character's levels: { total, classes: { fighter: 3 } } (5e sheets by class; others the sheet's level)
+function charLevels(ch) {
+  if (/^dnd5e/.test(ch.sheet || '')) {
+    const classes = Sheet5e.classLevels(ch.sheet, ch.attrs || {});
+    const total = Object.values(classes).reduce((x, y) => x + y, 0) || Math.round(num((ch.attrs || {}).level, 1, 0, 40));
+    return { total, classes };
+  }
+  return { total: Math.round(num((ch.attrs || {})[(SHEETS[ch.sheet] || {}).level || 'level'], 1, 0, 99)), classes: {} };
+}
+const treeLevel = (tree, lv) => tree.system === '5e' && tree.cls ? (lv.classes[String(tree.cls).toLowerCase()] || 0) : lv.total;
+
+function cleanShopList(p) {
+  p = p && typeof p === 'object' ? p : {};
+  return { id: p.id && /^[a-z0-9_-]{1,30}$/i.test(p.id) && !/^preset/.test(p.id) ? p.id : id('k'), name: str(p.name, 80) || 'Shop list',
+    kind: Shops.KIND_NAME[p.kind] ? p.kind : 'general', wealth: Shops.WEALTH[p.wealth] ? p.wealth : 'modest',
+    markup: num(p.markup, 1, 0.05, 20), buys: num(p.buys, 0.5, 0, 5), purse: shopDice(p.purse) || '',
+    entries: (Array.isArray(p.entries) ? p.entries : []).slice(0, 600).filter(e => e && (e.ref || e.item)).map(e => Object.assign(
+      e.item ? { item: cleanItem(e.item) } : { ref: str(e.ref, 80) }, { chance: Math.round(num(e.chance, 1, 0, 1) * 100) / 100, qty: shopDice(e.qty) || '1' })) };
 }
 // a token a player controls: it belongs on the token layer, where players work
 function playerTokenish(t, c) { return (t.owners || []).some(id => { const u = userById(id); return u && roleIn(c, u) !== 'gm'; }); }
@@ -979,7 +1101,11 @@ class Room {
         const t = op.restore ? op.token : newToken(op.token);
         if (!op.restore && t.sheet) {   // a token made from a character: its picture, name, HP and players
           const ch = c.characters.find(x => x.id === t.sheet);
-          if (!ch) t.sheet = null; else { if (!t.img && (ch.token || ch.avatar)) t.img = ch.token || ch.avatar; linkToken(t, ch, c); }
+          if (!ch) t.sheet = null;
+          else {
+            if (!t.img && (ch.token || ch.avatar)) t.img = ch.token || ch.avatar; linkToken(t, ch, c);
+            if (ch.proto) Object.assign(t, cleanTokenPatch(ch.proto));   // how its tokens were last set up (size, picture, light, sight)
+          }
         }
         if (!op.restore && t.layer === 'map' && playerTokenish(t, c)) t.layer = 'tokens';   // the players' tokens live on the token layer
         if (s.tokens.some(x => x.id === t.id)) throw new Error('Token exists');
@@ -994,10 +1120,15 @@ class Room {
         if (!gm) {
           if (!t.owners.includes(user.id)) throw new Error('That isn’t your token');
           p = Object.fromEntries(Object.entries(p).filter(([k]) => PLAYER_TOKEN_KEYS.includes(k)));
-          if (('x' in p || 'y' in p) && Vision.moveBlocked(s.walls, t.x, t.y, 'x' in p ? p.x : t.x, 'y' in p ? p.y : t.y)) throw new Error('A wall is in the way');
         }
+        // walls stop every token but scenery and things lying about (the GM can go through on purpose: Alt-drag)
+        if (('x' in p || 'y' in p) && !(gm && (op.force || op.undo)) && !t.prop && !t.item && Vision.moveBlocked(s.walls, t.x, t.y, 'x' in p ? p.x : t.x, 'y' in p ? p.y : t.y)) throw new Error('A wall is in the way');
         const prev = {};
         for (const k of Object.keys(p)) { prev[k] = clone(t[k] ?? null); t[k] = p[k]; }
+        if (t.sheet && !op.restore && PROTO_KEYS.some(k => k in p)) {   // remembered for the character's next tokens
+          const ch = c.characters.find(x => x.id === t.sheet);
+          if (ch && (gm || ch.owners.includes(user.id))) { ch.proto = Object.assign({}, ch.proto || {}); for (const k of PROTO_KEYS) if (k in p) { if (p[k] == null) delete ch.proto[k]; else ch.proto[k] = clone(p[k]); } }
+        }
         if (t.sheet && 'hp' in p && p.hp) {   // a linked token's hit points are the character's
           const ch = c.characters.find(x => x.id === t.sheet), reg = ch && (SHEETS[ch.sheet] || {});
           if (ch) setImmediate(() => this.setCharAttrs(ch, { [(reg.hp || 'hp')]: String(p.hp.v), [(reg.hpMax || 'hp_max')]: String(p.hp.max) }, []));
@@ -1009,7 +1140,7 @@ class Room {
           if (!ch) t.sheet = null; else linkToken(t, ch, c);
         }
         if (t.layer === 'map' && playerTokenish(t, c)) { if (!('layer' in prev)) prev.layer = 'map'; t.layer = 'tokens'; }
-        return { t: 'token.update', scene: s.id, id: t.id, patch: prev };
+        return { t: 'token.update', scene: s.id, id: t.id, patch: prev, undo: true };   // (undoing it puts it back, walls or not)
       }
       case 'token.delete': {
         if (!op.restore) needGM();
@@ -1209,7 +1340,16 @@ class Room {
           }
           if (k === 'folder') ch.folder = c.charFolders.some(f => f.id === p.folder) ? p.folder : null;
         }
-        if ('name' in p) this.charBroadcast(ch, { name: ch.name });
+        if ('name' in p) {
+          this.charBroadcast(ch, { name: ch.name });
+          // its tokens take the new name: those called what it was called (and numbered copies of it: "Goblin 2")
+          const was = String(prev.name || '');
+          if (was && was !== ch.name) for (const sc of c.scenes) for (const t of sc.tokens) {
+            if (t.sheet !== ch.id) continue;
+            if (t.name === was) t.name = ch.name;
+            else if (t.name.startsWith(was + ' ') && /^\s+\d+$/.test(t.name.slice(was.length))) t.name = ch.name + t.name.slice(was.length);
+          }
+        }
         return { t: 'char.update', id: ch.id, patch: prev };
       }
       case 'char.delete': {
@@ -1337,17 +1477,8 @@ class Room {
         let inv;
         if (same) { same.qty += qty; inv = { t: 'inv.update', char: ch.id, uid: same.uid, patch: { qty: same.qty - qty }, restore: true }; }
         else { const e = { uid: id('v'), item, qty }; ch.items.push(e); inv = { t: 'inv.remove', char: ch.id, uid: e.uid, restore: true }; }
-        // the sheet's own inventory (and an attack for a weapon), so weights and rolls work there too
-        if (/^dnd5e/.test(ch.sheet) && !op.restore) {
-          const set = Sheet5e.addItem(ch.sheet, ch.attrs, { name: item.name, qty, weight: item.weight, text: plainText(item.text), weapon: item.weapon && item.weapon.damage ? item.weapon : null });
-          const prevAttrs = {};
-          for (const k of Object.keys(set)) prevAttrs[k.toLowerCase()] = k.toLowerCase() in ch.attrs ? ch.attrs[k.toLowerCase()] : null;
-          const lower = Object.fromEntries(Object.entries(set).map(([k, v]) => [k.toLowerCase(), v]));
-          Object.assign(ch.attrs, lower);
-          ch.recalc = [...new Set((ch.recalc || []).concat(Object.keys(lower)))].slice(0, 3000);
-          this.charBroadcast(ch, { set: lower, remove: [] });
-          inv.attrs = prevAttrs;
-        }
+        // the sheet's own inventory (and an attack for a weapon, and armour for the Armour Class), so weights and rolls work there too
+        if (!op.restore) { const back = this.sheetItems(ch, item, qty); if (back) inv.attrs = back; }
         return tokenInv ? { t: 'batch', ops: [inv, tokenInv] } : inv;
       }
       // ── a spell from the compendium onto a character's sheet (its spell list); undo puts the sheet back
@@ -1405,6 +1536,7 @@ class Room {
         if ('notes' in p) { prev.notes = e.notes || ''; e.notes = str(p.notes, 4000); }
         const inv = { t: 'inv.update', char: ch.id, uid: e.uid, patch: prev, restore: op.restore || undefined };
         if (op.attrs) inv.attrs = this.restoreAttrs(ch, op.attrs);
+        else if (!op.restore && 'qty' in prev) { const back = this.sheetItems(ch, e.item, e.qty - prev.qty); if (back) inv.attrs = back; }   // (the sheet's count follows)
         return inv;
       }
       case 'inv.remove': {   // { char, uid }: out of the bag. attrs (from an undo) puts the sheet back too
@@ -1414,6 +1546,7 @@ class Room {
         const [e] = ch.items.splice(i, 1);
         const inv = { t: 'inv.restore', char: ch.id, entry: e, index: i, restore: true };
         if (op.attrs) inv.attrs = this.restoreAttrs(ch, op.attrs);
+        else if (!op.restore) { const back = this.sheetItems(ch, e.item, -e.qty); if (back) inv.attrs = back; }   // (off the sheet's inventory too)
         return inv;
       }
       case 'inv.restore': {
@@ -1440,6 +1573,7 @@ class Room {
         const t = newToken({ name: e.item.name, x: op.x, y: op.y, size: num(op.size, 0.8, 0.25, 4), item: e.item, nameShown: true });
         s.tokens.push(t);
         ops.unshift({ t: 'token.delete', scene: s.id, id: t.id, restore: true });
+        const back = this.sheetItems(ch, e.item, -1); if (back) ops.push({ t: 'char.attrs.restore', char: ch.id, attrs: back, restore: true });
         return { t: 'batch', ops };
       }
       case 'inv.give': {   // { char, uid, to, qty }: hand cards to another character
@@ -1454,7 +1588,207 @@ class Room {
         const same = to.items.find(x => x.item.id === e.item.id && x.item.name === e.item.name);
         if (same) { same.qty += qty; ops.push({ t: 'inv.update', char: to.id, uid: same.uid, patch: { qty: same.qty - qty }, restore: true }); }
         else { const ne = { uid: id('v'), item: e.item, qty }; to.items.push(ne); ops.push({ t: 'inv.remove', char: to.id, uid: ne.uid, restore: true }); }
+        // and from one sheet's inventory to the other's
+        for (const [who, d] of [[ch, -qty], [to, qty]]) { const back = this.sheetItems(who, e.item, d); if (back) ops.push({ t: 'char.attrs.restore', char: who.id, attrs: back, restore: true }); }
         return { t: 'batch', ops };
+      }
+      // ── shops: the GM sets them up (from a list, or by hand); players buy from and sell to the open ones
+      case 'shop.create': {   // { shop: { name, kind, wealth, keeper, list } } (or, as an undo, the whole shop back)
+        if (!op.restore) needGM();
+        c.shops = c.shops || [];
+        const sh = cleanShop(op.shop);
+        if (op.restore) { if (c.shops.some(x => x.id === sh.id)) throw new Error('That shop exists'); }
+        else { sh.id = id('h'); sh.open = false; if (sh.list) this.stockShop(sh, sh.list, true); }
+        c.shops.splice(Number.isInteger(op.index) ? Math.min(op.index, c.shops.length) : c.shops.length, 0, sh);
+        return { t: 'shop.delete', id: sh.id, restore: true };
+      }
+      case 'shop.update': {   // { id, patch }: the GM's changes (or an undo's)
+        if (!op.restore) needGM();
+        const sh = this.shop(op.id), prev = clone(sh), p = op.patch || {};
+        const next = cleanShop(Object.assign({}, sh, p, { id: sh.id }));
+        Object.assign(sh, next);
+        const back = {}; for (const k of Object.keys(p)) if (k in prev) back[k] = prev[k];
+        return { t: 'shop.update', id: sh.id, patch: back, restore: true };
+      }
+      case 'shop.delete': {
+        if (!op.restore) needGM();
+        const i = (c.shops || []).findIndex(x => x.id === op.id); if (i < 0) throw new Error('No such shop');
+        const [sh] = c.shops.splice(i, 1);
+        return { t: 'shop.create', shop: sh, index: i, restore: true };
+      }
+      case 'shop.restock': {   // { id, list? }: a new day's stock (and coffers) from its list
+        needGM();
+        const sh = this.shop(op.id), prev = { stock: clone(sh.stock), purse: sh.purse, list: sh.list };
+        const lid = str(op.list, 80) || sh.list; if (!lid) throw new Error('This shop has no list to stock it from');
+        this.stockShop(sh, lid, !!op.list);
+        return { t: 'shop.update', id: sh.id, patch: prev, restore: true };
+      }
+      case 'shop.buy': {   // { shop, uid, char, qty }: from an open shop, paid from the character's purse (the sheet's coins)
+        const sh = this.shop(op.shop); if (!gm && !sh.open) throw new Error('That shop is closed');
+        const ch = this.character(op.char); if (!this.canEditChar(user, ch)) throw new Error('That isn’t your character');
+        const row = sh.stock.find(x => x.uid === op.uid); if (!row) throw new Error('That’s sold out');
+        const qty = Math.round(num(op.qty, 1, 1, 9999));
+        if (row.qty != null && qty > row.qty) throw new Error(row.qty ? `There ${row.qty === 1 ? 'is only one' : `are only ${row.qty}`}` : 'That’s sold out');
+        const cost = Shops.roundCp(row.price * qty), prevShop = { stock: clone(sh.stock), purse: sh.purse };
+        const coins = /^dnd5e/.test(ch.sheet), set = {};
+        if (coins && cost > 0) {   // (worked out first: nothing changes if they can't pay)
+          const purse = {}; for (const k of ['cp', 'sp', 'ep', 'gp', 'pp']) purse[k] = num(ch.attrs[k], 0, 0, 1e9);
+          const paid = Shops.pay(purse, cost);
+          if (!paid) throw new Error(`${ch.name} hasn’t enough money: it costs ${Shops.money(cost)}, and they have ${Shops.money(Shops.purseCp(purse) / 100)}`);
+          for (const k of Object.keys(paid)) if (paid[k] !== purse[k]) set[k] = String(paid[k]);
+        }
+        const invBack = this.apply(user, { t: 'inv.add', char: ch.id, item: clone(row.item), qty });
+        const prevAttrs = Object.keys(set).length ? this.restoreAttrs(ch, set) : null;
+        if (row.qty != null) { row.qty -= qty; if (row.qty <= 0) sh.stock = sh.stock.filter(x => x !== row); }
+        if (sh.purse != null) sh.purse = Shops.roundCp(sh.purse + cost);
+        this.post({ uid: user.id, from: ch.name, char: ch.id, pic: ch.token || ch.avatar || null, color: user.color, kind: 'item', item: row.item,
+          note: `Bought${qty > 1 ? ' ' + qty : ''} at ${sh.name} for ${Shops.money(cost)}${coins || cost <= 0 ? '' : ' (not taken from the sheet)'}` });
+        return { t: 'batch', ops: [invBack, prevAttrs ? { t: 'char.attrs.restore', char: ch.id, attrs: prevAttrs, restore: true } : null, { t: 'shop.update', id: sh.id, patch: prevShop, restore: true }].filter(Boolean) };
+      }
+      case 'shop.sell': {   // { shop, char, uid, qty }: something from the bag to the shop, for what the shop pays
+        const sh = this.shop(op.shop); if (!gm && !sh.open) throw new Error('That shop is closed');
+        const ch = this.character(op.char); if (!this.canEditChar(user, ch)) throw new Error('That isn’t your character');
+        const e = (ch.items || []).find(x => x.uid === op.uid); if (!e) throw new Error('No such item');
+        const qty = Math.round(num(op.qty, 1, 1, e.qty)), each = Shops.roundCp(Shops.gpOf(e.item) * sh.buys), got = Shops.roundCp(each * qty);
+        if (sh.purse != null && got > sh.purse) throw new Error(`${sh.keeper || 'The shopkeeper'} can’t pay that much: ${Shops.money(sh.purse)} in the till`);
+        const prevShop = { stock: clone(sh.stock), purse: sh.purse };
+        const invBack = qty >= e.qty ? this.apply(user, { t: 'inv.remove', char: ch.id, uid: e.uid }) : this.apply(user, { t: 'inv.update', char: ch.id, uid: e.uid, patch: { qty: e.qty - qty } });
+        const coins = /^dnd5e/.test(ch.sheet);
+        let prevAttrs = null;
+        if (coins && got > 0) {
+          const purse = {}; for (const k of ['cp', 'sp', 'ep', 'gp', 'pp']) purse[k] = num(ch.attrs[k], 0, 0, 1e9);
+          const now = Shops.receive(purse, got), set = {}; for (const k of Object.keys(now)) if (now[k] !== purse[k]) set[k] = String(now[k]);
+          prevAttrs = this.restoreAttrs(ch, set);
+        }
+        const same = sh.stock.find(x => x.item.id === e.item.id && x.item.name === e.item.name);
+        if (same) { if (same.qty != null) same.qty += qty; } else sh.stock.push({ uid: id('w'), item: clone(e.item), qty, price: Shops.roundCp(Shops.gpOf(e.item) * sh.markup) });
+        if (sh.purse != null) sh.purse = Shops.roundCp(sh.purse - got);
+        this.post({ uid: user.id, from: ch.name, char: ch.id, pic: ch.token || ch.avatar || null, color: user.color, kind: 'item', item: e.item,
+          note: `Sold${qty > 1 ? ' ' + qty : ''} to ${sh.name} for ${Shops.money(got)}${coins || got <= 0 ? '' : ' (not added to the sheet)'}` });
+        return { t: 'batch', ops: [invBack, prevAttrs ? { t: 'char.attrs.restore', char: ch.id, attrs: prevAttrs, restore: true } : null, { t: 'shop.update', id: sh.id, patch: prevShop, restore: true }].filter(Boolean) };
+      }
+      case 'shopList.set': {   // the GM's own shop lists
+        needGM();
+        const prev = clone(c.shopLists || []);
+        c.shopLists = op.restore ? op.lists : (Array.isArray(op.lists) ? op.lists : []).slice(0, 200).map(cleanShopList);
+        return { t: 'shopList.set', lists: prev, restore: true };
+      }
+      // ── skill trees: the GM makes them; a character's owner picks from them (see cleanTree)
+      case 'tree.set': {   // { tree, index }: a new tree, or one replaced whole (by its id)
+        if (!op.restore) needGM();
+        c.trees = c.trees || [];
+        const t = cleanTree(op.tree), i = c.trees.findIndex(x => x.id === t.id);
+        if (i >= 0) { const prev = c.trees[i]; c.trees[i] = t; return { t: 'tree.set', tree: prev, restore: true }; }
+        if (c.trees.length >= 100) throw new Error('A campaign keeps up to 100 skill trees');
+        c.trees.splice(Number.isInteger(op.index) ? Math.min(op.index, c.trees.length) : c.trees.length, 0, t);
+        return { t: 'tree.delete', id: t.id, restore: true };
+      }
+      case 'tree.delete': {
+        if (!op.restore) needGM();
+        const i = (c.trees || []).findIndex(x => x.id === op.id); if (i < 0) throw new Error('No such skill tree');
+        const [t] = c.trees.splice(i, 1);
+        return { t: 'tree.set', tree: t, index: i, restore: true };
+      }
+      case 'tree.progress': {   // (an undo's) the nodes a character has of a tree
+        if (!op.restore) throw new Error('Not allowed');
+        const ch = this.character(op.char); ch.trees = ch.trees || {};
+        const prev = ch.trees[op.tree] || null;
+        if (Array.isArray(op.nodes)) ch.trees[op.tree] = op.nodes.map(x => str(x, 40)); else delete ch.trees[op.tree];
+        return { t: 'tree.progress', char: ch.id, tree: op.tree, nodes: prev, restore: true };
+      }
+      case 'tree.apply': {   // { char, tree, add: [node ids], remove: [node ids] }: the "Apply changes" of a character's skill tree
+        const ch = this.character(op.char);
+        if (!gm && !this.canEditChar(user, ch)) throw new Error('That isn’t your character');
+        const t = (c.trees || []).find(x => x.id === op.tree); if (!t) throw new Error('No such skill tree');
+        const r = this.treeChanges(ch, t, op.add, op.remove, gm, null, op.known);
+        if (!r.added.length && !r.removed.length) throw new Error('Nothing to change');
+        this.post({ uid: user.id, from: ch.name, char: ch.id, pic: ch.token || ch.avatar || null, color: user.color, kind: 'emote',
+          text: [r.added.length ? `took ${r.added.map(n => n.name).join(', ')}` : '', r.removed.length ? `gave up ${r.removed.map(n => n.name).join(', ')}` : ''].filter(Boolean).join(' and ') + ` (${t.name})` });
+        return { t: 'batch', ops: r.undo };
+      }
+      // ── a new level: { char, cls, sub, hp: 'avg' | 'roll', hpExtra, asi: { a, b, feat } , features: [cards], spells: [spells], tree: { id, add } }
+      // (other games: { char, hpGain, tree })
+      case 'char.levelup': {
+        const ch = this.character(op.char);
+        if (!gm && !this.canEditChar(user, ch)) throw new Error('That isn’t your character');
+        const five = /^dnd5e/.test(ch.sheet || ''), a = ch.attrs, work = Object.assign({}, a), set = {};
+        const merge = patch => { for (const [k, v] of Object.entries(patch || {})) { const kk = k.toLowerCase(); set[kk] = v; if (v === null) delete work[kk]; else work[kk] = v; } };
+        const said = [];
+        let lvNow, clsName = '';
+        if (five) {
+          const cls = str(op.cls, 40); if (!cls) throw new Error('Which class?');
+          clsName = cls.replace(/^\w/, x => x.toUpperCase());
+          const before = Sheet5e.classLevels(ch.sheet, a), key = cls.toLowerCase();
+          lvNow = (before[key] || 0) + 1;
+          if (lvNow > 20) throw new Error(`${ch.name} is a level 20 ${clsName} already`);
+          // the scores after an improvement: +2 to one, +1 to two, or a feat (and its +1)
+          const scores = {}, asi = op.asi && typeof op.asi === 'object' ? op.asi : null, AB = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
+          for (const k of AB) scores[k] = Sheet5e.scoreOf(ch.sheet, a, k);
+          const raise = (k, d) => { if (AB.includes(k)) scores[k] = Math.min(20, scores[k] + d); };
+          const changed = {};
+          if (asi) {
+            const before2 = Object.assign({}, scores);
+            if (asi.feat) raise(asi.plus, 1); else if (asi.b && asi.b !== asi.a) { raise(asi.a, 1); raise(asi.b, 1); } else raise(asi.a, 2);
+            for (const k of AB) if (scores[k] !== before2[k]) { changed[k] = scores[k] - before2[k]; said.push(`+${scores[k] - before2[k]} ${k.toUpperCase()}`); }
+          }
+          // hit points: the class's die (the average, or rolled here), with Constitution; at least 1
+          const die = Sheet5e.HIT_DIE[key] || 8, conMod = Sheet5e.mod(scores.con);
+          const roll = op.hp === 'roll' ? 1 + crypto.randomInt(die) : null, extra = Math.round(num(op.hpExtra, 0, 0, 20));
+          const gain = Math.max(1, (roll != null ? roll : Math.floor(die / 2) + 1) + conMod) + extra;
+          // the base scores the sheet keeps (Legacy: its bonuses stay apart)
+          const base = {}; for (const k of Object.keys(changed)) base[k] = (ch.sheet === 'dnd5e_legacy' ? num(a[{ str: 'strength', dex: 'dexterity', con: 'constitution', int: 'intelligence', wis: 'wisdom', cha: 'charisma' }[k] + '_base'], scores[k] - changed[k]) : scores[k] - changed[k]) + changed[k];
+          const up = Sheet5e.levelUp(ch.sheet, a, { cls, sub: str(op.sub, 80), hp: gain, scores: Object.keys(base).length ? base : null });
+          if (!up) throw new Error(ch.sheet === 'dnd5e_legacy' ? 'The Legacy sheet has room for four classes' : `The Community sheet has no ${clsName} class`);
+          merge(up);
+          said.unshift(`+${gain} hit points (${roll != null ? `rolled ${roll} on a d${die}` : `d${die} average`}${conMod ? `, ${conMod > 0 ? '+' : ''}${conMod} Constitution` : ''}${extra ? `, +${extra} more` : ''})`);
+          if (op.sub) said.push(str(op.sub, 80));
+          // the new features, an improvement's feat, the new spells
+          const feats = (Array.isArray(op.features) ? op.features : []).slice(0, 60);
+          if (asi && asi.feat && asi.featCard && typeof asi.featCard === 'object') feats.push(Object.assign({}, asi.featCard, { kind: 'feat' }));
+          const names = [];
+          for (const f of feats) {
+            if (!f || typeof f !== 'object' || !f.name) continue;
+            const card = { name: str(f.name, 120), text: str(f.text, 40000), kind: ['class', 'race', 'feat', 'background', 'other'].includes(f.kind) ? f.kind : 'class', cls: clsName, sourceType: f.kind === 'feat' ? `Level ${lvNow}` : `${clsName} ${lvNow}` };
+            const p = Sheet5e.addFeature(ch.sheet, work, card); if (Object.keys(p).length) { merge(p); names.push(card.name); }
+          }
+          for (const sp of (Array.isArray(op.spells) ? op.spells : []).slice(0, 40)) {
+            if (!sp || typeof sp !== 'object' || !sp.name) continue;
+            const clean = { name: str(sp.name, 120), level: num(sp.level, 0, 0, 9), school: str(sp.school, 20).toLowerCase(), time: str(sp.time, 200), range: str(sp.range, 120),
+              components: str(sp.components, 40), material: str(sp.material, 400), duration: str(sp.duration, 120), concentration: !!sp.concentration, ritual: !!sp.ritual,
+              text: str(sp.text, 40000), higher: str(sp.higher, 8000), attack: str(sp.attack, 10), save: str(sp.save, 3), damage: str(sp.damage, 20), dice: str(sp.dice, 40) };
+            const p = Sheet5e.addSpell(ch.sheet, work, clean); if (Object.keys(p).length) { merge(p); names.push(clean.name); }
+          }
+          if (names.length) said.push('new: ' + names.join(', '));
+        } else {
+          const key = (SHEETS[ch.sheet] || {}).level || 'level';
+          lvNow = Math.round(num(a[key], 1, 0, 98)) + 1;
+          const gain = Math.round(num(op.hpGain, 0, 0, 999));
+          merge({ [key]: String(lvNow) });
+          if (gain) { merge({ hp_max: String(num(a.hp_max, 0) + gain), hp: String(num(a.hp, num(a.hp_max, 0)) + gain) }); said.push(`+${gain} hit points`); }
+        }
+        // the skill tree's picks at the new level
+        let undoTree = [];
+        if (op.tree && op.tree.id) {
+          const t = (c.trees || []).find(x => x.id === op.tree.id);
+          if (t && ((Array.isArray(op.tree.add) && op.tree.add.length) || (Array.isArray(op.tree.known) && op.tree.known.length))) {
+            const r = this.treeChanges(ch, t, op.tree.add, [], gm, { work, merge, level: five && t.cls && t.cls.toLowerCase() !== String(op.cls || '').toLowerCase() ? null : lvNow }, op.tree.known);
+            if (r.added.length) said.push(`from ${t.name}: ${r.added.map(n => n.name).join(', ')}`);
+            undoTree = r.undo;
+          }
+        }
+        const prev = this.restoreAttrs(ch, set);
+        ch.recalc = [...new Set((ch.recalc || []).concat(Object.keys(set).filter(k => set[k] != null)))].slice(0, 3000);
+        this.post({ uid: user.id, from: ch.name, char: ch.id, pic: ch.token || ch.avatar || null, color: user.color, kind: 'emote',
+          text: `reached level ${five ? `${lvNow} as a ${clsName}` : lvNow}${said.length ? ' · ' + said.join(' · ') : ''}` });
+        return { t: 'batch', ops: [{ t: 'char.attrs.restore', char: ch.id, attrs: prev, restore: true }].concat(undoTree) };
+      }
+      case 'lightPresets.set': {   // the campaign's light presets (tokens' lights and the lights placed on maps): null puts back the defaults
+        needGM();
+        const prev = clone(c.lightPresets || null);
+        c.lightPresets = op.restore ? op.presets : op.presets == null ? null : (Array.isArray(op.presets) ? op.presets : []).slice(0, 60).map(x => Object.assign(
+          { id: /^[a-z0-9_-]{1,30}$/i.test(String(x && x.id || '')) ? String(x.id) : id('p'), name: str(x && x.name, 40) || 'Light', icon: /^[a-z-]{1,30}$/.test(String(x && x.icon || '')) ? x.icon : 'flame' },
+          cleanLightProps(x || {}, { bright: 20, dim: 40, color: '#ffc477', intensity: 0.5, angle: 360, dir: 0, anim: 'none' })));
+        return { t: 'lightPresets.set', presets: prev, restore: true };
       }
       case 'loot.set': {   // the GM's own loot tables
         needGM();
@@ -1556,7 +1890,7 @@ class Room {
       // out of doors the land goes on past the map's edge (no wall round it, so it isn't all indoors and the weather
       // shows); underground and indoors, the edge is rock or the outside
       const kind = m.kind || ISO_KIND[m.biome] || 'out';
-      const land = (x, y) => x >= 0 && y >= 0 && x < W && y < H ? t[y * W + x] > 0 : kind === 'out';
+      const land = (x, y) => x >= 0 && y >= 0 && x < W && y < H ? t[y * W + x] > 0 : kind === 'out' || !!m.yard;   // (a building with its yard: the yard goes on past the edge)
       // indoors (table/iso/iso-core.js): per cell, bit 1 a wall on its W edge (towards x - 1), 2 on its N edge, 4 and 8 a door in them
       const e = Buffer.from(m.edge || '', 'base64'), eb = (x, y) => x >= 0 && y >= 0 && x < W && y < H ? e[y * W + x] || 0 : 0;
       const doors = [];
@@ -1682,6 +2016,17 @@ class Room {
     }
     return out;
   }
+  shop(sid) { const sh = (this.c.shops || []).find(x => x.id === sid); if (!sh) throw new Error('No such shop'); return sh; }
+  // a shop's stock (and its coffers, and how dear it is) from a list: a preset or one of the GM's
+  stockShop(sh, lid, takeTerms) {
+    const list = (this.c.shopLists || []).find(x => x.id === lid) || Shops.presets().find(x => x.id === lid);
+    if (!list) throw new Error('No such shop list');
+    const find = ref => Shops.findItem(ref) || (this.c.items || []).find(x => x.id === ref || 'camp:' + x.id === ref) || null;
+    if (takeTerms) { sh.markup = +list.markup || 1; sh.buys = list.buys == null ? 0.5 : +list.buys; sh.kind = list.kind || sh.kind; sh.wealth = list.wealth || sh.wealth; }
+    sh.list = list.id;
+    sh.stock = Shops.stockFrom(Object.assign({}, list, { markup: sh.markup }), find, () => id('w')).map(cleanShopRow);
+    sh.purse = list.purse ? Shops.roll(list.purse) : sh.purse;
+  }
   // a loot table's draws (a preset, or one of the GM's), with the campaign's own item cards to draw on too
   rollLoot(tid) {
     const tb = (this.c.lootTables || []).find(x => x.id === tid) || Loot.presets().find(x => x.id === tid);
@@ -1700,6 +2045,7 @@ class Room {
     const unknown = t.known === false && !t.owners.includes(user.id);   // not known to the players: its name is ??? to them
     if (t.owners.includes(user.id) || t.barsPublic) return unknown ? Object.assign({}, t, { name: '???' }) : t;
     const out = Object.assign({}, t, { hp: null, bar2: null, sheet: null });
+    if (t.hp && t.hp.max > 0 && t.hp.v <= 0) out.down = true;   // (no numbers, but everyone sees it's down: a skull on it)
     if (!t.nameShown) out.name = '';
     if (unknown) out.name = '???';
     return out;
@@ -1716,12 +2062,17 @@ class Room {
   metaFor(user) {
     const c = this.c, gm = isGM(user);
     const members = db.users.filter(u => (u.role === 'gm' && !playerIn(c, u.id)) || c.members.includes(u.id)).map(u => ({ id: u.id, name: u.name, role: roleIn(c, u), color: u.color, pic: u.pic || null }));
-    return { id: c.id, name: c.name, mode: c.mode, edition: c.edition || null, playerScene: c.playerScene, members, gm, guest: !!user.guest, watch: c.watch !== false, online: [...new Set([...this.conns].filter(x => x.user && !x.user.guest).map(x => x.user.id))], lootTables: gm ? (c.lootTables || []) : undefined, played: user.guest ? undefined : playedMs(user.id), playedAll: gm ? Object.fromEntries(members.map(m => [m.id, playedMs(m.id)])) : undefined,
+    return { id: c.id, name: c.name, mode: c.mode, edition: c.edition || null, playerScene: c.playerScene, members, gm, guest: !!user.guest, watch: c.watch !== false, online: [...new Set([...this.conns].filter(x => x.user && !x.user.guest).map(x => x.user.id))], lootTables: gm ? (c.lootTables || []) : undefined,
+      // shops: the GM all of them and their lists; players the open ones (not their notes, nor what's in the till)
+      shops: gm ? (c.shops || []) : (c.shops || []).filter(sh => sh.open).map(sh => ({ id: sh.id, name: sh.name, keeper: sh.keeper, kind: sh.kind, wealth: sh.wealth, buys: sh.buys, open: true, stock: sh.stock })),
+      shopLists: gm ? (c.shopLists || []) : undefined, trees: c.trees || [], lightPresets: c.lightPresets || null, played: user.guest ? undefined : playedMs(user.id), playedAll: gm ? Object.fromEntries(members.map(m => [m.id, playedMs(m.id)])) : undefined,
       sceneFolderColors: gm ? (c.sceneFolderColors || {}) : undefined,
       scenes: gm ? c.scenes.map(s => ({ id: s.id, name: s.name, folder: s.folder || null, kind: s.kind || 'battle', thumb: s.thumb || (s.image && s.image.url) || null, hasThumb: !!s.thumb, atlas: s.atlas || null, place: s.place || null,
         atlasName: s.atlas ? ((site.getAtlas(s.atlas) || {}).name || 'A missing version') : undefined })) : [],
       characters: c.characters.filter(ch => this.canViewChar(user, ch)).map(ch => ({ id: ch.id, name: ch.name, sheet: ch.sheet, avatar: ch.avatar, token: ch.token || null,
-        owners: ch.owners, shared: ch.shared, folder: ch.folder || null, canEdit: this.canEditChar(user, ch), items: ch.items || [], summary: charSummary(ch) })),
+        owners: ch.owners, shared: ch.shared, folder: ch.folder || null, canEdit: this.canEditChar(user, ch), items: ch.items || [], summary: charSummary(ch),
+        coins: /^dnd5e/.test(ch.sheet || '') ? Object.fromEntries(['cp', 'sp', 'ep', 'gp', 'pp'].map(k => [k, Math.max(0, Math.floor(num(ch.attrs[k], 0, 0, 1e9)))])) : null,
+        trees: ch.trees || null, levels: charLevels(ch) })),
       items: gm ? c.items : [],
       handouts: c.handouts.filter(ho => this.canViewHandout(user, ho)).map(ho => gm ? ho
         : { id: ho.id, name: ho.name, folder: ho.folder, img: ho.img, text: ho.text }),
@@ -1741,6 +2092,89 @@ class Room {
   canViewChar(user, ch) { return isGM(user) || ch.owners.includes(user.id) || ch.shared; }
   canEditChar(user, ch) { return isGM(user) || ch.owners.includes(user.id); }
   // put sheet attributes back as they were ({ key: value | null }); returns what they were just now
+  // A skill tree's picks for a character: checked (unless by the GM) against their level, what each node needs, and
+  // how many of a group (or of a node's options) they may have; then put on the sheet. Picks are node ids, or
+  // "node id:option" for an option. `known`: picks whose features are on the sheet already (written down, unchecked).
+  // `into`: a level-up's own patch to add to (and the level it reaches), else the sheet is changed here.
+  // Returns { added, removed, undo: [ops] } (added and removed: { name }).
+  treeChanges(ch, t, addIds, removeIds, gm, into, knownIds) {
+    ch.trees = ch.trees || {};
+    const byId = new Map(t.nodes.map(n => [n.id, n]));
+    const parse = k => { const s0 = String(k || ''), i = s0.indexOf(':'); const n = byId.get(i < 0 ? s0 : s0.slice(0, i)); if (!n) return null;
+      if (i < 0) return { key: s0, n, o: null }; const o = (n.options || []).find(x => x.name === s0.slice(i + 1)); return o ? { key: s0, n, o } : null; };
+    const list = v => [...new Set((Array.isArray(v) ? v : []).slice(0, 400).map(x => String(x)))].map(parse).filter(Boolean);
+    const had = new Set((ch.trees[t.id] || []).filter(k => parse(k)));
+    // (what's on the sheet already: only what really is, by name, unless it's the GM saying so)
+    const five0 = /^dnd5e/.test(ch.sheet || ''), reg0 = SHEETS[ch.sheet] || {};
+    const there = new Set(); const sec0 = five0 ? 'traits' : reg0.features && reg0.features.section, nm0 = five0 ? 'name' : (reg0.features && reg0.features.name) || 'name';
+    if (sec0) for (const r of sheetRows(ch.attrs || {}, String(sec0).toLowerCase()).values()) if (r[nm0]) there.add(norm(r[nm0]));
+    const onSheet = p => p.o ? there.has(norm(`${p.n.name}: ${p.o.name}`)) || there.has(norm(p.o.name)) : p.n.kind === 'subclass' ? norm((ch.attrs || {}).subclass) === norm(p.n.name) : there.has(norm(p.n.name));
+    for (const p of list(knownIds)) if (gm || onSheet(p)) had.add(p.key);
+    const add = list(addIds).filter(p => !had.has(p.key)), remove = list(removeIds).filter(p => had.has(p.key));
+    const after = new Set(had); for (const p of add) after.add(p.key); for (const p of remove) after.delete(p.key);
+    // a node given back takes its options with it
+    for (const k of [...after]) { const p = parse(k); if (p && p.o && !after.has(p.n.id)) { after.delete(k); if (had.has(k) && !remove.some(r => r.key === k)) remove.push(p); } }
+    if (!gm) {
+      const lv = into && into.level != null ? into.level : treeLevel(t, charLevels(ch));
+      for (const p of add) {
+        if (p.o) {
+          if (!after.has(p.n.id)) throw new Error(`${p.o.name}: take ${p.n.name} first`);
+          const k = (p.n.options || []).filter(o => after.has(p.n.id + ':' + o.name)).length, max = groupPick({ pick: p.n.pick || 1, at: p.n.pickAt || [] }, lv);
+          if (k > max) throw new Error(`${p.n.name}: ${max} at most at level ${lv}`);
+          continue;
+        }
+        if (p.n.level > lv) throw new Error(`${p.n.name} opens at level ${p.n.level}`);
+        const miss = p.n.needs.filter(x => !after.has(x)).map(x => byId.get(x).name);
+        if (miss.length) throw new Error(`${p.n.name} needs ${miss.join(' and ')} first`);
+      }
+      for (const g of t.groups) {
+        const k = t.nodes.filter(n => n.group === g.id && after.has(n.id)).length, max = groupPick(g, lv);
+        if (k > max && add.some(p => !p.o && p.n.group === g.id)) throw new Error(`${g.name}: ${max === 0 ? 'none yet' : `${max} at most`}`);
+      }
+      for (const p of remove) { if (p.o) continue; const dep = t.nodes.find(m => after.has(m.id) && m.needs.includes(p.n.id)); if (dep) throw new Error(`${dep.name} needs ${p.n.name}`); }
+    }
+    // onto the sheet: features (an option is a feature of its own, "Fighting Style: Archery"), the subclass, spells
+    const own = !into, work = own ? Object.assign({}, ch.attrs) : into.work, set = {};
+    const merge = own ? patch => { for (const [k, v] of Object.entries(patch || {})) { const kk = k.toLowerCase(); set[kk] = v; if (v === null) delete work[kk]; else work[kk] = v; } } : into.merge;
+    const five = /^dnd5e/.test(ch.sheet || ''), reg = SHEETS[ch.sheet] || {};
+    const where = n => t.system === '5e' && t.cls ? `${t.cls} ${n.level}` : t.name;
+    const feature = (n, name, text) => five ? Sheet5e.addFeature(ch.sheet, work, { name, text, kind: (n.card && n.card.kind) || 'class', cls: t.cls, sourceType: where(n) })
+      : reg.features ? addSheetRow(work, reg.features, name, text, where(n)) : {};
+    const unfeature = name => five ? Sheet5e.removeFeature(work, name) : reg.features ? removeSheetRow(work, reg.features, name) : {};
+    for (const { n, o } of add) {
+      if (o) { merge(feature(n, `${n.name}: ${o.name}`, o.text)); continue; }
+      if (n.kind === 'note') continue;
+      if (n.kind === 'spell') { if (five && n.card && n.card.spell) merge(Sheet5e.addSpell(ch.sheet, work, Object.assign({ name: n.name, text: n.text }, n.card.spell))); continue; }
+      if (n.kind === 'subclass') { if (five && (ch.sheet === 'dnd5e' || !t.cls || norm(work.class) === norm(t.cls))) merge({ subclass: n.name }); continue; }
+      merge(feature(n, n.name, n.text));
+    }
+    for (const { n, o } of remove) {
+      if (o) { merge(unfeature(`${n.name}: ${o.name}`)); continue; }
+      if (n.kind === 'feature') merge(unfeature(n.name));
+      if (n.kind === 'subclass' && five && norm(work.subclass) === norm(n.name)) merge({ subclass: null });
+    }
+    const prevNodes = ch.trees[t.id] || null;
+    ch.trees[t.id] = [...after];
+    const undo = [{ t: 'tree.progress', char: ch.id, tree: t.id, nodes: prevNodes, restore: true }];
+    if (own && Object.keys(set).length) {
+      undo.unshift({ t: 'char.attrs.restore', char: ch.id, attrs: this.restoreAttrs(ch, set), restore: true });
+      ch.recalc = [...new Set((ch.recalc || []).concat(Object.keys(set).filter(k => set[k] != null)))].slice(0, 3000);
+    }
+    const named = p => ({ name: p.o ? `${p.n.name}: ${p.o.name}` : p.n.name });
+    return { added: add.map(named), removed: remove.map(named), undo };
+  }
+  // A 5e sheet's own inventory following the bag: `delta` more of an item card (or fewer). The attributes as they were
+  // (for the undo), or null when the sheet had nothing to change.
+  sheetItems(ch, item, delta) {
+    if (!/^dnd5e/.test(ch.sheet) || !delta || !item) return null;
+    const set = delta > 0
+      ? Sheet5e.addItem(ch.sheet, ch.attrs, { name: item.name, qty: delta, weight: item.weight, text: plainText(item.text), weapon: item.weapon && item.weapon.damage ? item.weapon : null, armor: Sheet5e.armorOf(item) })
+      : Sheet5e.removeItem(ch.sheet, ch.attrs, item, -delta);
+    if (!Object.keys(set).length) return null;
+    const prev = this.restoreAttrs(ch, set);
+    ch.recalc = [...new Set((ch.recalc || []).concat(Object.keys(set).filter(k => set[k] != null).map(k => k.toLowerCase())))].slice(0, 3000);
+    return prev;
+  }
   restoreAttrs(ch, prev) {
     const now = {}, set = {}, gone = [];
     for (const [k0, v] of Object.entries(prev || {}).slice(0, 500)) {
@@ -2114,7 +2548,7 @@ function onMessage(conn, raw) {
         conn.sceneId = str(msg.scene, 40); room.publish(conn); return reply({});
       case 'op': {
         const op = room.edit(user, stripRestore(msg.op));
-        return reply({ op: { t: op.t, scene: op.scene && op.scene.id ? { id: op.scene.id } : undefined, token: op.token && op.token.id ? { id: op.token.id } : undefined, tpl: op.tpl && op.tpl.id ? { id: op.tpl.id } : undefined, char: op.char && op.char.id ? { id: op.char.id } : undefined, handout: op.handout && op.handout.id ? { id: op.handout.id } : undefined, light: op.light && op.light.id ? { id: op.light.id } : undefined, sound: op.sound && op.sound.id ? { id: op.sound.id } : undefined, item: op.item && op.item.id ? { id: op.item.id } : undefined, walls: Array.isArray(op.walls) ? op.walls.map(w => ({ id: w.id })) : undefined } });
+        return reply({ op: { t: op.t, scene: op.scene && op.scene.id ? { id: op.scene.id } : undefined, token: op.token && op.token.id ? { id: op.token.id } : undefined, tpl: op.tpl && op.tpl.id ? { id: op.tpl.id } : undefined, char: op.char && op.char.id ? { id: op.char.id } : undefined, handout: op.handout && op.handout.id ? { id: op.handout.id } : undefined, light: op.light && op.light.id ? { id: op.light.id } : undefined, sound: op.sound && op.sound.id ? { id: op.sound.id } : undefined, item: op.item && op.item.id ? { id: op.item.id } : undefined, walls: Array.isArray(op.walls) ? op.walls.map(w => ({ id: w.id })) : undefined, ops: op.t === 'batch' && Array.isArray(op.ops) ? op.ops.map(o => ({ t: o.t, token: o.token && o.token.id ? { id: o.token.id } : undefined })) : undefined } });
       }
       case 'undo': case 'redo':
         return reply({ done: room.undo(user, msg.t === 'redo') });
@@ -2228,6 +2662,7 @@ function onMessage(conn, raw) {
         return reply({ items: t.container.items, locked: t.container.locked, name: t.name });
       }
       case 'lootPresets': return reply({ presets: Loot.presets() });
+      case 'shopPresets': return reply({ presets: Shops.presets(), kinds: Shops.KINDS, wealth: Shops.WEALTH_ORDER.map(k => [k, Shops.WEALTH[k].name]), fare: Shops.FARE });
       case 'planHistory': {   // a planned map's changes, newest first (the GM's)
         if (!isGM(user)) throw new Error('Only the GM can do that');
         const sid = str(msg.scene, 40); room.scene(sid);
@@ -2700,7 +3135,10 @@ const people = {
   }
 };
 const site = require('./site.js')({ worldSaved: info => worldSaved(info), ROOT, DATA, config, saveConfig, isGM, sendJSON, sendBody, readBody, bodyJSON, serveFile, str, num, now, log, readJSON, writeJSON,
-  db, saveUsers, publicUser, hashPassword, sessions, saveSessions, sameOrigin, MIME, people, onCalendar: (pub, gm) => calendarChanged(pub, gm) });
+  db, saveUsers, publicUser, hashPassword, sessions, saveSessions, sameOrigin, MIME, people, onCalendar: (pub, gm) => calendarChanged(pub, gm),
+  // the tabletop's sound library, for the map's music on the site
+  soundLibrary: () => library(),
+  soundFile: url => { const mm = /^\/vtt-data\/library\/sounds\/([^/?#]+)$/.exec(url || ''); if (!mm) return null; let n = mm[1]; try { n = decodeURIComponent(n); } catch (e) { /* as it is */ } return path.join(LIB_SOUNDS, path.basename(n)); } });
 // The world's clock moved (or the weather changed): every open table hears, and scenes that follow the clock get
 // as dark as it is outside.
 // The world's calendar (its months, years and events) with this campaign's own date and weather.
@@ -2718,6 +3156,34 @@ function clockChanged(room) {
 function calendarChanged() { for (const room of rooms.values()) clockChanged(room); }
 const compendium = require('./compendium.js')({ ROOT, DATA, config, saveConfig, isGM, sendJSON, readBody, bodyJSON, serveFile, str, num, now, log, readJSON, writeJSON,
   db, saveUsers, publicUser, hashPassword, sessions, saveSessions, sameOrigin, MIME });
+// compendium packs (server/packs.js): supplements for a world, in folders anyone can read
+reloadSheets();
+const packs = require('./packs.js')({ DATA, isGM, sendJSON, bodyJSON, readBody, str, now, log, readJSON, writeJSON, serveFile,
+  site: site.packApi, comp: compendium, room: cid => getRoom(cid), campaigns: () => listCampaigns(), campaignDir, cleanShopList, cleanLootTable, cleanTree,
+  gmUser: { id: 'packs', name: 'A compendium pack', role: 'gm' },
+  // a battle map to and from a pack: what a scene is without its tokens (the creatures, the players' and the GM's
+  // own), keeping walls, lights, sounds, its plan or forge map, and the objects on it
+  sceneForPack: sc => { const o = {}; for (const k of SCENE_KEYS) if (sc[k] !== undefined && !['folder', 'atlas', 'clock', 'explored', 'journeys'].includes(k)) o[k] = clone(sc[k]);
+    o.walls = clone(sc.walls || []); o.lights = clone(sc.lights || []); o.sounds = clone(sc.sounds || []);
+    o.objects = (sc.tokens || []).filter(t => t.prop || t.item).map(t => Object.assign(clone(t), { owners: [], sheet: null, container: t.container ? Object.assign({}, t.container, { rolled: false, items: t.container.table ? [] : t.container.items }) : undefined }));
+    return o; },
+  sceneFromPack: o => {   // (everything from a pack's file is cleaned as anything sent from a browser would be)
+    const meta = {}; for (const k of SCENE_KEYS) if (o[k] !== undefined) meta[k] = o[k];
+    const sc = newScene(meta);
+    const arr = v => (Array.isArray(v) ? v : []).filter(x => x && typeof x === 'object');
+    sc.walls = arr(o.walls).slice(0, 20000).map(w => cleanWall(w)); sc.lights = arr(o.lights).slice(0, 2000).map(l => cleanLight(l)); sc.sounds = arr(o.sounds).slice(0, 500).map(x => cleanSound(x));
+    sc.tokens = arr(o.objects).slice(0, 5000).map(t => newToken(Object.assign({}, t, { owners: [], sheet: null })));
+    return sc; },
+  localFile: url => {
+    let mm = /^\/vtt-data\/library\/(sounds|art)\/([^/?#]+)$/i.exec(url || '');
+    if (mm) { const f = path.join(mm[1].toLowerCase() === 'art' ? LIB_ART : LIB_SOUNDS, path.basename(decodeURIComponent(mm[2]))); return fs.existsSync(f) ? f : null; }
+    mm = /^\/vtt-data\/campaigns\/([a-z0-9]+)\/assets\/([^/?#]+)$/i.exec(url || '');
+    if (mm) { const f = path.join(campaignDir(mm[1]), 'assets', path.basename(decodeURIComponent(mm[2]))); return fs.existsSync(f) ? f : null; }
+    return null;
+  },
+  artLib, saveArt, LIB_ART, library, saveLibrary, LIB_SOUNDS, reloadSheets,
+  sheetList: () => Object.entries(SHEETS).map(([k, v]) => ({ id: k, name: v.name, own: !!v.own })),
+  publishAll: () => { for (const r of rooms.values()) r.publish(); } });
 // Unless the site is private (Admin › The site), visitors who aren't logged in may look at everything: the map, the wiki and
 // (watching) the table. What they may see inside a campaign is decided per request below and in the Room.
 
@@ -2729,6 +3195,7 @@ const server = http.createServer(async (req, res) => {
     const user = userFor(req);
     if (await site.handle(req, res, user, p)) return;
     if (await compendium.handle(req, res, user, p)) return;
+    if (await packs.handle(req, res, user, p)) return;
     if (p.startsWith('/api/')) return await api(req, res, user, p);
     const open = OPEN_PATHS.some(r => r.test(p)) || !isPrivate();
     if (!user && !open) {
@@ -2756,6 +3223,8 @@ const server = http.createServer(async (req, res) => {
     }
     if (/^\/(vtt-data|server)(\/|$)/i.test(p) || /(^|\/)\./.test(p)) { res.writeHead(404); return res.end('Not found'); }
     if (p.includes('\\') || p.includes('\0')) { res.writeHead(400); return res.end(); }
+    // a world's own character sheet (from a compendium pack)
+    if ((mm = /^\/table\/sheets\/([a-z0-9_]{1,30})\/([\w.-]+)$/.exec(p)) && SHEETS[mm[1]] && SHEETS[mm[1]].own) return serveFile(req, res, path.join(DATA, 'sheets', mm[1], path.basename(mm[2])));
     // the world's own map and icons, when its folder has them (a world brought into the desktop app; worlds made there
     // can be given a map of their own): tiles/, maps/, icons/ and mapinfo.js in the data folder, before the site's
     const own = worldFile(p); if (own) return serveFile(req, res, own);
@@ -2782,7 +3251,10 @@ function worldFile(p) {
   if (!file.startsWith(DATA + path.sep) || path.relative(DATA, file).split(/[\\/]/).some(x => x.startsWith('.'))) return false;
   try { if (fs.statSync(file).isFile()) return file; } catch (e) { /* not there */ }
   const top = rel.split('/')[0];
-  if ((top === 'tiles' || top === 'maps') && rel !== 'tiles/blank.png' && fs.existsSync(path.join(DATA, top))) return false;
+  if (top === 'tiles' && rel !== 'tiles/blank.png' && fs.existsSync(path.join(DATA, top))) return false;
+  // maps/<folder>: each map version's picture is the world's own when its folder is in the world's maps/ (one a
+  // compendium pack brought in, say); the site's own maps/ folders stay as they are beside them
+  if (top === 'maps') { const f = rel.split('/')[1]; if (f && fs.existsSync(path.join(DATA, 'maps', f))) return false; }
   return null;
 }
 

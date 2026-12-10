@@ -160,6 +160,19 @@ function normalize(p) {
 function unpack(p) { const q = normalize(p); return Object.assign({}, q, { grid: decode(q.cells, q.cols * q.rows) }); }
 function pack(w) { const q = Object.assign({}, w, { cells: encode(w.grid) }); delete q.grid; return normalize(q); }
 const at = (w, x, y) => (x < 0 || y < 0 || x >= w.cols || y >= w.rows) ? ROCK : w.grid[y * w.cols + x];
+// a working copy made bigger (or smaller) at its edges: l, t, r, b squares added (taken off when negative) on the left,
+// top, right and bottom; what was there keeps its place on the ground (the new squares are rock: paint them)
+function resize(w, l, t, r, b) {
+  const cols = Math.max(4, Math.min(200, w.cols + l + r)), rows = Math.max(4, Math.min(200, w.rows + t + b));
+  l = Math.max(-w.cols + 1, Math.min(l, cols)); t = Math.max(-w.rows + 1, Math.min(t, rows));
+  const grid = new Uint8Array(cols * rows).fill(ROCK);
+  for (let y = 0; y < w.rows; y++) for (let x = 0; x < w.cols; x++) { const nx = x + l, ny = y + t; if (nx >= 0 && ny >= 0 && nx < cols && ny < rows) grid[ny * cols + nx] = w.grid[y * w.cols + x]; }
+  const inC = (x, y) => x >= 0 && y >= 0 && x < cols && y < rows;
+  const feats = w.feats.map(f => Object.assign({}, f, { x: f.x + l, y: f.y + t })).filter(f => { const fw = f.r % 2 ? f.h : f.w, fh = f.r % 2 ? f.w : f.h; return inC(f.x, f.y) && f.x + fw <= cols && f.y + fh <= rows; });
+  const doors = w.doors.map(d => Object.assign({}, d, { x: d.x + l, y: d.y + t })).filter(d => d.x >= 0 && d.y >= 0 && d.x <= cols && d.y <= rows);
+  const labels = (w.labels || []).map(q => Object.assign({}, q, { x: q.x + l, y: q.y + t })).filter(q => q.x >= 0 && q.y >= 0 && q.x <= cols && q.y <= rows);
+  return Object.assign({}, w, { cols, rows, grid, feats, doors, labels });
+}
 const open = (w, x, y) => at(w, x, y) !== ROCK;
 
 // ───────── walls ─────────
@@ -725,6 +738,20 @@ function generate(opts) {
       const horizFirst = R.chance(0.5);
       const stepTo = (axis) => { if (axis === 'x') while (x !== tx) { x += Math.sign(tx - x); path.push([x, y]); } else while (y !== ty) { y += Math.sign(ty - y); path.push([x, y]); } };
       if (horizFirst) { stepTo('x'); stepTo('y'); } else { stepTo('y'); stepTo('x'); }
+      // how wide: a passage one square wide now and then, more often two or three (opts.wide: 'narrow', 'mixed', 'wide')
+      const wid = opts.wide === 'narrow' ? (R.chance(0.15) ? 2 : 1) : opts.wide === 'wide' ? R.pick([2, 2, 3]) : R.pick([1, 2, 2, 2, 3]);
+      const side = R.chance(0.5) ? 1 : -1;   // which side of its line it widens to
+      if (wid > 1) for (let k = 0; k < path.length; k++) {
+        const [px, py] = path[k], [qx, qy] = path[Math.max(0, k - 1)], [nx2, ny2] = path[Math.min(path.length - 1, k + 1)];
+        const horiz = qy === py && ny2 === py, vert = qx === px && nx2 === px;
+        // it narrows to a doorway where it meets a room (so there's room for a door)
+        if ([path[k], path[Math.max(0, k - 1)], path[Math.min(path.length - 1, k + 1)], path[Math.max(0, k - 2)], path[Math.min(path.length - 1, k + 2)]].some(([ax, ay]) => roomAt[ay * cols + ax] >= 0)) continue;
+        for (let o = 1; o < wid; o++) {
+          if (horiz || (!vert && py === ny2)) set(px, py + o * side, FLOOR);
+          if (vert || (!horiz && px === nx2)) set(px + o * side, py, FLOOR);
+          if (!horiz && !vert) for (let o2 = 1; o2 < wid; o2++) set(px + o * side, py + o2 * side, FLOOR);   // (a turn: the corner filled)
+        }
+      }
       for (let k = 0; k < path.length; k++) {
         const [px, py] = path[k]; set(px, py, FLOOR);
         if (k) {   // where the corridor crosses a room's edge: a door, maybe
@@ -967,8 +994,9 @@ function genBuilding(opts) {
   const seed = String(opts.seed || Math.random().toString(36).slice(2, 10)), R = rng(seed);
   const key = BUILDINGS[opts.theme] ? opts.theme : R.pick(Object.keys(BUILDINGS)), B = BUILDINGS[key];
   const [bw, bh] = { small: [12, 9], medium: [18, 12], large: [26, 16] }[opts.size] || [18, 12];
-  const margin = 4, cols = bw + margin * 2, rows = bh + margin * 2;
-  const w = { cols, rows, grid: new Uint8Array(cols * rows).fill(MAT.grass), doors: [], feats: [], labels: [], style: Object.assign({}, STYLE, { render: opts.style === 'ink' ? 'ink' : 'painted', floorMat: B.floor, wallMat: B.walls, outside: 'grass' }), seed };
+  const yard = opts.outside !== false;   // the outside round it (a yard), or just the building in the dark
+  const margin = yard ? 4 : 1, cols = bw + margin * 2, rows = bh + margin * 2;
+  const w = { cols, rows, grid: new Uint8Array(cols * rows).fill(yard ? MAT.grass : ROCK), doors: [], feats: [], labels: [], style: Object.assign({}, STYLE, { render: opts.style === 'ink' ? 'ink' : 'painted', floorMat: B.floor, wallMat: B.walls, outside: yard ? 'grass' : 'black' }), seed };
   if (SEASONS.includes(opts.season)) w.style.season = opts.season;
   const X0 = margin, Y0 = margin;
   for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) w.grid[(Y0 + y) * cols + X0 + x] = FLOOR;
@@ -1071,18 +1099,18 @@ function genBuilding(opts) {
   // chests, barrels and crates that can be opened, with what the room would keep in them
   const containers = opts.containers === false ? [] : lootUp(w, rmList, R, place);
   // the yard: a path from the front door, trees and bushes, a cart, barrels by the walls
-  if (frontDoor) { let x = frontDoor.x, y = frontDoor.y; const dir = frontDoor.s === 'n' ? (y === Y0 ? [0, -1] : [0, 1]) : (x === X0 ? [-1, 0] : [1, 0]); if (dir[1] === 1 || dir[0] === 1) { if (dir[1] === 1) y = frontDoor.y; else x = frontDoor.x; } else { x += dir[0]; y += dir[1]; }
+  if (frontDoor && yard) { let x = frontDoor.x, y = frontDoor.y; const dir = frontDoor.s === 'n' ? (y === Y0 ? [0, -1] : [0, 1]) : (x === X0 ? [-1, 0] : [1, 0]); if (dir[1] === 1 || dir[0] === 1) { if (dir[1] === 1) y = frontDoor.y; else x = frontDoor.x; } else { x += dir[0]; y += dir[1]; }
     for (let k = 0; k < margin + 1; k++) { if (x >= 0 && y >= 0 && x < cols && y < rows && w.grid[y * cols + x] === MAT.grass) { w.grid[y * cols + x] = MAT.cobble; if (dir[0] === 0 && x + 1 < cols && w.grid[y * cols + x + 1] === MAT.grass) w.grid[y * cols + x + 1] = MAT.dirt; } x += dir[0]; y += dir[1]; } }
-  const yard = []; for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) if (w.grid[y * cols + x] === MAT.grass) yard.push([x, y]);
-  const yRoom = { cells: new Set(yard.map(([x, y]) => y * cols + x)) };
-  for (const [k, n] of [['tree', R.int(1, 4)], ['bush', R.int(2, 6)], ['boulder', R.int(0, 2)], ['haybale', key === 'tavern' || key === 'smithy' ? R.int(0, 2) : 0], ['cart', R.chance(0.4) ? 1 : 0], ['well', R.chance(0.3) ? 1 : 0]]) {
-    let m = n; for (const [x, y] of R.shuffle(yard.slice())) { if (m <= 0) break; const near = x >= X0 - 1 && x <= X0 + bw && y >= Y0 - 1 && y <= Y0 + bh; if (k === 'tree' && near) continue; if (place(k, x, y, R.int(0, 3), yRoom)) m--; }
+  const yardSq = []; if (yard) for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) if (w.grid[y * cols + x] === MAT.grass) yardSq.push([x, y]);
+  const yRoom = { cells: new Set(yardSq.map(([x, y]) => y * cols + x)) };
+  if (yard) for (const [k, n] of [['tree', R.int(1, 4)], ['bush', R.int(2, 6)], ['boulder', R.int(0, 2)], ['haybale', key === 'tavern' || key === 'smithy' ? R.int(0, 2) : 0], ['cart', R.chance(0.4) ? 1 : 0], ['well', R.chance(0.3) ? 1 : 0]]) {
+    let m = n; for (const [x, y] of R.shuffle(yardSq.slice())) { if (m <= 0) break; const near = x >= X0 - 1 && x <= X0 + bw && y >= Y0 - 1 && y <= Y0 + bh; if (k === 'tree' && near) continue; if (place(k, x, y, R.int(0, 3), yRoom)) m--; }
   }
   const name = key === 'tavern' ? `The ${R.pick(PUB_A)} ${R.pick(PUB_B)}` : `The ${R.pick(ADJ)} ${({ house: 'House', shop: 'Shop', manor: 'Manor', chapel: 'Chapel', smithy: 'Smithy', guardhouse: 'Guardhouse' })[key]}`;
   const intro = key === 'tavern' || key === 'shop' || key === 'smithy' ? `Kept by ${R.pick(KEEPERS)}, ${R.pick(TRAITS)}.` : key === 'chapel' ? `Tended by ${R.pick(KEEPERS)}, ${R.pick(TRAITS)}.`
     : key === 'guardhouse' ? `Under the command of ${R.pick(KEEPERS)}, ${R.pick(TRAITS)}.` : `Home of ${R.pick(NAMES)}, ${R.pick(TRAITS)}.`;
   // a lantern by the front door
-  if (frontDoor) {
+  if (frontDoor && yard) {
     const fd = frontDoor, south = fd.s === 'n' && fd.y === Y0 + bh, north = fd.s === 'n' && fd.y === Y0, west = fd.s === 'w' && fd.x === X0;
     const spot = fd.s === 'n' ? [fd.x + 1, south ? fd.y : fd.y - 1, south ? 0 : 2] : [west ? fd.x - 1 : fd.x, fd.y + 1, west ? 1 : 3];
     if (north || south || fd.s === 'w') place('lamp', spot[0], spot[1], spot[2], yRoom) || place('lamp', fd.s === 'n' ? fd.x - 1 : spot[0], fd.s === 'n' ? spot[1] : fd.y - 1, spot[2], yRoom);
@@ -1473,6 +1501,6 @@ function describe(before, after) {
   return s[0].toUpperCase() + s.slice(1);
 }
 
-const api = { merge, describe, loops, natural, NATURAL, ROCK, FLOOR, WATER, MATS, MAT, FLOOR_MATS, WALL_MATS, OUTSIDE, DOORS, FEATS, FEAT_KEYS, GLOW, CONTAINERS, ROOM_LOOT, lights: lightsOf, STYLE, THEMES: Object.keys(THEMES), BUILDINGS: Object.keys(BUILDINGS), OUTDOORS: Object.keys(OUTDOORS), SEASONS, seasonAt, encode, decode, normalize, unpack, pack, at, open, walls, regions, rng, generate, notes };
+const api = { merge, describe, loops, natural, NATURAL, ROCK, FLOOR, WATER, MATS, MAT, FLOOR_MATS, WALL_MATS, OUTSIDE, DOORS, FEATS, FEAT_KEYS, GLOW, CONTAINERS, ROOM_LOOT, lights: lightsOf, STYLE, THEMES: Object.keys(THEMES), BUILDINGS: Object.keys(BUILDINGS), OUTDOORS: Object.keys(OUTDOORS), SEASONS, seasonAt, encode, decode, normalize, unpack, pack, resize, at, open, walls, regions, rng, generate, notes };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Plan = api;
 })(this);

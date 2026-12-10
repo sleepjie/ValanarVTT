@@ -24,5 +24,5 @@ npm start
 npm run dist
 ```
 
-The installer lands in `desktop/dist`. It carries the site (everything at the top of the repository except
+The installer lands in `desktop/dist` as `Valanar-VTT-Setup-<version>.exe` (the version comes from `package.json`). It carries the site (everything at the top of the repository except
 `desktop`, `tools`, `deploy` and any `vtt-data`), so build it from a clean checkout: no world data of yours goes in.

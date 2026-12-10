@@ -1,0 +1,382 @@
+{
+ "name": "Rogue",
+ "desc": "The Rogue class from the SRD 5.1 (CC-BY-4.0, Wizards of the Coast), with its SRD subclass. Make your own from the classes you've brought in: Skill trees › Make from a class.",
+ "system": "5e",
+ "cls": "Rogue",
+ "edition": "2014",
+ "levels": 20,
+ "cols": 6,
+ "branches": [
+  {
+   "col": 0,
+   "name": "Rogue"
+  },
+  {
+   "col": 3,
+   "name": "Thief"
+  }
+ ],
+ "groups": [
+  {
+   "id": "gfdn1pmss",
+   "name": "Roguish Archetype",
+   "pick": 1,
+   "at": []
+  }
+ ],
+ "nodes": [
+  {
+   "id": "n68n9runa",
+   "name": "Expertise",
+   "text": "At 1st level, choose two of your skill proficiencies, or one of your skill proficiencies and your proficiency with thieves' tools. Your proficiency bonus is doubled for any ability check you make that uses either of the chosen proficiencies.\n\nAt 6th level, you can choose two more of your proficiencies (in skills or with thieves' tools) to gain this benefit",
+   "icon": "star-swirl",
+   "x": 0,
+   "level": 1,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Rogue",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "nubugartg",
+   "name": "Sneak Attack",
+   "text": "Beginning at 1st level, you know how to strike subtly and exploit a foe's distraction. Once per turn, you can deal an extra 1d6 damage to one creature you hit with an attack if you have advantage on the attack roll. The attack must use a finesse or a ranged weapon.\n\nYou don't need advantage on the attack roll if another enemy of the target is within 5 feet of it, that enemy isn't incapacitated, and you don't have disadvantage on the attack roll.\n\nThe amount of the extra damage increases as you gain levels in this class, as shown in the Sneak Attack column of the Rogue table.",
+   "icon": "stiletto",
+   "x": 1,
+   "level": 1,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Rogue",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "nnt8x5wy5",
+   "name": "Thieves' Cant",
+   "text": "During your rogue training you learned thieves' cant, a secret mix of dialect, jargon, and code that allows you to hide messages in seemingly normal conversation. Only another creature that knows thieves' cant understands such messages. It takes four times longer to convey such a message than it does to speak the same idea plainly.\n\nIn addition, you understand a set of secret signs and symbols used to convey short, simple messages, such as whether an area is dangerous or the territory of a thieves' guild, whether loot is nearby, or whether the people in an area are easy marks or will provide a safe house for thieves on the run.",
+   "icon": "talk",
+   "x": 2,
+   "level": 1,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Rogue",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "na1q2adhu",
+   "name": "Cunning Action",
+   "text": "Starting at 2nd level, your quick thinking and agility allow you to move and act quickly. You can take a bonus action on each of your turns in combat. This action can be used only to take the Dash, Disengage, or Hide action.",
+   "icon": "sprint",
+   "x": 0,
+   "level": 2,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Rogue",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "n42jxgfvh",
+   "name": "Roguish Archetype",
+   "text": "At 3rd level, you choose an archetype that you emulate in the exercise of your rogue abilities, such as Thief. Additional archetypes are available in the original source material. Your archetype choice grants you features at 3rd level and then again at 9th, 13th, and 17th level.",
+   "icon": "cloak-dagger",
+   "x": 0,
+   "level": 3,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Rogue",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "nmlcm6izd",
+   "name": "Ability Score Improvement",
+   "text": "When you reach 4th level, and again at 8th, 10th, 12th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can't increase an ability score above 20 using this feature.",
+   "icon": "muscle-up",
+   "x": 0,
+   "level": 4,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "note",
+   "card": {
+    "kind": "class",
+    "cls": "Rogue",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "nl723j52i",
+   "name": "Uncanny Dodge",
+   "text": "Starting at 5th level, when an attacker that you can see hits you with an attack, you can use your reaction to halve the attack's damage against you.",
+   "icon": "dodge",
+   "x": 0,
+   "level": 5,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Rogue",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "ndcinfqq1",
+   "name": "Evasion",
+   "text": "Beginning at 7th level, you can nimbly dodge out of the way of certain area effects, such as a red dragon's fiery breath or an ice storm spell. When you are subjected to an effect that allows you to make a Dexterity saving throw to take only half damage, you instead take no damage if you succeed on the saving throw, and only half damage if you fail.",
+   "icon": "dodge",
+   "x": 0,
+   "level": 7,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Rogue",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "n1vxaooe8",
+   "name": "Reliable Talent",
+   "text": "By 11th level, you have refined your chosen skills until they approach perfection. Whenever you make an ability check that lets you add your proficiency bonus, you can treat a d20 roll of 9 or lower as a 10.",
+   "icon": "star-swirl",
+   "x": 0,
+   "level": 11,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Rogue",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "nfmjbwuoy",
+   "name": "Blindsense",
+   "text": "Starting at 14th level, if you are able to hear, you are aware of the location of any hidden or invisible creature within 10 feet of you.",
+   "icon": "eyeball",
+   "x": 0,
+   "level": 14,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Rogue",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "ndalkbttg",
+   "name": "Slippery Mind",
+   "text": "By 15th level, you have acquired greater mental strength. You gain proficiency in Wisdom saving throws.",
+   "icon": "dodge",
+   "x": 0,
+   "level": 15,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Rogue",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "n8zp3znie",
+   "name": "Elusive",
+   "text": "Beginning at 18th level, you are so evasive that attackers rarely gain the upper hand against you. No attack roll has advantage against you while you aren't incapacitated.",
+   "icon": "dodge",
+   "x": 0,
+   "level": 18,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Rogue",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "nnajibptx",
+   "name": "Stroke of Luck",
+   "text": "At 20th level, you have an uncanny knack for succeeding when you need to. If your attack misses a target within range, you can turn the miss into a hit. Alternatively, if you fail an ability check, you can treat the d20 roll as a 20.\n\nOnce you use this feature, you can't use it again until you finish a short or long rest.",
+   "icon": "clover",
+   "x": 0,
+   "level": 20,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Rogue",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "nv6z3vfji",
+   "name": "Thief",
+   "text": "The Thief roguish archetype: its features come at the levels below.\n\nStarting at 3rd level, you can use the bonus action granted by your Cunning Action to make a Dexterity (Sleight of Hand) check, use your thieves' tools to disarm a trap or open a lock, or take the Use an Object action.",
+   "icon": "sprint",
+   "x": 3,
+   "level": 3,
+   "needs": [
+    "n42jxgfvh"
+   ],
+   "group": "gfdn1pmss",
+   "auto": false,
+   "kind": "subclass",
+   "card": {
+    "kind": "class",
+    "cls": "Rogue",
+    "sub": "Thief (Roguish Archetype)"
+   }
+  },
+  {
+   "id": "nqgsj0e20",
+   "name": "Fast Hands",
+   "text": "Starting at 3rd level, you can use the bonus action granted by your Cunning Action to make a Dexterity (Sleight of Hand) check, use your thieves' tools to disarm a trap or open a lock, or take the Use an Object action.",
+   "icon": "sprint",
+   "x": 4,
+   "level": 3,
+   "needs": [
+    "nv6z3vfji"
+   ],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Rogue",
+    "sub": "Thief (Roguish Archetype)",
+    "source": ""
+   }
+  },
+  {
+   "id": "nsy44r0lp",
+   "name": "Second-Story Work",
+   "text": "When you choose this archetype at 3rd level, you gain the ability to climb faster than normal; climbing no longer costs you extra movement.\n\nIn addition, when you make a running jump, the distance you cover increases by a number of feet equal to your Dexterity modifier.",
+   "icon": "jump-across",
+   "x": 5,
+   "level": 3,
+   "needs": [
+    "nv6z3vfji"
+   ],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Rogue",
+    "sub": "Thief (Roguish Archetype)",
+    "source": ""
+   }
+  },
+  {
+   "id": "nmdr0c0gx",
+   "name": "Supreme Sneak",
+   "text": "Starting at 9th level, you have advantage on a Dexterity (Stealth) check if you move no more than half your speed on the same turn.",
+   "icon": "hood",
+   "x": 3,
+   "level": 9,
+   "needs": [
+    "nv6z3vfji"
+   ],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Rogue",
+    "sub": "Thief (Roguish Archetype)",
+    "source": ""
+   }
+  },
+  {
+   "id": "n9lqel0vw",
+   "name": "Use Magic Device",
+   "text": "By 13th level, you have learned enough about the workings of magic that you can improvise the use of items even when they are not intended for you. You ignore all class, race, and level requirements on the use of magic items.",
+   "icon": "gears",
+   "x": 3,
+   "level": 13,
+   "needs": [
+    "nv6z3vfji"
+   ],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Rogue",
+    "sub": "Thief (Roguish Archetype)",
+    "source": ""
+   }
+  },
+  {
+   "id": "ndqcmbzwj",
+   "name": "Thief's Reflexes",
+   "text": "When you reach 17th level, you have become adept at laying ambushes and quickly escaping danger. You can take two turns during the first round of any combat. You take your first turn at your normal initiative and your second turn at your initiative minus 10. You can't use this feature when you are surprised.",
+   "icon": "sprint",
+   "x": 3,
+   "level": 17,
+   "needs": [
+    "nv6z3vfji"
+   ],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Rogue",
+    "sub": "Thief (Roguish Archetype)",
+    "source": ""
+   }
+  }
+ ]
+}

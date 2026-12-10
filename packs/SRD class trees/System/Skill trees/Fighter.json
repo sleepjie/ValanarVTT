@@ -1,0 +1,307 @@
+{
+ "name": "Fighter",
+ "desc": "The Fighter class from the SRD 5.1 (CC-BY-4.0, Wizards of the Coast), with its SRD subclass. Make your own from the classes you've brought in: Skill trees › Make from a class.",
+ "system": "5e",
+ "cls": "Fighter",
+ "edition": "2014",
+ "levels": 20,
+ "cols": 4,
+ "branches": [
+  {
+   "col": 0,
+   "name": "Fighter"
+  },
+  {
+   "col": 2,
+   "name": "Champion"
+  }
+ ],
+ "groups": [
+  {
+   "id": "g0ravg0yu",
+   "name": "Martial Archetype",
+   "pick": 1,
+   "at": []
+  }
+ ],
+ "nodes": [
+  {
+   "id": "nbrs41g1q",
+   "name": "Fighting Style",
+   "text": "You adopt a particular style of fighting as your specialty. Choose one of the following options. You can't take a Fighting Style option more than once, even if you later get to choose again.",
+   "icon": "sword-brandish",
+   "x": 0,
+   "level": 1,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Fighter",
+    "sub": "",
+    "source": ""
+   },
+   "options": [
+    {
+     "name": "Archery",
+     "text": "You gain a +2 bonus to attack rolls you make with ranged weapons."
+    },
+    {
+     "name": "Defense",
+     "text": "While you are wearing armor, you gain a +1 bonus to AC."
+    },
+    {
+     "name": "Dueling",
+     "text": "When you are wielding a melee weapon in one hand and no other weapons, you gain a +2 bonus to damage rolls with that weapon."
+    },
+    {
+     "name": "Great Weapon Fighting",
+     "text": "When you roll a 1 or 2 on a damage die for an attack you make with a melee weapon that you are wielding with two hands, you can reroll the die and must use the new roll, even if the new roll is a 1 or a 2. The weapon must have the two-handed or versatile property for you to gain this benefit."
+    },
+    {
+     "name": "Protection",
+     "text": "When a creature you can see attacks a target other than you that is within 5 feet of you, you can use your reaction to impose disadvantage on the attack roll. You must be wielding a shield."
+    },
+    {
+     "name": "Two-Weapon Fighting",
+     "text": "When you engage in two-weapon fighting, you can add your ability modifier to the damage of the second attack."
+    }
+   ],
+   "pickAt": [
+    [
+     1,
+     1
+    ]
+   ],
+   "pick": 1
+  },
+  {
+   "id": "nsreruydq",
+   "name": "Second Wind",
+   "text": "You have a limited well of stamina that you can draw on to protect yourself from harm. On your turn, you can use a bonus action to regain hit points equal to 1d10 + your fighter level. Once you use this feature, you must finish a short or long rest before you can use it again.",
+   "icon": "healing",
+   "x": 1,
+   "level": 1,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Fighter",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "nj81invwi",
+   "name": "Action Surge",
+   "text": "Starting at 2nd level, you can push yourself beyond your normal limits for a moment. On your turn, you can take one additional action on top of your regular action and a possible bonus action.\n\nOnce you use this feature, you must finish a short or long rest before you can use it again. Starting at 17th level, you can use it twice before a rest, but only once on the same turn.",
+   "icon": "charging-bull",
+   "x": 0,
+   "level": 2,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Fighter",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "nvnvskpmk",
+   "name": "Martial Archetype",
+   "text": "At 3rd level, you choose an archetype that you strive to emulate in your combat styles and techniques, such as Champion. The archetype you choose grants you features at 3rd level and again at 7th, 10th, 15th, and 18th level.",
+   "icon": "crossed-swords",
+   "x": 0,
+   "level": 3,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Fighter",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "nniwgcmmt",
+   "name": "Ability Score Improvement",
+   "text": "When you reach 4th level, and again at 6th, 8th, 12th, 14th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can't increase an ability score above 20 using this feature.",
+   "icon": "muscle-up",
+   "x": 0,
+   "level": 4,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "note",
+   "card": {
+    "kind": "class",
+    "cls": "Fighter",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "nvxndufwg",
+   "name": "Extra Attack",
+   "text": "Beginning at 5th level, you can attack twice, instead of once, whenever you take the Attack action on your turn. The number of attacks increases to three when you reach 11th level in this class and to four when you reach 20th level in this class.",
+   "icon": "crossed-swords",
+   "x": 0,
+   "level": 5,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Fighter",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "n1x9rubmc",
+   "name": "Indomitable",
+   "text": "Beginning at 9th level, you can reroll a saving throw that you fail. If you do so, you must use the new roll, and you can't use this feature again until you finish a long rest. You can use this feature twice between long rests starting at 13th level and three times between long rests starting at 17th level.",
+   "icon": "muscle-up",
+   "x": 0,
+   "level": 9,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Fighter",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "n1bf21diq",
+   "name": "Champion",
+   "text": "The Champion martial archetype: its features come at the levels below.\n\nBeginning when you choose this archetype at 3rd level, your weapon attacks score a critical hit on a roll of 19 or 20.",
+   "icon": "broadsword",
+   "x": 2,
+   "level": 3,
+   "needs": [
+    "nvnvskpmk"
+   ],
+   "group": "g0ravg0yu",
+   "auto": false,
+   "kind": "subclass",
+   "card": {
+    "kind": "class",
+    "cls": "Fighter",
+    "sub": "Champion (Martial Archetype)"
+   }
+  },
+  {
+   "id": "ncaad08xr",
+   "name": "Improved Critical",
+   "text": "Beginning when you choose this archetype at 3rd level, your weapon attacks score a critical hit on a roll of 19 or 20.",
+   "icon": "broadsword",
+   "x": 3,
+   "level": 3,
+   "needs": [
+    "n1bf21diq"
+   ],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Fighter",
+    "sub": "Champion (Martial Archetype)",
+    "source": ""
+   }
+  },
+  {
+   "id": "nxljb3xkm",
+   "name": "Remarkable Athlete",
+   "text": "Starting at 7th level, you can add half your proficiency bonus (round up) to any Strength, Dexterity, or Constitution check you make that doesn't already use your proficiency bonus. In addition, when you make a running long jump, the distance you can cover increases by a number of feet equal to your Strength modifier.",
+   "icon": "star-swirl",
+   "x": 2,
+   "level": 7,
+   "needs": [
+    "n1bf21diq"
+   ],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Fighter",
+    "sub": "Champion (Martial Archetype)",
+    "source": ""
+   }
+  },
+  {
+   "id": "n3pudnlaz",
+   "name": "Additional Fighting Style",
+   "text": "At 10th level, you can choose a second option from the Fighting Style class feature.",
+   "icon": "sword-brandish",
+   "x": 2,
+   "level": 10,
+   "needs": [
+    "n1bf21diq"
+   ],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Fighter",
+    "sub": "Champion (Martial Archetype)",
+    "source": ""
+   }
+  },
+  {
+   "id": "nnbsj4sza",
+   "name": "Superior Critical",
+   "text": "Starting at 15th level, your weapon attacks score a critical hit on a roll of 18-20.",
+   "icon": "broadsword",
+   "x": 2,
+   "level": 15,
+   "needs": [
+    "n1bf21diq"
+   ],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Fighter",
+    "sub": "Champion (Martial Archetype)",
+    "source": ""
+   }
+  },
+  {
+   "id": "nlx6yu3ll",
+   "name": "Survivor",
+   "text": "At 18th level, you attain the pinnacle of resilience in battle. At the start of each of your turns, you regain hit points equal to 5 + your Constitution modifier if you have no more than half of your hit points left. You don't gain this benefit if you have 0 hit points.",
+   "icon": "heart-plus",
+   "x": 2,
+   "level": 18,
+   "needs": [
+    "n1bf21diq"
+   ],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Fighter",
+    "sub": "Champion (Martial Archetype)",
+    "source": ""
+   }
+  }
+ ]
+}

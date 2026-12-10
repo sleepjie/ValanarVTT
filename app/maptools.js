@@ -405,12 +405,12 @@ window.ValanarMapTools = function (ctx) {
     hint();
     drawNames(); ctx.renderPanel();
   }
-  function hint() {
-    const msg = mode === 'route' ? 'Click along the route; double-click or Enter to finish, Backspace takes the last point back, Esc stops.'
+  function hintText() {
+    return mode === 'route' ? 'Click along the route; double-click or Enter to finish, Backspace takes the last point back, Esc stops.'
       : mode === 'plot' ? (draft.pts.length ? 'Now click where the voyage ends.' : 'Click where the voyage starts (a port, or the sea by it).')
       : mode === 'label' ? 'Click the middle of the water to name it.' : '';
-    ctx.hint(msg || null);
   }
+  function hint() { ctx.hint(hintText() || null); if (ctx.renderModes) ctx.renderModes(); }
   map.on('click', e => mapClick(e.latlng));
   // place: a place's exact spot (clicking its icon) — routes start and end right on it; names go where you clicked
   function mapClick(latlng, place) {
@@ -823,13 +823,8 @@ window.ValanarMapTools = function (ctx) {
   function routesPanel() {
     const r = selRoute && routes().find(x => x.id === selRoute);
     const kindSel = (val, on) => h('select', { onchange: e => on(e.target.value) }, ...Object.entries(KINDS).map(([k, v]) => h('option', { value: k, selected: k === val || null }, v.label)));
-    let newKind = 'sea';
     const body = [
-      h('p', { class: 'small muted' }, 'Sea lanes, river passages, roads and trade routes. Everyone sees them; clicking one shows its length and journey times.'),
-      h('div', { class: 'btnrow', style: 'margin-top:4px' },
-        h('button', { class: 'btn primary' + (mode === 'plot' ? ' on' : ''), title: 'Click a start and an end: the course goes round the land', onclick: () => setMode(mode === 'plot' ? null : 'plot', { kind: 'sea' }) }, mode === 'plot' ? 'Plotting… (Esc)' : 'Plot a voyage by sea'),
-        h('button', { class: 'btn' + (mode === 'route' ? ' on' : ''), onclick: () => setMode(mode === 'route' ? null : 'route', { kind: newKind }) }, mode === 'route' ? 'Drawing… (Enter)' : 'Draw a route'),
-        kindSel(newKind, v => { newKind = v; if (mode === 'route') draft.kind = v; }))
+      h('p', { class: 'small muted' }, 'Sea lanes, river passages, roads and trade routes. Everyone sees them; clicking one shows its length and journey times. Plot a voyage or draw a route with the tools along the edit bar.')
     ];
     if (r) {
       const k = kindOf(r), miles = routeMiles(r);
@@ -954,13 +949,9 @@ window.ValanarMapTools = function (ctx) {
 
   function namesPanel() {
     const lb = selLabel && labels().find(x => x.id === selLabel);
-    let newKind = 'sea';
     const kinds = (val, on) => h('select', { onchange: e => on(e.target.value) }, ...Object.entries(LKINDS).map(([k, v]) => h('option', { value: k, selected: k === val || null }, v.label)));
     const body = [
-      h('p', { class: 'small muted' }, 'Names for the water (oceans, seas, bays, lakes, rivers) and the land (mountain ranges, hills, forests, regions), in the map’s lettering along a curve. They grow and shrink with the zoom and appear only where they can be read. Drag the points to bend a name along a range or a river.'),
-      h('div', { class: 'btnrow', style: 'margin-top:4px' },
-        h('button', { class: 'btn primary' + (mode === 'label' ? ' on' : ''), onclick: () => setMode(mode === 'label' ? null : 'label', { kind: newKind }) }, mode === 'label' ? 'Click where it goes… (Esc)' : 'Add a name'),
-        kinds(newKind, v => { newKind = v; if (mode === 'label') draft.kind = v; }))
+      h('p', { class: 'small muted' }, 'Names for the water (oceans, seas, bays, lakes, rivers) and the land (mountain ranges, hills, forests, regions), in the map’s lettering along a curve. They grow and shrink with the zoom and appear only where they can be read. Drag the points to bend a name along a range or a river.')
     ];
     body.push(kindDefaults());
     const G = group();
@@ -1092,6 +1083,32 @@ window.ValanarMapTools = function (ctx) {
   }
 
   function panel(m) { return m === 'routes' ? routesPanel() : m === 'names' ? namesPanel() : m === 'settings' ? settingsPanel() : null; }
+  // the drawing tools of Routes and Names, for the edit bar: { label, kids, hint }
+  let newRouteKind = 'sea', newNameKind = 'sea';
+  const ICO = {
+    plot: '<path d="M3 15.5c2 1.6 4 1.6 6 0s4-1.6 6 0 4 1.6 6 0"/><path d="M6 12.5l1.6-5.5h8.8l1.6 5.5"/><path d="M12 7V3.5"/>',
+    route: '<circle cx="5.5" cy="18.5" r="2"/><circle cx="18.5" cy="5.5" r="2"/><path d="M7.5 18.5h6a3 3 0 0 0 0-6h-3a3 3 0 0 1 0-6h6"/>',
+    name: '<path d="M4 18l4.5-12h1L14 18M5.7 13.5h6.6"/><path d="M18 9v8M14 13h8"/>'
+  };
+  const tbtn = (on, ico, text, title, onclick) => h('button', { class: 'tool' + (on ? ' on' : ''), title, onclick,
+    html: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICO[ico]}</svg><span>${text}</span>` });
+  function modes(m) {
+    if (m === 'routes') {
+      const kindSel = h('select', { title: 'What kind of route a drawn one is', onchange: e => { newRouteKind = e.target.value; if (mode === 'route') draft.kind = newRouteKind; } },
+        ...Object.entries(KINDS).map(([k, v]) => h('option', { value: k, selected: k === newRouteKind || null }, v.label)));
+      return { label: 'Routes', hint: mode === 'route' || mode === 'plot' ? hintText() : 'Plot a voyage: click a port and where it ends, and the course goes round the land. Or draw a route point by point.',
+        kids: [tbtn(mode === 'plot', 'plot', mode === 'plot' ? 'Plotting… (Esc)' : 'Plot a voyage', 'Click a start and an end: the course goes round the land', () => setMode(mode === 'plot' ? null : 'plot', { kind: 'sea' })),
+          tbtn(mode === 'route', 'route', mode === 'route' ? 'Drawing… (Enter)' : 'Draw a route', 'Click along the route; double-click or Enter to finish', () => setMode(mode === 'route' ? null : 'route', { kind: newRouteKind })),
+          kindSel] };
+    }
+    if (m === 'names') {
+      const kindSel = h('select', { title: 'What kind of name the next one is', onchange: e => { newNameKind = e.target.value; if (mode === 'label') draft.kind = newNameKind; } },
+        ...Object.entries(LKINDS).map(([k, v]) => h('option', { value: k, selected: k === newNameKind || null }, v.label)));
+      return { label: 'Names', hint: mode === 'label' ? hintText() : 'Add a name, then drag its points to bend it along the water or the land.',
+        kids: [tbtn(mode === 'label', 'name', mode === 'label' ? 'Click where it goes… (Esc)' : 'Add a name', 'A name along a curve: click where it goes', () => setMode(mode === 'label' ? null : 'label', { kind: newNameKind })), kindSel] };
+    }
+    return { label: null, kids: null, hint: '' };
+  }
   function sync() {
     if (selRoute && !routes().some(r => r.id === selRoute)) selRoute = null;
     if (selLabel && !labels().some(l => l.id === selLabel)) selLabel = null;
@@ -1105,5 +1122,5 @@ window.ValanarMapTools = function (ctx) {
 
   applyLook();
   drawRoutes();
-  return { seaPath: (a, b) => plotSea(a, b, true), selectName: id => { selSet.clear(); selLabel = id; selRoute = null; ctx.openPanel('names', true); drawRoutes(); drawNames(); }, sync, applyLook, panel, busy, look, clickAt: (ll, place) => mapClick(ll, place), distText, unit, panelClosed, landChanged: () => { seaGrid = null; }, setRivers, rivers: () => net, nameKind };
+  return { seaPath: (a, b) => plotSea(a, b, true), selectName: id => { selSet.clear(); selLabel = id; selRoute = null; ctx.openPanel('names', true); drawRoutes(); drawNames(); }, sync, applyLook, panel, modes, busy, look, clickAt: (ll, place) => mapClick(ll, place), distText, unit, panelClosed, landChanged: () => { seaGrid = null; }, setRivers, rivers: () => net, nameKind };
 };

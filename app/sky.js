@@ -227,7 +227,7 @@ window.ValanarSky = function (ctx) {
       kids.push(h('div', { class: 'skygm' },
         h('div', { class: 'skygmh' }, 'GM'),
         h('div', { class: 'skygmrow' },
-          h('button', { class: 'btn sm', onclick: () => paintWeather() }, h('span', { class: 'ico', html: svg('brush') }), hasRegions() ? `Paint weather (${cal.regions.length})` : 'Paint weather'),
+          h('button', { class: 'btn sm', title: 'Paint where it rains, snows or lies foggy (the Weather tool of Edit map)', onclick: () => { if (!(ctx.weatherTool && ctx.weatherTool())) paintWeather(); } }, h('span', { class: 'ico', html: svg('brush') }), hasRegions() ? `Paint weather (${cal.regions.length})` : 'Paint weather'),
           h('button', { class: 'btn sm', title: 'Everyone who opens the map for the first time starts at this hour and weather (and today\'s date below)',
             onclick: () => send(api('/calendar', Object.assign({ t: Cal.toT(cal.cal, +yr.value, +mo.value, Math.min(+dy.value || 1, cal.cal.months[+mo.value].days), Math.floor(lv.hour), Math.round((lv.hour % 1) * 60)) },
               lv.weather !== 'painted' ? { weather: { kind: lv.weather } } : {}), 'PUT')).then(() => toast('That’s where everyone starts now')) }, 'Everyone starts here')),
@@ -248,15 +248,20 @@ window.ValanarSky = function (ctx) {
   // the map for everyone whose weather is "as the GM painted it" (everyone, the first time they come).
   const PCOL = { clear: '#ffd76a', cloudy: '#c3d0e0', overcast: '#7f8ba0', fog: '#e9ecf1', rain: '#4c8fe6', storm: '#8b5cf6', snow: '#f5f9ff', blizzard: '#7fdcff' };
   let painter = null;
-  function paintWeather() {
+  // host: where its controls go (the edit bar's row for the tool in hand), else a bar of its own over the map;
+  // onClose: told when it's put down
+  function paintWeather(host, onClose) {
     if (painter || !admin || !cal || !ctx.toLatLng) return;
     if (panel) { panel.remove(); panel = null; }
-    const P = painter = { regions: JSON.parse(JSON.stringify(cal.regions || [])), kind: 'rain', base: cal.weather.kind, sel: null, undo: [], mode: 'draw' };
+    const P = painter = { regions: JSON.parse(JSON.stringify(cal.regions || [])), kind: 'rain', base: cal.weather.kind, sel: null, undo: [], mode: 'draw', was: JSON.stringify(cal.regions || []) + '|' + cal.weather.kind };
     paintDraft = P.regions;
     const pane = map.getPane('skyPaint') || map.createPane('skyPaint'); pane.style.zIndex = 460;
     const group = L.layerGroup().addTo(map);
-    const bar = h('div', { class: 'wpaint' });
-    document.body.append(bar); document.body.classList.add('painting-weather');
+    const bar = h('div', { class: 'wpaint' + (host ? ' inbar' : '') });
+    (host || document.body).append(bar); document.body.classList.add('painting-weather');
+    P.changed = () => JSON.stringify(P.regions) + '|' + P.base !== P.was;
+    // put down from outside (another tool picked, Edit map switched off): what was painted kept if they want it
+    P.stop = ask => { if (ask && P.changed() && confirm('Keep the weather you painted?')) save(); else close(); };
     const snap = () => { P.undo.push(JSON.stringify(P.regions)); if (P.undo.length > 100) P.undo.shift(); };
     const changed = () => { paintDraft = P.regions; rast = null; redraw(); drawBar(); };
     let justDrew = false;
@@ -277,7 +282,7 @@ window.ValanarSky = function (ctx) {
       const base = h('select', { title: 'The weather everywhere you haven’t painted', onchange: e => { P.base = e.target.value; drawBar(); look(); } },
         ...Cal.WEATHER.map(([k, l]) => h('option', { value: k, selected: P.base === k || null }, l)));
       bar.replaceChildren(...[
-        h('b', null, 'Weather painter'),
+        host ? h('span', { class: 'ebl' }, 'Weather') : h('b', null, 'Weather painter'),
         h('div', { class: 'wrow' }, ...Cal.WEATHER.map(([k, l]) => kindBtn(k, l))),
         h('span', { class: 'wpsep' }),
         h('button', { class: 'btn sm' + (P.mode === 'draw' ? ' on' : ''), title: 'Drag on the map to outline an area (hold Space to move the map)', onclick: () => { P.mode = 'draw'; mode(); drawBar(); } }, 'Draw'),
@@ -338,6 +343,7 @@ window.ValanarSky = function (ctx) {
       map.dragging.enable(); el.classList.remove('wpdraw');
       group.remove(); bar.remove(); document.body.classList.remove('painting-weather');
       painter = null; paintDraft = null; rast = null; look();
+      if (onClose) onClose();
     }
     function save() {
       api('/calendar', { regions: P.regions, weather: { kind: P.base } }, 'PUT').then(c => {
@@ -389,6 +395,6 @@ window.ValanarSky = function (ctx) {
     const fn = kindAt(), k = fn ? fn(x, y) : null;
     return k || (sk.weather && sk.weather.kind) || null;
   }
-  return { preview: p => { preview = p && (p.hour != null || p.weather) ? p : null; if (cal) look(); }, weatherAt: (x, y) => (fx && fx.sample ? fx.sample(x, y) : null), weatherKind, get dark() { return darkNow; }, setCalendar, get calendar() { return cal; }, get pushed() { return pushed; }, openClock, reload: load,
+  return { paint: (host, onClose) => paintWeather(host, onClose), stopPaint: ask => { if (painter) painter.stop(ask); }, get painting() { return !!painter; }, preview: p => { preview = p && (p.hour != null || p.weather) ? p : null; if (cal) look(); }, weatherAt: (x, y) => (fx && fx.sample ? fx.sample(x, y) : null), weatherKind, get dark() { return darkNow; }, setCalendar, get calendar() { return cal; }, get pushed() { return pushed; }, openClock, reload: load,
     push: c => { pushed = true; setCalendar(c); }, siteClock: () => { pushed = false; return load(); } };
 };

@@ -18,11 +18,11 @@ function want(cid) {
   asked.add(cid);
   V.send({ t: 'charOpen', char: cid }).catch(() => asked.delete(cid));
 }
-on('charState', c => { if (!c || !c.id) return; attrs.set(c.id, Object.assign({}, c.attrs || {})); if (cur && cur.char === c.id) draw(); });
+on('charState', c => { if (!c || !c.id) return; attrs.set(c.id, Object.assign({}, c.attrs || {})); for (const B of bars.values()) if (B.cur && B.cur.char === c.id) draw(B); });
 on('charAttrs', m => {
   const a = attrs.get(m.char); if (!a) return;
   Object.assign(a, m.set || {}); for (const k of m.remove || []) delete a[k];
-  if (cur && cur.char === m.char) { clearTimeout(on._hb); on._hb = setTimeout(draw, 250); }
+  if ([...bars.values()].some(B => B.cur && B.cur.char === m.char)) { clearTimeout(on._hb); on._hb = setTimeout(() => { for (const B of bars.values()) if (B.cur && B.cur.char === m.char) draw(B); }, 250); }
 });
 
 // ───────── what's on the sheet ─────────
@@ -166,14 +166,25 @@ function useFeature(ch, f, lv) {
   V.featureToChat(f, { level: f.lv || lv, as: ch.name });
 }
 
-// ───────── the bar ─────────
-let cur = null, bar = null, tray = null, bagPop = null;
-function mount() {
-  if (bar) return bar;
-  bar = h('div', { id: 'hotbar', hidden: true });
-  ($('#app') || document.body).append(bar);
-  return bar;
+// ───────── the bars ─────────
+// One bar follows the token you pick, along the bottom of the map. Pin it (the pin at its left end) and it stays for
+// that token wherever you drag it, picked or not, while the bar along the bottom goes on following the token picked.
+// Drag a bar's corner to make it bigger or smaller.
+const bars = new Map();   // 'live' (follows the token picked) or a pinned token's id → bar
+const pinKey = () => state.camp ? 'vtt-hb-pins-' + state.camp.id : null;
+function savePins() { const k = pinKey(); if (k) V.store.set(k, [...bars.values()].filter(B => B.pinned && B.cur).map(B => ({ token: B.cur.token, char: B.cur.char, x: B.x, y: B.y, k: B.k }))); }
+function barFor(key) {
+  let B = bars.get(key);
+  if (B) return B;
+  B = { key, pinned: key !== 'live', cur: null, tray: null, x: null, y: null, k: key === 'live' ? (+V.store.get('vtt-hb-scale', 1) || 1) : 1 };
+  B.el = h('div', { class: 'hotbar' + (B.pinned ? ' pinned' : ''), hidden: true });
+  if (!B.pinned) B.el.id = 'hotbar';
+  ($('#app') || document.body).append(B.el);
+  bars.set(key, B);
+  return B;
 }
+function dropBar(B) { closeTray(B); B.el.remove(); bars.delete(B.key); savePins(); }
+const live = () => barFor('live');
 function target() {
   if (!state.scene || !state.camp) return null;
   const sel = V.selectedTokens(); if (sel.length !== 1) return null;
@@ -181,45 +192,89 @@ function target() {
   const ch = charOf(t.sheet); if (!ch || !ch.canEdit && !V.isGM()) return null;
   return { token: t.id, char: ch.id };
 }
-function update() {
-  const t = target();
-  if (!t) { if (cur) { cur = null; closeTray(); if (bar) bar.hidden = true; document.body.classList.remove('hbon'); } return; }
-  const changed = !cur || cur.char !== t.char;
-  cur = t;
-  if (changed) {   // (and a hidden copy of the sheet, warmed up for the first click)
-    const ch = charOf(t.char); if (ch && ch.canEdit && /^dnd5e/.test(ch.sheet || '') && V.warmSheet) setTimeout(() => cur && cur.char === t.char && V.warmSheet(t.char), 400);
-  }
-  if (changed) { closeTray(); want(t.char); if (V.loadFeatures) V.loadFeatures().then(() => cur && draw()).catch(() => {}); if (V.loadSpells) V.loadSpells().catch(() => {}); }
-  draw();
+function warmUp(c) {   // its sheet's attributes, its features and spells; and a hidden copy of the sheet for the first click
+  const ch = charOf(c.char); if (ch && ch.canEdit && /^dnd5e/.test(ch.sheet || '') && V.warmSheet) setTimeout(() => V.warmSheet(c.char), 400);
+  want(c.char);
+  if (V.loadFeatures) V.loadFeatures().then(() => drawAll()).catch(() => {});
+  if (V.loadSpells) V.loadSpells().catch(() => {});
 }
+function update() {
+  const B = live(), t = target();
+  // a token with a pinned bar of its own doesn't need the one along the bottom too
+  const pinned = t && [...bars.values()].some(x => x.pinned && x.cur && x.cur.token === t.token);
+  if (!t || pinned) { if (B.cur) { B.cur = null; closeTray(B); B.el.hidden = true; } document.body.classList.toggle('hbon', false); }
+  else {
+    const changed = !B.cur || B.cur.char !== t.char || B.cur.token !== t.token;
+    B.cur = t;
+    if (changed) { closeTray(B); warmUp(t); }
+    draw(B);
+  }
+  restorePins();
+}
+// pinned bars come back with the scene their tokens are on
+let pinsFor = null;
+function restorePins() {
+  const k = pinKey(), sid = state.scene && state.scene.id;
+  for (const B of [...bars.values()]) if (B.pinned && (!state.scene || !state.scene.tokens.get(B.cur.token))) { closeTray(B); B.el.hidden = true; }
+  if (!k || !sid) return;
+  if (pinsFor !== k + sid) {
+    pinsFor = k + sid;
+    for (const p of V.store.get(k, []) || []) if (!bars.has(p.token)) { const B = barFor(p.token); Object.assign(B, { cur: { token: p.token, char: p.char }, x: p.x, y: p.y, k: p.k || 1 }); warmUp(B.cur); }
+  }
+  for (const B of bars.values()) if (B.pinned && state.scene.tokens.get(B.cur.token)) draw(B);
+}
+function drawAll() { for (const B of bars.values()) if (B.cur && !B.el.hidden) draw(B); }
 on('sel', update);
-on('conn', () => { attrs.clear(); asked.clear(); if (cur) { cur = null; update(); } });
-on('meta', () => { if (cur) update(); });
+on('conn', () => { attrs.clear(); asked.clear(); const B = live(); if (B.cur) { B.cur = null; } pinsFor = null; update(); });
+on('meta', () => update());
 on('scene', () => update());
 
 const levelOf = a => (V.classesOf ? V.classesOf(a) : []).reduce((s, c) => s + c.level, 0) || +a.level || 1;
 // each kind of button has its own colours: the icon's gradient (from the item art's palettes) and the button's tint
-const HB_KIND = { atk: ['metal', '#c0503a'], spells: ['s-abjuration', '#4f8fd6'], features: ['r-legendary', '#e0a43a'], actions: ['r-uncommon', '#3f9a50'], bag: ['warm', '#b0844a'] };
+const HB_KIND = { atk: ['metal', '#c0503a'], spells: ['s-abjuration', '#4f8fd6'], features: ['r-legendary', '#e0a43a'], actions: ['r-uncommon', '#3f9a50'], bag: ['warm', '#b0844a'], init: ['r-rare', '#8a6fd0'] };
 function btn(cls, icon, label, title, onclick, extra) {
   const kind = Object.keys(HB_KIND).find(k => cls.split(' ').includes(k)), [pal, tint] = HB_KIND[kind] || HB_KIND.bag;
   const ic = icon ? (V.gameIcon && V.hasGameIcon(icon) ? V.gameIcon(icon, pal, 'hbi gi') : V.uiIcon(icon, 'hbi')) : null;
   return h('button', Object.assign({ class: 'hb ' + cls, title, onclick, style: `--tc:${tint}` }, extra || {}), ic, label ? h('span', { class: 'hbl' }, label) : null);
 }
-function draw() {
-  mount();
+// a little picture from shared/condicons.js (the armour class shield, the pin)
+const mark = (ic, cls) => (V.condSvg && V.condSvg(ic, cls)) || h('i', { class: cls });
+// a plain shield for the armour class to sit on
+function shield() {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 26'); s.setAttribute('class', 'acs');
+  s.innerHTML = '<path d="M12 1.5 21.5 4.8v7.1c0 6-4.1 10.3-9.5 12.6C6.6 22.2 2.5 17.9 2.5 11.9V4.8z" fill="#e6dccb" stroke="#1b150d" stroke-width="1.6"/><path d="M12 4 19 6.5v5.4c0 4.6-3 8-7 9.9" fill="none" stroke="rgba(0,0,0,.18)" stroke-width="1.4"/>';
+  return s;
+}
+const acOf = a => { const v = a && ((+a.is_npc && a.npc_ac) || a.ac || a.npc_ac); return v != null && String(v).trim() !== '' && isFinite(+v) ? +v : null; };
+function rollInit(ch, tok) {
+  if (ch && ch.canEdit) V.runSheetButton(ch.id, +((attrs.get(ch.id) || {}).is_npc) ? 'npc_init' : 'initiative');   // the sheet's own roll, with its bonuses; it goes into the turn order
+  else if (tok) V.send({ t: 'initRoll', scene: state.scene.id, tokens: [tok.id], mod: 0 }).catch(e => V.toast(e.message, true));
+}
+function draw(B) {
+  const bar = B.el, cur = B.cur;
   if (!cur) { bar.hidden = true; return; }
-  const ch = charOf(cur.char); if (!ch) { bar.hidden = true; return; }
+  const ch = charOf(cur.char), tok = state.scene && state.scene.tokens.get(cur.token);
+  if (!ch || (B.pinned && !tok)) { bar.hidden = true; return; }
   const a = attrs.get(ch.id);
-  bar.hidden = false; document.body.classList.add('hbon');
-  const tok = state.scene && state.scene.tokens.get(cur.token), hp = tok && tok.hp && tok.hp.max ? tok.hp : null;
+  bar.hidden = false; if (!B.pinned) document.body.classList.add('hbon');
+  bar.style.setProperty('--hbk', B.k);
+  if (B.pinned) { bar.style.left = (B.x ?? 120) + 'px'; bar.style.top = (B.y ?? 120) + 'px'; }
+  const hp = tok && tok.hp && tok.hp.max ? tok.hp : null, ac = acOf(a);
   const who = h('div', { class: 'hbwho', title: 'Open the sheet', onclick: () => V.openSheet(ch.id) },
     h('span', { class: 'av' + ((tok && tok.img) || ch.token ? ' tokface' : ''), style: (tok && tok.img) || V.faceOf(ch) ? `background-image:url("${(tok && tok.img) || V.faceOf(ch)}")` : '' }, (tok && tok.img) || V.faceOf(ch) ? '' : V.initials(ch.name),
+      ac != null ? h('span', { class: 'hbac', title: `Armour class ${ac}` }, shield(), h('b', null, String(ac))) : null,
       hp ? h('span', { class: 'hbhp', title: `${hp.v} / ${hp.max} hit points` }, h('i', { style: `width:${Math.max(0, Math.min(100, hp.v / hp.max * 100))}%` }), h('em', null, `${hp.v}/${hp.max}`)) : null),
     // the name and class sit just above the bar, so the bar itself is all buttons
-    h('span', { class: 'hbtag' }, h('b', null, ch.name), a && V.classesOf(a).length ? h('span', null, V.classesOf(a).map(c => `${c.cls} ${c.level}`).join(' / ')) : null));
-  if (!a) { bar.replaceChildren(who, h('span', { class: 'hbwait' }, 'Opening the sheet…')); return; }
+    h('span', { class: 'hbtag', title: B.pinned ? 'Drag to move this bar' : null }, h('b', null, ch.name), a && V.classesOf(a).length ? h('span', null, V.classesOf(a).map(c => `${c.cls} ${c.level}`).join(' / ')) : null));
+  // the bar's own handles: pin (or unpin), and the corner that sizes it
+  const pin = h('button', { class: 'hbpin' + (B.pinned ? ' on' : ''), title: B.pinned ? 'Unpin: this bar goes when the token isn’t picked' : `Pin this bar: it stays for ${ch.name} (drag it anywhere)`,
+    onclick: e => { e.stopPropagation(); B.pinned ? unpin(B) : pinLive(B); } }, mark('pin', 'pic'));
+  const grip = h('span', { class: 'hbgrip', title: 'Drag to make the bar bigger or smaller (double-click: back to normal)' });
+  grip.addEventListener('pointerdown', e => sizeBar(B, e));
+  grip.addEventListener('dblclick', () => { B.k = 1; if (!B.pinned) V.store.set('vtt-hb-scale', 1); else savePins(); draw(B); });
+  if (!a) { bar.replaceChildren(pin, who, h('span', { class: 'hbwait' }, 'Opening the sheet…'), grip); wireMove(B); return; }
   const is5e = /^dnd5e/.test(ch.sheet || '');
-  const parts = [who];
+  const parts = [pin, who];
   if (is5e) {
     const atks = attacksOf(ch, a);
     if (atks.length) parts.push(h('div', { class: 'hbgrp' }, ...atks.slice(0, 6).map(at =>
@@ -233,43 +288,86 @@ function draw() {
         { oncontextmenu: e => { e.preventDefault(); V.openSheet(ch.id); } }))));
     const sps = spellsOf(ch, a), feats = featuresOf(ch, a);
     const grp = [];
-    if (sps.length) grp.push(btn('tray spells' + (tray && tray.kind === 'spells' ? ' on' : ''), 'spell-book', `Spells`, 'Cantrips and prepared spells', () => openTray('spells'), { 'data-n': sps.length }));
-    if (feats.length) grp.push(btn('tray features' + (tray && tray.kind === 'features' ? ' on' : ''), 'star-swirl', 'Features', 'Class features and traits', () => openTray('features'), { 'data-n': feats.length }));
-    grp.push(btn('tray actions' + (tray && tray.kind === 'actions' ? ' on' : ''), 'running-ninja', 'Actions', 'Dash, Disengage, Dodge, Help, Hide…', () => openTray('actions')));
+    if (sps.length) grp.push(btn('tray spells' + (B.tray && B.tray.kind === 'spells' ? ' on' : ''), 'spell-book', `Spells`, 'Cantrips and prepared spells', () => openTray(B, 'spells'), { 'data-n': sps.length }));
+    if (feats.length) grp.push(btn('tray features' + (B.tray && B.tray.kind === 'features' ? ' on' : ''), 'star-swirl', 'Features', 'Class features and traits', () => openTray(B, 'features'), { 'data-n': feats.length }));
+    grp.push(btn('tray actions' + (B.tray && B.tray.kind === 'actions' ? ' on' : ''), 'running-ninja', 'Actions', 'Dash, Disengage, Dodge, Help, Hide…', () => openTray(B, 'actions')));
     parts.push(h('div', { class: 'hbgrp' }, ...grp));
   }
-  const items = ch.items || [], n = items.reduce((s, e) => s + (e.qty || 1), 0);
+  const items = ch.items || [], n = items.length;   // (twenty arrows are one thing in the bag)
   const bag = btn('bag', 'backpack', 'Bag', 'Inventory: hover for the cards, click for the bag', () => V.openInventory(ch.id), { 'data-n': n || null });
   bag.addEventListener('mouseenter', () => showBag(bag, ch));
   bag.addEventListener('mouseleave', () => hideBag(false));
-  parts.push(h('div', { class: 'hbgrp' }, bag));
+  const init = btn('init', 'dice-twenty-faces-twenty', 'Initiative', 'Roll initiative (into the turn order)', () => rollInit(ch, tok));
+  parts.push(h('div', { class: 'hbgrp' }, init, bag), grip);
   bar.replaceChildren(...parts);
-  // the keys, as in an MMO: 1 to 9 for the slots from the left (0 still fits the map to the screen)
-  [...bar.querySelectorAll('.hb')].slice(0, 9).forEach((b, i) => { const k = String(i + 1); b.dataset.key = k; b.prepend(h('span', { class: 'hbk' }, k)); });
-  if (tray) fillTray();
+  // the keys, as in an MMO: 1 to 9 for the slots from the left (0 still fits the map to the screen); the bar along the bottom only
+  if (!B.pinned) [...bar.querySelectorAll('.hb')].slice(0, 9).forEach((b, i) => { const k = String(i + 1); b.dataset.key = k; b.prepend(h('span', { class: 'hbk' }, k)); });
+  wireMove(B);
+  if (B.tray) fillTray(B);
+}
+// pin the bar along the bottom: a copy of it stays put for that token; the bottom one goes back to following
+function pinLive(B) {
+  if (!B.cur) return;
+  const r = B.el.getBoundingClientRect(), box = ($('#app') || document.body).getBoundingClientRect();
+  const P = barFor(B.cur.token);
+  Object.assign(P, { cur: Object.assign({}, B.cur), k: B.k, x: Math.round(r.left - box.left), y: Math.round(Math.max(60, r.top - box.top - 90)) });
+  closeTray(B); B.cur = null; B.el.hidden = true; document.body.classList.remove('hbon');
+  savePins(); draw(P);
+  V.toast('Pinned: drag it by its name to move it');
+}
+function unpin(B) { dropBar(B); update(); }
+// a pinned bar moves by its name tag (or its edge)
+function wireMove(B) {
+  if (!B.pinned || B.el._wired) return;
+  B.el._wired = true;
+  B.el.addEventListener('pointerdown', e => {
+    if (!e.target.closest('.hbtag') && e.target !== B.el) return;
+    e.preventDefault();
+    const box = ($('#app') || document.body).getBoundingClientRect(), r = B.el.getBoundingClientRect(), ox = e.clientX - r.left, oy = e.clientY - r.top;
+    const move = ev => { B.x = Math.round(V.clamp(ev.clientX - box.left - ox, 0, box.width - 80)); B.y = Math.round(V.clamp(ev.clientY - box.top - oy, 30, box.height - 40)); B.el.style.left = B.x + 'px'; B.el.style.top = B.y + 'px'; if (B.tray) placeTray(B); };
+    const up = () => { document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); document.body.classList.remove('dragging'); savePins(); };
+    document.body.classList.add('dragging');
+    document.addEventListener('pointermove', move); document.addEventListener('pointerup', up);
+  });
+}
+// the corner grip: drag out to grow, in to shrink
+function sizeBar(B, e) {
+  e.preventDefault(); e.stopPropagation();
+  const r = B.el.getBoundingClientRect(), k0 = B.k, w0 = r.width / k0, x0 = e.clientX, y0 = e.clientY;
+  const move = ev => { const d = ((ev.clientX - x0) - (ev.clientY - y0)) / 2; B.k = Math.round(V.clamp(k0 * (w0 * k0 + d) / (w0 * k0), 0.6, 1.8) * 100) / 100; B.el.style.setProperty('--hbk', B.k); if (B.tray) placeTray(B); };
+  const up = () => { document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); document.body.classList.remove('dragging'); if (B.pinned) savePins(); else V.store.set('vtt-hb-scale', B.k); };
+  document.body.classList.add('dragging');
+  document.addEventListener('pointermove', move); document.addEventListener('pointerup', up);
 }
 document.addEventListener('keydown', e => {
-  if (!bar || bar.hidden || !cur || e.ctrlKey || e.metaKey || e.altKey || !/^[1-9]$/.test(e.key) || V.isTyping()) return;
+  const B = bars.get('live');
+  if (!B || B.el.hidden || !B.cur || e.ctrlKey || e.metaKey || e.altKey || !/^[1-9]$/.test(e.key) || V.isTyping()) return;
   if (document.querySelector('.hpq:not([hidden])')) return;   // (typing hit points: -7, =20…)
-  const b = bar.querySelector(`.hb[data-key="${e.key}"]`); if (!b) return;
+  const b = B.el.querySelector(`.hb[data-key="${e.key}"]`); if (!b) return;
   e.preventDefault(); b.classList.add('press'); setTimeout(() => b.classList.remove('press'), 160); b.click();
 });
-on('tokens', () => { if (cur && bar && !bar.hidden) { clearTimeout(on._hp); on._hp = setTimeout(draw, 200); } });
+on('tokens', () => { clearTimeout(on._hp); on._hp = setTimeout(() => { for (const B of bars.values()) if (B.cur && !B.el.hidden) draw(B); else if (B.pinned) restorePins(); }, 200); });
 
-// ───────── the tray of cards above the bar ─────────
-function closeTray() { if (tray) { tray.el.remove(); tray = null; if (bar) bar.querySelectorAll('.hb.tray.on').forEach(b => b.classList.remove('on')); } }
-function openTray(kind) {
-  if (tray && tray.kind === kind) return closeTray();
-  closeTray();
-  tray = { kind, el: h('div', { class: 'hbtray' }) };
-  ($('#app') || document.body).append(tray.el);
-  fillTray(); draw();
+// ───────── the tray of cards above a bar ─────────
+function closeTray(B) { if (B && B.tray) { B.tray.el.remove(); B.tray = null; B.el.querySelectorAll('.hb.tray.on').forEach(b => b.classList.remove('on')); } }
+function openTray(B, kind) {
+  if (B.tray && B.tray.kind === kind) return closeTray(B);
+  closeTray(B);
+  B.tray = { kind, el: h('div', { class: 'hbtray' + (B.pinned ? ' pinned' : '') }) };
+  ($('#app') || document.body).append(B.tray.el);
+  fillTray(B); draw(B);
 }
-function fillTray() {
-  const ch = charOf(cur && cur.char), a = ch && attrs.get(ch.id);
+function placeTray(B) {   // a pinned bar's tray sits just above it
+  if (!B.pinned || !B.tray) return;
+  const box = ($('#app') || document.body).getBoundingClientRect(), r = B.el.getBoundingClientRect();
+  B.tray.el.style.left = Math.round(V.clamp(r.left - box.left, 4, box.width - 300)) + 'px';
+  B.tray.el.style.bottom = Math.round(box.bottom - r.top + 8) + 'px';
+}
+function fillTray(B) {
+  const tray = B.tray, ch = charOf(B.cur && B.cur.char), a = ch && attrs.get(ch.id);
   if (!tray || !ch || !a) return;
   const lv = levelOf(a);
-  const head = (t, hint) => h('div', { class: 'hbth' }, h('b', null, t), h('span', null, hint), h('button', { class: 'hbx', title: 'Close', onclick: closeTray }, '×'));
+  const head = (t, hint) => h('div', { class: 'hbth' }, h('b', null, t), h('span', null, hint), h('button', { class: 'hbx', title: 'Close', onclick: () => closeTray(B) }, '×'));
   const cards = [];
   if (tray.kind === 'spells') {
     const sps = spellsOf(ch, a);
@@ -303,8 +401,9 @@ function fillTray() {
     }
     tray.el.replaceChildren(head('Actions', 'Anyone can, on their turn · click to show in the chat'), h('div', { class: 'hbcards' }, ...cards));
   }
+  placeTray(B);
 }
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && tray && !document.querySelector('.cardview')) closeTray(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.querySelector('.cardview')) for (const B of bars.values()) if (B.tray) closeTray(B); });
 
 // ───────── the bag: hover to see the cards ─────────
 let bagT = null;

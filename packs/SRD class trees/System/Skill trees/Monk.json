@@ -1,0 +1,524 @@
+{
+ "name": "Monk",
+ "desc": "The Monk class from the SRD 5.1 (CC-BY-4.0, Wizards of the Coast), with its SRD subclass. Make your own from the classes you've brought in: Skill trees › Make from a class.",
+ "system": "5e",
+ "cls": "Monk",
+ "edition": "2014",
+ "levels": 20,
+ "cols": 7,
+ "branches": [
+  {
+   "col": 0,
+   "name": "Monk"
+  },
+  {
+   "col": 5,
+   "name": "Open Hand"
+  }
+ ],
+ "groups": [
+  {
+   "id": "gmb5hvmja",
+   "name": "Monastic Tradition",
+   "pick": 1,
+   "at": []
+  }
+ ],
+ "nodes": [
+  {
+   "id": "n6etsiixg",
+   "name": "Martial Arts",
+   "text": "At 1st level, your practice of martial arts gives you mastery of combat styles that use unarmed strikes and monk weapons, which are shortswords and any simple melee weapons that don't have the two- handed or heavy property.\n\nYou gain the following benefits while you are unarmed or wielding only monk weapons and you aren't wearing armor or wielding a shield:\n\n- You can use Dexterity instead of Strength for the attack and damage rolls of your unarmed strikes and monk weapons.\n- You can roll a d4 in place of the normal damage of your unarmed strike or monk weapon. This die changes as you gain monk levels, as shown in the Martial Arts column of Table: The Monk.\n- When you use the Attack action with an unarmed strike or a monk weapon on your turn, you can make one unarmed strike as a bonus action. For example, if you take the Attack action and attack with a quarterstaff, you can also make an unarmed strike as a bonus action, assuming you haven't already taken a bonus action this turn.\n\nCertain monasteries use specialized forms of the monk weapons. For example, you might use a club that is two lengths of wood connected by a short chain (called a nunchaku) or a sickle with a shorter, straighter blade (called a kama). Whatever name you use for a monk weapon, you can use the game statistics provided for the weapon.",
+   "icon": "punch-blast",
+   "x": 0,
+   "level": 1,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Monk",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "nwz6l1v1w",
+   "name": "Unarmored Defense",
+   "text": "Beginning at 1st level, while you are wearing no armor and not wielding a shield, your AC equals 10 + your Dexterity modifier + your Wisdom modifier.",
+   "icon": "armor-vest",
+   "x": 1,
+   "level": 1,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Monk",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "na6niot4r",
+   "name": "Flurry of Blows",
+   "text": "Immediately after you take the Attack action on your turn, you can spend 1 ki point to make two unarmed strikes as a bonus action.",
+   "icon": "punch-blast",
+   "x": 0,
+   "level": 2,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Monk",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "nswpa78wf",
+   "name": "Ki",
+   "text": "Starting at 2nd level, your training allows you to harness the mystic energy of ki. Your access to this energy is represented by a number of ki points. Your monk level determines the number of points you have, as shown in the Ki Points column of Table: The Monk.\n\nYou can spend these points to fuel various ki features. You start knowing three such features: Flurry of Blows, Patient Defense, and Step of the Wind. You learn more ki features as you gain levels in this class.\n\nWhen you spend a ki point, it is unavailable until you finish a short or long rest, at the end of which you draw all of your expended ki back into yourself. You must spend at least 30 minutes of the rest meditating to regain your ki points.\n\nSome of your ki features require your target to make a saving throw to resist the feature's effects. The saving throw DC is calculated as follows:\n\nKi save DC = 8 + your proficiency bonus + your Wisdom modifier",
+   "icon": "meditation",
+   "x": 1,
+   "level": 2,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Monk",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "n7xepfawh",
+   "name": "Patient Defense",
+   "text": "You can spend 1 ki point to take the Dodge action as a bonus action on your turn.",
+   "icon": "dodge",
+   "x": 2,
+   "level": 2,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Monk",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "n1tppi6r3",
+   "name": "Step of the Wind",
+   "text": "You can spend 1 ki point to take the Disengage or Dash action as a bonus action on your turn, and your jump distance is doubled for the turn.",
+   "icon": "running-ninja",
+   "x": 3,
+   "level": 2,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Monk",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "ni6lcctxr",
+   "name": "Unarmored Movement",
+   "text": "Starting at 2nd level, your speed increases by 10 feet while you are not wearing armor or wielding a shield. This bonus increases when you reach certain monk levels, as shown in Table: The Monk.\n\nAt 9th level, you gain the ability to move along vertical surfaces and across liquids on your turn without falling during the move.",
+   "icon": "running-ninja",
+   "x": 4,
+   "level": 2,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Monk",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "n76gnxtww",
+   "name": "Deflect Missiles",
+   "text": "Starting at 3rd level, you can use your reaction to deflect or catch the missile when you are hit by a ranged weapon attack. When you do so, the damage you take from the attack is reduced by 1d10 + your Dexterity modifier + your monk level.\n\nIf you reduce the damage to 0, you can catch the missile if it is small enough for you to hold in one hand and you have at least one hand free. If you catch a missile in this way, you can spend 1 ki point to make a ranged attack with the weapon or piece of ammunition you just caught, as part of the same reaction. You make this attack with proficiency, regardless of your weapon proficiencies, and the missile counts as a monk weapon for the attack, which has a normal range of 20 feet and a long range of 60 feet.",
+   "icon": "dodge",
+   "x": 0,
+   "level": 3,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Monk",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "n24dnrzsm",
+   "name": "Monastic Tradition",
+   "text": "When you reach 3rd level, you commit yourself to a monastic tradition, such as the Way of the Open Hand. Your tradition grants you features at 3rd level and again at 6th, 11th, and 17th level.",
+   "icon": "fist",
+   "x": 1,
+   "level": 3,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Monk",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "njr64953l",
+   "name": "Ability Score Improvement",
+   "text": "When you reach 4th level, and again at 8th, 12th, 16th, and 19th level, you can increase one ability score of your choice by 2, or you can increase two ability scores of your choice by 1. As normal, you can't increase an ability score above 20 using this feature.",
+   "icon": "muscle-up",
+   "x": 0,
+   "level": 4,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "note",
+   "card": {
+    "kind": "class",
+    "cls": "Monk",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "n521j6urk",
+   "name": "Slow Fall",
+   "text": "Beginning at 4th level, you can use your reaction when you fall to reduce any falling damage you take by an amount equal to five times your monk level.",
+   "icon": "feather",
+   "x": 1,
+   "level": 4,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Monk",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "n1fmrdn4q",
+   "name": "Extra Attack",
+   "text": "Beginning at 5th level, you can attack twice, instead of once, whenever you take the Attack action on your turn.",
+   "icon": "crossed-swords",
+   "x": 0,
+   "level": 5,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Monk",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "nh5jspvna",
+   "name": "Stunning Strike",
+   "text": "Starting at 5th level, you can interfere with the flow of ki in an opponent's body. When you hit another creature with a melee weapon attack, you can spend 1 ki point to attempt a stunning strike. The target must succeed on a Constitution saving throw or be stunned until the end of your next turn.",
+   "icon": "punch-blast",
+   "x": 1,
+   "level": 5,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Monk",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "nyrylbuvb",
+   "name": "Ki Empowered Strikes",
+   "text": "Starting at 6th level, your unarmed strikes count as magical for the purpose of overcoming resistance and immunity to nonmagical attacks and damage.",
+   "icon": "punch-blast",
+   "x": 0,
+   "level": 6,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Monk",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "neptzrw69",
+   "name": "Evasion",
+   "text": "At 7th level, your instinctive agility lets you dodge out of the way of certain area effects, such as a blue dragon's lightning breath or a fireball spell. When you are subjected to an effect that allows you to make a Dexterity saving throw to take only half damage, you instead take no damage if you succeed on the saving throw, and only half damage if you fail.",
+   "icon": "dodge",
+   "x": 0,
+   "level": 7,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Monk",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "nxugnw2ks",
+   "name": "Stillness of Mind",
+   "text": "Starting at 7th level, you can use your action to end one effect on yourself that is causing you to be charmed or frightened.",
+   "icon": "meditation",
+   "x": 1,
+   "level": 7,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Monk",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "n0h5gybz8",
+   "name": "Purity of Body",
+   "text": "At 10th level, your mastery of the ki flowing through you makes you immune to disease and poison.",
+   "icon": "healing-shield",
+   "x": 0,
+   "level": 10,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Monk",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "nzhzhrh6x",
+   "name": "Tongue of the Sun and Moon",
+   "text": "Starting at 13th level, you learn to touch the ki of other minds so that you understand all spoken languages. Moreover, any creature that can understand a language can understand what you say.",
+   "icon": "talk",
+   "x": 0,
+   "level": 13,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Monk",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "nkj5l36we",
+   "name": "Diamond Soul",
+   "text": "Beginning at 14th level, your mastery of ki grants you proficiency in all saving throws.\n\nAdditionally, whenever you make a saving throw and fail, you can spend 1 ki point to reroll it and take the second result.",
+   "icon": "healing-shield",
+   "x": 0,
+   "level": 14,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Monk",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "nzfwxcje3",
+   "name": "Timeless Body",
+   "text": "At 15th level, your ki sustains you so that you suffer none of the frailty of old age, and you can't be aged magically. You can still die of old age, however. In addition, you no longer need food or water.",
+   "icon": "sands-of-time",
+   "x": 0,
+   "level": 15,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Monk",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "n9597ra9e",
+   "name": "Empty Body",
+   "text": "Beginning at 18th level, you can use your action to spend 4 ki points to become invisible for 1 minute. During that time, you also have resistance to all damage but force damage.\n\nAdditionally, you can spend 8 ki points to cast the astral projection spell, without needing material components. When you do so, you can't take any other creatures with you.",
+   "icon": "meditation",
+   "x": 0,
+   "level": 18,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Monk",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "nqwk2ffvt",
+   "name": "Perfect Self",
+   "text": "At 20th level, when you roll for initiative and have no ki points remaining, you regain 4 ki points.",
+   "icon": "muscle-up",
+   "x": 0,
+   "level": 20,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Monk",
+    "sub": "",
+    "source": ""
+   }
+  },
+  {
+   "id": "n1tzguqvu",
+   "name": "Open Hand",
+   "text": "The Open Hand monastic tradition: its features come at the levels below.\n\nStarting when you choose this tradition at 3rd level, you can manipulate your enemy's ki when you harness your own. Whenever you hit a creature with one of the attacks granted by your Flurry of Blows, you can impose one of the following effects on that target:",
+   "icon": "punch-blast",
+   "x": 5,
+   "level": 3,
+   "needs": [
+    "n24dnrzsm"
+   ],
+   "group": "gmb5hvmja",
+   "auto": false,
+   "kind": "subclass",
+   "card": {
+    "kind": "class",
+    "cls": "Monk",
+    "sub": "Open Hand (Monastic Tradition)"
+   }
+  },
+  {
+   "id": "nvae6mqe8",
+   "name": "Open Hand Technique",
+   "text": "Starting when you choose this tradition at 3rd level, you can manipulate your enemy's ki when you harness your own. Whenever you hit a creature with one of the attacks granted by your Flurry of Blows, you can impose one of the following effects on that target:\n\n- It must succeed on a Dexterity saving throw or be knocked prone.\n- It must make a Strength saving throw. If it fails, you can push it up to 15 feet away from you.\n- It can't take reactions until the end of your next turn.",
+   "icon": "punch-blast",
+   "x": 6,
+   "level": 3,
+   "needs": [
+    "n1tzguqvu"
+   ],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Monk",
+    "sub": "Open Hand (Monastic Tradition)",
+    "source": ""
+   }
+  },
+  {
+   "id": "ntqg66y6h",
+   "name": "Wholeness of Body",
+   "text": "At 6th level, you gain the ability to heal yourself. As an action, you can regain hit points equal to three times your monk level. You must finish a long rest before you can use this feature again.",
+   "icon": "healing",
+   "x": 5,
+   "level": 6,
+   "needs": [
+    "n1tzguqvu"
+   ],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Monk",
+    "sub": "Open Hand (Monastic Tradition)",
+    "source": ""
+   }
+  },
+  {
+   "id": "npkr5zurd",
+   "name": "Tranquility",
+   "text": "Beginning at 11th level, you can enter a special meditation that surrounds you with an aura of peace. At the end of a long rest, you gain the effect of a sanctuary spell that lasts until the start of your next long rest (the spell can end early as normal). The saving throw DC for the spell equals 8 + your Wisdom modifier + your proficiency bonus.",
+   "icon": "meditation",
+   "x": 5,
+   "level": 11,
+   "needs": [
+    "n1tzguqvu"
+   ],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Monk",
+    "sub": "Open Hand (Monastic Tradition)",
+    "source": ""
+   }
+  },
+  {
+   "id": "nbpq1mw83",
+   "name": "Quivering Palm",
+   "text": "At 17th level, you gain the ability to set up lethal vibrations in someone's body. When you hit a creature with an unarmed strike, you can spend 3 ki points to start these imperceptible vibrations, which last for a number of days equal to your monk level. The vibrations are harmless unless you use your action to end them. To do so, you and the target must be on the same plane of existence. When you use this action, the creature must make a Constitution saving throw. If it fails, it is reduced to 0 hit points. If it succeeds, it takes 10d10 necrotic damage.\n\nYou can have only one creature under the effect of this feature at a time. You can choose to end the vibrations harmlessly without using an action.",
+   "icon": "punch-blast",
+   "x": 5,
+   "level": 17,
+   "needs": [
+    "n1tzguqvu"
+   ],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Monk",
+    "sub": "Open Hand (Monastic Tradition)",
+    "source": ""
+   }
+  }
+ ]
+}

@@ -23,7 +23,7 @@ function maxSide() { try { const gl = V.stage.app.renderer.gl; return Math.min(8
 V.isoTexture = function (iso) {
   if (!window.IsoCore || !iso) return null;
   const key = JSON.stringify(iso);
-  if (cache.key === key && cache.tex) return cache.tex;
+  if (cache.key === key && cache.tex) { cache.src = iso; return cache.tex; }
   const C = IsoCore;
   if (!C.ready('props') || !C.ready(iso.biome) ) {
     if (!loading) { loading = true; C.load(BASE, [iso.biome]).then(() => { loading = false; V.redrawMap && V.redrawMap(); }, e => { loading = false; V.toast('The map’s tiles could not be loaded: ' + (e.message || e), true); }); }
@@ -39,7 +39,7 @@ V.isoTexture = function (iso) {
   const g = cv.getContext('2d'); g.scale(k, k); C.paint(g, m, { ox: b.ox, oy: b.oy });
   const tex = PIXI.Texture.from(cv, { mipmap: PIXI.MIPMAP_MODES.ON });
   if (cache.tex && cache.tex !== tex) { const old = cache.tex; setTimeout(() => { if (V.stage.L.map.texture !== old) old.destroy(true); }, 3000); }
-  cache = { key, tex, m, standing: C.standing(m, { ox: b.ox, oy: b.oy }), bucket: null };
+  cache = { key, tex, m, standing: C.standing(m, { ox: b.ox, oy: b.oy }), bucket: null, src: iso };
   // the scenes list's picture of it: made here, the first time the GM sees the map as it now is
   if (V.isGM() && state.scene && state.scene.meta.iso === iso && V.sceneThumbFrom) {
     const entry = (state.camp.scenes || []).find(x => x.id === state.scene.id);
@@ -116,6 +116,172 @@ function tick() {
 function startTicker() { const app = V.stage && V.stage.app; if (!app) return setTimeout(startTicker, 300); app.ticker.add(tick); }
 startTicker();
 on('scene', () => clear());
+
+// ───────── editing the map on the map layer ─────────
+// As with a top-down map: with the map layer in hand (and the select tool), the forge map's pieces can be picked up where
+// they stand: drag one to another cell, F flips it, D copies it, Delete takes it away. The bar by the layer switch says
+// what's picked up; "+ Pieces" opens the forge on this map to lay new ones.
+let eSel = null, eDrag = null, eG = null, eBar = null, eGhost = null;
+const isoEdit = {
+  on: () => V.isGM() && state.layer === 'map' && state.tool === 'select' && isoScene() && !!(state.scene && state.scene.meta.iso) && !!cache.m && cache.src === state.scene.meta.iso,
+  // the piece under a point: the front-most picture drawn there (where it isn't see-through), else whatever's on the cell
+  pieceAt(p) {
+    const m = cache.m, g = V.grid(); if (!m) return null;
+    let best = null;
+    for (const o of cache.standing) {
+      if (p.x < o.dx || p.x > o.dx + o.w || p.y < o.dy || p.y > o.dy + o.h) continue;
+      const i = o.Y * m.w + o.X; if (!m.obj[i]) continue;
+      if (best && o.X + o.Y <= best[0] + best[1]) continue;
+      if (opaqueAt(o, p)) best = [o.X, o.Y];
+    }
+    if (best) return best;
+    const [x, y] = Geom.isoAt(g, p.x, p.y), own = IsoCore.ownerOf(m, x, y);
+    return own && m.obj[own[1] * m.w + own[0]] ? own : null;
+  },
+  down(p) {
+    const at = this.pieceAt(p);
+    if (!at) { if (eSel) { eSel = null; eDraw(); } return false; }
+    const [x, y] = Geom.isoAt(V.grid(), p.x, p.y);
+    eSel = at; eDrag = { from: at, grab: [x - at[0], y - at[1]], to: at, moved: false };
+    eDraw(); return true;
+  },
+  move(p) {
+    if (!eDrag) return;
+    const m = cache.m, [x, y] = Geom.isoAt(V.grid(), p.x, p.y), to = [x - eDrag.grab[0], y - eDrag.grab[1]];
+    if (!IsoCore.inb(m, to[0], to[1]) || (to[0] === eDrag.to[0] && to[1] === eDrag.to[1])) return;
+    if (!eDrag.moved) liftIso(eDrag.from);
+    eDrag.to = to; eDrag.moved = true; ghostTo(to); eDraw();
+  },
+  up() {
+    const d = eDrag; eDrag = null; if (!d || !d.moved) return eDraw();
+    dropGhost();
+    if (d.to[0] === d.from[0] && d.to[1] === d.from[1]) { unlift(); return eDraw(); }
+    editIso(m => {
+      const i = d.from[1] * m.w + d.from[0], j = d.to[1] * m.w + d.to[0];
+      if (!fitsAt(m, i, d.to)) return false;   // (something there already, or off the map)
+      m.obj[j] = m.obj[i]; m.flip[j] = m.flip[i]; m.sc[j] = m.sc[i]; m.off[j * 2] = m.off[i * 2]; m.off[j * 2 + 1] = m.off[i * 2 + 1];
+      m.obj[i] = 0; m.flip[i] = 0; m.sc[i] = 0; m.off[i * 2] = m.off[i * 2 + 1] = 0;
+      eSel = d.to; return true;
+    }, 'There’s something on that cell already');
+  },
+  hover(p) { V.stage.app.view.style.cursor = this.pieceAt(p) ? 'grab' : 'default'; },
+  key(e) {
+    if (!eSel) return false;
+    const k = e.key;
+    if (k === 'Escape') { eSel = null; eDraw(); return true; }
+    if (k === 'f' || k === 'F') { editIso(m => flipIso(m), 'No room to turn it there'); return true; }
+    if (k === 'd' || k === 'D') { editIso(m => copyIso(m), 'No room beside it'); return true; }
+    if (k === 'Delete' || k === 'Backspace') { editIso(m => { const i = eSel[1] * m.w + eSel[0]; m.obj[i] = 0; m.flip[i] = 0; m.sc[i] = 0; m.off[i * 2] = m.off[i * 2 + 1] = 0; eSel = null; return true; }); return true; }
+    return false;
+  }
+};
+// is a standing piece's picture solid at a point of the map (not the clear space round a tree's trunk)?
+const dot = document.createElement('canvas'); dot.width = dot.height = 1;
+const dotG = dot.getContext('2d', { willReadFrequently: true });
+function opaqueAt(o, p) {
+  const s = o.s, k = o.k || 1, lx = Math.floor((o.flip ? o.dx + o.w - p.x : p.x - o.dx) / k), ly = Math.floor((p.y - o.dy) / k);
+  if (!s.img || lx < 0 || ly < 0 || lx >= s.w || ly >= s.h) return false;
+  try { dotG.clearRect(0, 0, 1, 1); dotG.drawImage(s.img, s.x + lx, s.y + ly, 1, 1, 0, 0, 1, 1); return dotG.getImageData(0, 0, 1, 1).data[3] > 40; }
+  catch (e) { return true; }   // (a picture that can't be read: its box will do)
+}
+// would the piece whose front cell is i fit with its front cell at (x, y)? Every cell it would cover on the map, on
+// ground, and clear of other pieces (as the forge's own Select tool has it)
+function fitsAt(m, i, [x, y], copy) {
+  if (!m.occ) IsoCore.compute(m);
+  if (copy) i = -2;   // (a copy can't stand on the piece it's copied from)
+  const s = IsoCore.spriteAt(m, i, m.vobj[i] || m.obj[i]), fw = s ? s.fw : 1, fh = s ? s.fh : 1;
+  for (let j = 0; j < fh; j++) for (let k = 0; k < fw; k++) {
+    const a = x - k, b = y - j; if (!IsoCore.inb(m, a, b)) return false;
+    const c = b * m.w + a, o = m.occ[c];
+    if ((o && o !== i + 1) || (m.obj[c] && c !== i) || IsoCore.tAt(m, a, b) === IsoCore.VOID) return false;
+  }
+  return true;
+}
+// the picked piece turned (its twin) or mirrored; a footprint that turns with it must still fit
+function flipIso(m) {
+  IsoCore.compute(m);
+  const i = eSel[1] * m.w + eSel[0], was = [m.obj[i], m.flip[i]];
+  if (!IsoCore.flipAt(m, i)) return false;
+  m.vobj[i] = m.obj[i];   // (as drawn: fitsAt reads the turned piece)
+  if (fitsAt(m, i, eSel)) return true;
+  m.obj[i] = was[0]; m.flip[i] = was[1]; return false;
+}
+// a copy of the picked piece beside it: the nearest spot it fits, a footprint's width away (or a little further)
+function copyIso(m) {
+  const i = eSel[1] * m.w + eSel[0], s = IsoCore.spriteAt(m, i, m.vobj[i] || m.obj[i]), fw = s ? s.fw : 1, fh = s ? s.fh : 1;
+  for (let far = 0; far < 3; far++) for (const [dx, dy] of [[fw + far, 0], [0, fh + far], [-fw - far, 0], [0, -fh - far]]) {
+    const at = [eSel[0] + dx, eSel[1] + dy]; if (!fitsAt(m, i, at, true)) continue;
+    const j = at[1] * m.w + at[0]; m.obj[j] = m.obj[i]; m.flip[j] = m.flip[i]; m.sc[j] = m.sc[i]; m.off[j * 2] = m.off[i * 2]; m.off[j * 2 + 1] = m.off[i * 2 + 1];
+    eSel = at; return true;
+  }
+  return false;
+}
+// a change to the map, made on a copy and sent; the table draws it again when the scene comes back changed
+function editIso(fn, why) {
+  const sc = state.scene; if (!sc || !sc.meta.iso) return;
+  let m; try { m = IsoCore.unpack(sc.meta.iso); } catch (e) { return; }
+  if (fn(m) === false) { if (why) V.toast(why, true); unlift(); eDraw(); return; }
+  IsoCore.compute(m);
+  V.op({ t: 'scene.update', id: sc.id, patch: { iso: IsoCore.pack(m) } }).then(() => { unlift(true); eDraw(); }).catch(() => { unlift(); eDraw(); });
+}
+// lifting a piece: the map drawn once without it, the piece itself riding on a picture of itself until it's put down
+function liftIso(at) {
+  const m = cache.m, L = V.stage.L, i = at[1] * m.w + at[0], id = m.vobj[i] || m.obj[i];
+  const s = IsoCore.spriteAt ? IsoCore.spriteAt(m, i, id) : IsoCore.sprite(m.biome, id); if (!s) return;
+  try {
+    const was = [m.obj[i], m.vobj[i]]; m.obj[i] = 0; m.vobj[i] = 0;
+    const b = IsoCore.bounds(m), k = Math.min(1, maxSide() / Math.max(b.w, b.h)), cv = document.createElement('canvas'); cv.width = Math.round(b.w * k); cv.height = Math.round(b.h * k);
+    const g = cv.getContext('2d'); g.scale(k, k); IsoCore.paint(g, m, { ox: b.ox, oy: b.oy });
+    m.obj[i] = was[0]; m.vobj[i] = was[1];
+    const tex = PIXI.Texture.from(cv); L.map.texture = tex; const sz = V.sceneSize(); L.map.width = sz.w; L.map.height = sz.h; eLift = tex;
+  } catch (e) { /* (the map stays as drawn) */ }
+  const sp = new PIXI.Sprite(spriteTex(s)), kk = s.k || 1;
+  sp.alpha = 0.92; sp.eventMode = 'none';
+  eGhost = { sp, s, kk }; L.over.addChildAt(sp, 0);
+}
+function ghostTo(at) {
+  if (!eGhost) return;
+  const g = V.grid(), [cx, cy] = Geom.isoCentre(g, at[0], at[1]), { sp, s, kk } = eGhost;
+  const ax = cx + (s.dx || 0), ay = cy + (s.dy || 0);   // (a piece's anchor is its cell's centre, nudged as the forge left it)
+  if (s.flip) { sp.scale.set(-kk, kk); sp.position.set(ax + s.ox * kk, ay - s.oy * kk); } else { sp.scale.set(kk, kk); sp.position.set(ax - s.ox * kk, ay - s.oy * kk); }
+}
+function dropGhost() { if (eGhost) { eGhost.sp.destroy(); eGhost = null; } }
+// the map as it was (a move refused, or put back where it was): the lifted picture goes
+let eLift = null;
+function unlift(later) {
+  const t = eLift; if (!t) return; eLift = null;
+  const L = V.stage.L, back = () => { if (L.map.texture === t && cache.tex) { L.map.texture = cache.tex; const sz = V.sceneSize(); L.map.width = sz.w; L.map.height = sz.h; } t.destroy(true); };
+  later ? setTimeout(back, 3000) : back();   // (later: once the changed map has come back and been drawn)
+}
+function eDraw() {
+  const L = V.stage && V.stage.L; if (!L) return;
+  if (!eG) { eG = new PIXI.Graphics(); L.over.addChildAt(eG, 0); }
+  eG.clear();
+  const on_ = isoEdit.on(), at = eDrag && eDrag.moved ? eDrag.to : eSel;
+  if (on_ && at) {
+    const g = V.grid(), [cx, cy] = Geom.isoCentre(g, at[0], at[1]), hw = g.size / 2, hh = g.size / 4, lw = Math.max(2, 2 / V.stage.scale());
+    eG.lineStyle({ width: lw, color: 0x9fc27a, alpha: 1 }).beginFill(0x9fc27a, 0.15).drawPolygon([cx, cy - hh, cx + hw, cy, cx, cy + hh, cx - hw, cy]).endFill();
+  }
+  if (!eBar) { eBar = h('div', { id: 'isoSelBar', class: 'gm mapselbar' }); $('#app').append(eBar); }
+  eBar.hidden = !on_;
+  if (!on_) return;
+  const m = cache.m, s = eSel && m ? IsoCore.sprite(m.biome, m.obj[eSel[1] * m.w + eSel[0]]) : null;
+  const btn = (label, title, fn, cls) => h('button', { class: cls || null, title, onclick: fn }, label);
+  eBar.replaceChildren(...(eSel ? [
+    h('b', null, (s && s.name) || 'A piece'),
+    btn('⇋ Flip', 'Face it the other way (F)', () => isoEdit.key({ key: 'f' })),
+    btn('⧉ Copy', 'A copy beside it (D)', () => isoEdit.key({ key: 'd' })),
+    btn('✕ Remove', 'Take it away (Delete)', () => isoEdit.key({ key: 'Delete' }), 'danger')
+  ] : [
+    h('span', { class: 'muted' }, 'Drag the map’s pieces to move them'),
+    btn('+ Pieces…', 'Lay new pieces, or change the ground, in the map forge', () => openForge({ view: 'iso' }))
+  ]));
+}
+V.on('scene', () => { eSel = null; eDrag = null; dropGhost(); if (eG) eG.clear(); if (eBar) eBar.hidden = true; });
+V.on('layer', () => { eSel = null; eDraw(); });
+V.on('tool', () => { if (!isoEdit.on()) eSel = null; if (eBar || isoEdit.on()) eDraw(); });
+V.on('sceneMeta', () => { if (eBar && !eBar.hidden) setTimeout(eDraw, 50); });
+V.isoEdit = isoEdit;   // (planner.js hands the map layer's clicks here on an isometric map)
 
 // ───────── the forge, over the table ─────────
 // o.fresh: the map makes a new scene (o.name its name, o.back: back to the new scene wizard)

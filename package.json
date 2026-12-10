@@ -1,6 +1,6 @@
 {
   "name": "valanar-table",
-  "version": "1.0.0",
+  "version": "0.93.0",
   "description": "A free, self-hosted world atlas, wiki and virtual tabletop for tabletop roleplaying games",
   "license": "AGPL-3.0-only",
   "private": true,

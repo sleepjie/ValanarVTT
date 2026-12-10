@@ -215,7 +215,7 @@ function renderChars() {
   const sheets = Object.entries(c.sheets || {});
   const defSheet = (sheets.find(([, v]) => v.mode === c.mode) || sheets[0] || ['dnd5e'])[0];
   const ownerNames = ch => ch.owners.map(V.member).filter(u => u && u.role !== 'gm').map(u => u.name).join(', ');
-  const bagIcon2 = ch => (ch.items || []).length ? h('button', { class: 'btn sm bagbtn', title: 'Inventory: their item cards', onclick: () => V.openInventory(ch.id) }, bagIcon(), h('span', null, (ch.items || []).reduce((s, e) => s + e.qty, 0))) : null;
+  const bagIcon2 = ch => (ch.items || []).length ? h('button', { class: 'btn sm bagbtn', title: 'Inventory: their item cards', onclick: () => V.openInventory(ch.id) }, bagIcon(), h('span', null, (ch.items || []).length)) : null;
   const mineCh = ch => (ch.owners || []).includes(state.me.id);
   const row = ch => (V.itemDropTarget ? V.itemDropTarget : x => x)(h('div', Object.assign({ draggable: gm || mineCh(ch) ? 'true' : null,
       title: [playerOf(ch) ? 'Played by ' + playerNames(ch) : '', gm ? 'Drag onto the map for a token, or onto a folder' : mineCh(ch) ? 'Drag onto the map to place your token' : ''].filter(Boolean).join('\n') || null,
@@ -326,12 +326,20 @@ function folderSettings(fid) {
   const par = f => f.parent || null, sibs = fs.map((f, k) => k).filter(k => par(fs[k]) === par(fs[i])), at = sibs.indexOf(i);
   const move = d => { const j = sibs[at + d]; if (j === undefined) return; const l = fs.slice(); [l[i], l[j]] = [l[j], l[i]]; save(l).then(close); };
   const name = h('input', { value: fs[i].name, style: 'width:100%', onkeydown: e => { if (e.key === 'Enter') done(); } });
-  const done = () => { const v = name.value.trim(); if (v && v !== fs[i].name) save(fs.map(f => f.id === fid ? Object.assign({}, f, { name: v }) : f)); close(); };
+  // the colour picked is kept with the name, both saved on Done (picking one doesn't close it, or lose the name typed)
+  let colour = fs[i].color || null;
+  const sw = h('div'), drawSw = () => sw.replaceChildren(VUI.swatches(colour, c => { colour = c || null; drawSw(); name.focus(); }));
+  drawSw();
+  const done = () => {
+    const v = name.value.trim() || fs[i].name;
+    if (v !== fs[i].name || colour !== (fs[i].color || null)) save(fs.map(f => f.id === fid ? Object.assign({}, f, { name: v, color: colour || undefined }) : f));
+    close();
+  };
   const count = (state.camp.characters || []).filter(c => c.folder === fid).length;
   modal.replaceChildren(h('div', { class: 'dialog' },
     h('div', { class: 'dh' }, h('h2', null, 'Folder'), h('button', { onclick: close }, '×')),
     h('div', { class: 'db' }, h('label', null, 'Name'), name,
-      h('label', { style: 'margin-top:12px' }, 'Colour'), VUI.swatches(fs[i].color, c => { setFolderColour(fid, c); close(); }),
+      h('label', { style: 'margin-top:12px' }, 'Colour'), sw,
       h('div', { class: 'row', style: 'margin-top:10px' },
         h('button', { class: 'btn sm', disabled: at === 0 || null, onclick: () => move(-1) }, 'Move up'),
         h('button', { class: 'btn sm', disabled: at === sibs.length - 1 || null, onclick: () => move(1) }, 'Move down'),
@@ -458,13 +466,13 @@ function framePanel(key, url, title, opts) {
   const p = h('div', { class: 'panel sheetpanel', style: `left:${Math.max(left + 10, right - w - 10 - panels.size * 30)}px; top:${10 + panels.size * 30}px; width:${w}px; height:${hh}px; z-index:${++zTop}` });
   const head = h('div', { class: 'ph' }, h('b', null, title), h('span', { class: 'muted small ro', style: 'margin-left:8px', hidden: !opts.readOnly }, 'read only'),
     opts.extra || null,
-    opts.night ? h('button', { title: 'Night mode on or off', onclick: () => {
-      let v = null; try { v = localStorage.getItem('vtt-sheet-night'); } catch (e) { /* blocked */ }
-      const on = v == null ? matchMedia('(prefers-color-scheme: dark)').matches : v === '1';
-      try { localStorage.setItem('vtt-sheet-night', on ? '0' : '1'); } catch (e) { /* blocked */ }
-      // other windows hear about it from the storage event; a frame on this page may not, so tell it too
-      for (const f of document.querySelectorAll('.sheetpanel iframe')) f.contentWindow && f.contentWindow.postMessage({ t: 'night' }, location.origin);
-    } }, '☾') : null,
+    // the 5e sheets: the theme's colours or light paper; other sheets: night mode. The sheet itself keeps the setting
+    // (other windows hear of it from the storage event; frames on this page may not, so they're told too)
+    opts.night ? h('button', { title: opts.themed ? 'A light sheet, like paper, or the theme’s colours' : 'Night mode on or off', onclick: () => {
+      const mine = p.querySelector('iframe');
+      if (mine && mine.contentWindow) mine.contentWindow.postMessage({ t: 'toggleTone' }, location.origin);
+      setTimeout(() => { for (const f of document.querySelectorAll('.sheetpanel iframe')) if (f !== mine && f.contentWindow) f.contentWindow.postMessage({ t: 'night' }, location.origin); }, 50);
+    } }, opts.themed ? '◐' : '☾') : null,
     h('button', { title: 'Open in its own window', onclick: () => { window.open(url.replace('&embed=1', ''), 'win-' + key, `width=${opts.popW || 920},height=${opts.popH || 960}`); close(); } }, '⧉'),
     h('button', { title: 'Close', onclick: () => close() }, '×'));
   const frame = h('iframe', { src: url, class: 'sheetframe', title });
@@ -499,12 +507,28 @@ function styleSwitch(ch) {
     } },
     '⇄ ' + shortName(otherSheet(ch)));
 }
+// a character's level-up wizard and skill tree, from their sheet's title bar (for whoever can change the sheet)
+function growButtons(ch) {
+  if (!ch || !ch.canEdit || /\bCR\b/.test(ch.summary || '')) return [];   // (an NPC: "Large Aberration, CR 10")
+  const svg = d => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'phic'); s.innerHTML = d; return s; };
+  return [
+    V.openLevelUp ? h('button', { class: 'lvbtn', title: 'Level up: the new level’s hit points, features, choices and spells', onclick: () => V.openLevelUp(ch.id) },
+      svg('<path d="M12 20V7M6.5 12.5L12 7l5.5 5.5"/><path d="M5 4h14"/>')) : null,
+    V.openCharTree && V.treesFor && V.treesFor(ch).length ? h('button', { class: 'lvbtn', title: 'Skill tree: what they have, and what they can take next', onclick: () => V.openCharTree(ch.id) },
+      svg('<circle cx="12" cy="4.5" r="2"/><circle cx="5.5" cy="12" r="2"/><circle cx="18.5" cy="12" r="2"/><circle cx="5.5" cy="19.5" r="2"/><circle cx="18.5" cy="19.5" r="2"/><path d="M10.6 6l-3.7 4.4M13.4 6l3.7 4.4M5.5 14v3.5M18.5 14v3.5"/>')) : null
+  ].filter(Boolean);
+}
 V.openSheet = function (cid) {
   const ch = (state.camp.characters || []).find(x => x.id === cid);
   const bag = ch && V.openInventory ? h('button', { class: 'bagbtn', title: 'Inventory: their item cards', onclick: () => V.openInventory(cid) }, bagIcon()) : null;
-  const p = framePanel(cid, `/table/sheet.html?c=${state.camp.id}&ch=${cid}&embed=1`, ch ? ch.name : 'Character', { readOnly: ch && !ch.canEdit, night: true, extra: [styleSwitch(ch), bag] });
+  const p = framePanel(cid, `/table/sheet.html?c=${state.camp.id}&ch=${cid}&embed=1`, ch ? ch.name : 'Character', { readOnly: ch && !ch.canEdit, night: true, themed: ch && /^dnd5e/.test(ch.sheet || ''), extra: [styleSwitch(ch), ...growButtons(ch), bag] });
   if (p && !p._items && V.itemDropTarget) { p._items = true; V.itemDropTarget(p, cid); }   // drop item cards on the sheet: into the inventory
 };
+window.addEventListener('message', e => {
+  if (e.origin !== location.origin || !e.data || !state.camp) return;
+  if (e.data.t === 'levelUp' && V.openLevelUp) { window.focus(); V.openLevelUp(String(e.data.ch)); }
+  if (e.data.t === 'skillTree' && V.openCharTree) { window.focus(); V.openCharTree(String(e.data.ch)); }
+});
 V.openHandout = function (hid) {
   const ho = (state.camp.handouts || []).find(x => x.id === hid);
   framePanel(hid, `/table/handout.html?c=${state.camp.id}&h=${hid}&embed=1`, ho ? ho.name : 'Handout', { width: 620, height: 760, popW: 680, popH: 820 });
