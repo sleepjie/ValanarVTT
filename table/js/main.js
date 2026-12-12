@@ -90,14 +90,17 @@ async function showCampaigns() {
   const year = h('input', { type: 'number', value: now ? now.year : 1, style: 'width:96px', required: true, title: 'The year the campaign starts in' });
   const month = h('select', null, ...(cal ? cal.cal.months : [{ name: '—' }]).map((m, i) => h('option', { value: i, selected: now && i === now.month || null }, m.name)));
   const day = h('input', { type: 'number', min: 1, max: 400, value: now ? now.day : 1, style: 'width:64px', title: 'Day of the month' });
-  let mode = (window.desktop && window.desktop.rules === '2d6') ? '2d6' : '5e';   // (the desktop app's main menu picks the rules for new campaigns)
-  const seg = h('div', { class: 'seg', style: 'width:160px' });
-  const drawSeg = () => seg.replaceChildren(...[['5e', 'D&D 5e'], ['2d6', '2D6']].map(([k, l]) => h('button', { type: 'button', class: mode === k ? 'on' : null, onclick: () => { mode = k; drawSeg(); } }, l)));
+  // the games it can run (table/systems), the desktop app's main menu picking the one for new campaigns
+  let systems = {}; try { systems = await fetch('/api/systems').then(r => r.ok ? r.json() : {}); } catch (e) { /* the two built in */ }
+  if (!Object.keys(systems).length) systems = { '5e': { id: '5e', name: 'D&D 5e', short: '5E' }, '2d6': { id: '2d6', name: '2D6', short: '2D6' } };
+  let mode = window.desktop && systems[window.desktop.rules] ? window.desktop.rules : systems['5e'] ? '5e' : Object.keys(systems)[0];
+  const seg = h('div', { class: 'seg', style: `min-width:160px;width:${Math.min(5, Object.keys(systems).length) * 80}px` });
+  const drawSeg = () => seg.replaceChildren(...Object.values(systems).map(x => h('button', { type: 'button', class: mode === x.id ? 'on' : null, title: [x.about, x.licence].filter(Boolean).join('\n'), onclick: () => { mode = x.id; drawSeg(); } }, x.id === '5e' ? 'D&D 5e' : x.name)));
   drawSeg();
   box.replaceChildren(h('div', { class: 'wrap' },
     h('h1', null, 'Campaigns'),
     list.length ? list.map(c => h('a', { class: 'crow', href: '/table/?c=' + c.id },
-      h('b', null, c.name), h('span', { class: 'mode' }, c.mode === '2d6' ? '2D6' : '5E'),
+      h('b', null, c.name), h('span', { class: 'mode' }, (systems[c.mode] || {}).short || String(c.mode || '5e').toUpperCase()),
       h('span', { class: 'muted small' }, `${c.scenes} scene${c.scenes === 1 ? '' : 's'} · ${c.players} player${c.players === 1 ? '' : 's'}`)))
       : h('p', { class: 'muted' }, gm ? 'No campaigns yet. Start one below.' : V.isGuest() ? 'There’s no table to watch at the moment.' : 'You haven’t been added to a campaign yet. Ask your GM for an invite link.'),
     V.isGuest() ? h('p', { class: 'muted small', style: 'margin-top:18px' }, 'You’re watching. ', h('a', { href: '/table/login.html?next=' + encodeURIComponent('/table/') }, 'Log in'), ' to play.') : null,

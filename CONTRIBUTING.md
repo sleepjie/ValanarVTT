@@ -29,7 +29,8 @@ table/             the virtual tabletop
   js/sheetrt.js    runs Roll20-format character sheets (sheet workers, roll templates)
   shared/          code both server and browser use: dice, geometry, vision, roll parsing, 5e sheet conversion,
                    the calendar, the weather animation
-  sheets/          character sheets, listed in registry.json
+  systems/         the games it runs: a system.json each (its dice, initiative, sheets…; see systems/README.md)
+  sheets/          character sheets, listed by the systems
 tools/             map tiling, building item cards and sheets
 ```
 
@@ -41,8 +42,10 @@ allowed to see (hidden tokens, GM-only pages and paragraphs, secret doors are fi
 
 Sheets use Roll20's format (HTML with `attr_` fields, roll buttons, sheet workers and roll templates), so many of the
 [Roll20 community sheets](https://github.com/Roll20/roll20-character-sheets) work with little or no change. Put
-`sheet.html`, `sheet.css` and `templates.html` in `table/sheets/<name>/` and add it to `registry.json` (its name, its
-game mode, and which attributes hold hit points). Keep the sheet's licence file with it.
+`sheet.html`, `sheet.css` and `templates.html` in `table/sheets/<name>/` and list it under `sheets` in its game's
+`table/systems/<game>/system.json` (its name, which attributes hold hit points, its saving throw buttons). A new game
+is a new folder in `table/systems/` with its own `system.json` (see `table/systems/README.md`). Keep the sheet's
+licence file with it.
 
 ## Style
 

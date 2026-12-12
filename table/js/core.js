@@ -82,6 +82,9 @@ V.state = {
   layer: 'tokens',   // which layer the GM is working on
 };
 V.isGM = () => !!(V.state.me && V.state.me.role === 'gm');
+// the campaign's game system (table/systems/<id>/system.json, sent with the campaign): its dice, initiative, sheets…
+V.systems = () => (V.state.camp && V.state.camp.systems) || {};
+V.system = id => V.systems()[id || (V.state.camp && V.state.camp.mode) || '5e'] || { id: id || '5e', name: id || '5e', short: String(id || '5e').toUpperCase(), dice: [], editions: [], abilities: [], tools: [] };
 V.isGuest = () => !!(V.state.me && (V.state.me.guest || V.state.me.role === 'guest'));   // not logged in: watching only
 V.canControl = t => !!t && (V.isGM() || (t.owners || []).includes(V.state.me.id));
 V.member = uid => (V.state.camp && V.state.camp.members.find(m => m.id === uid)) || null;

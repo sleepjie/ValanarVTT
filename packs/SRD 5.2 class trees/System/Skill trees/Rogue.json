@@ -1,0 +1,473 @@
+{
+ "id": "k4cbmfz8k",
+ "name": "Rogue (2024)",
+ "desc": "The Rogue class from the SRD 5.2 (the 2024 rules; CC-BY-4.0, Wizards of the Coast), with its SRD subclass. Make your own from the classes you've brought in: Skill trees › Make from a class.",
+ "system": "5e",
+ "cls": "Rogue",
+ "edition": "2024",
+ "levels": 20,
+ "cols": 7,
+ "branches": [
+  {
+   "col": 0,
+   "name": "Rogue"
+  },
+  {
+   "col": 4,
+   "name": "Thief"
+  }
+ ],
+ "groups": [
+  {
+   "id": "gga6ewi4l",
+   "name": "Rogue Subclass",
+   "pick": 1,
+   "at": []
+  }
+ ],
+ "nodes": [
+  {
+   "id": "nxsfdf4ei",
+   "name": "Expertise",
+   "text": "You gain Expertise in two of your skill proficiencies of your choice. Sleight of Hand and Stealth are recommended if you have proficiency in them.\n\nAt Rogue level 6, you gain Expertise in two more of your skill proficiencies of your choice.",
+   "icon": "star-swirl",
+   "x": 0,
+   "level": 1,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Rogue",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "nouy2vjm2",
+   "name": "Sneak Attack",
+   "text": "You know how to strike subtly and exploit a foe's distraction. Once per turn, you can deal an extra 1d6 damage to one creature you hit with an attack roll if you have Advantage on the roll and the attack uses a Finesse or a Ranged weapon. The extra damage's type is the same as the weapon's type.\n\nYou don't need Advantage on the attack roll if at least one of your allies is within 5 feet of the target, the ally doesn't have the Incapacitated condition, and you don't have Disadvantage on the attack roll.\n\nThe extra damage increases as you gain Rogue levels, as shown in the Sneak Attack column of the Rogue Features table.",
+   "icon": "stiletto",
+   "x": 1,
+   "level": 1,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Rogue",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "ngd17khsr",
+   "name": "Thieves' Cant",
+   "text": "You picked up various languages in the communities where you plied your roguish talents. You know Thieves' Cant and one other language of your choice, which you choose from the language tables in \"Character Creation.\"",
+   "icon": "talk",
+   "x": 2,
+   "level": 1,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Rogue",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "n8lmgwbmq",
+   "name": "Weapon Mastery",
+   "text": "Your training with weapons allows you to use the mastery properties of two kinds of weapons of your choice with which you have proficiency, such as Daggers and Shortbows.\n\nWhenever you finish a Long Rest, you can change the kinds of weapons you chose. For example, you could switch to using the mastery properties of Scimitars and Shortswords.",
+   "icon": "cloak-dagger",
+   "x": 3,
+   "level": 1,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Rogue",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "ngs7tt2f6",
+   "name": "Cunning Action",
+   "text": "Your quick thinking and agility allow you to move and act quickly. On your turn, you can take one of the following actions as a Bonus Action: Dash, Disengage, or Hide.",
+   "icon": "sprint",
+   "x": 0,
+   "level": 2,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Rogue",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "no5ymawfk",
+   "name": "Rogue Subclass",
+   "text": "You gain a Rogue subclass of your choice. The Thief subclass is detailed after this class's description. A subclass is a specialization that grants you features at certain Rogue levels. For the rest of your career, you gain each of your subclass's features that are of your Rogue level or lower.",
+   "icon": "cloak-dagger",
+   "x": 0,
+   "level": 3,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Rogue",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "n6fcpk9gv",
+   "name": "Steady Aim",
+   "text": "As a Bonus Action, you give yourself Advantage on your next attack roll on the current turn. You can use this feature only if you haven't moved during this turn, and after you use it, your Speed is 0 until the end of the current turn.",
+   "icon": "cloak-dagger",
+   "x": 1,
+   "level": 3,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Rogue",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "npp84tk3s",
+   "name": "Ability Score Improvement",
+   "text": "You gain the Ability Score Improvement feat (see \"Feats\") or another feat of your choice for which you qualify. You gain this feature again at Rogue levels 8, 12, and 16.",
+   "icon": "muscle-up",
+   "x": 0,
+   "level": 4,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "note",
+   "card": {
+    "kind": "class",
+    "cls": "Rogue",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "n3ioshuv5",
+   "name": "Cunning Strike",
+   "text": "You've developed cunning ways to use your Sneak Attack. When you deal Sneak Attack damage, you can add one of the following Cunning Strike effects. Each effect has a die cost, which is the number of Sneak Attack damage dice you must forgo to add the effect. You remove the die before rolling, and the effect occurs immediately after the attack's damage is dealt. For example, if you add the Poison effect, remove 1d6 from the Sneak Attack's damage before rolling.\n\nIf a Cunning Strike effect requires a saving throw, the DC equals 8 plus your Dexterity modifier and Proficiency Bonus.\n\n**Poison (Cost: 1d6).** You add a toxin to your strike, forcing the target to make a Constitution saving throw. On a failed save, the target has the Poisoned condition for 1 minute. At the end of each of its turns, the Poisoned target repeats the save, ending the effect on itself on a success.\n\nTo use this effect, you must have a Poisoner's Kit on your person.\n\n**Trip (Cost: 1d6).** If the target is Large or smaller, it must succeed on a Dexterity saving throw or have the Prone condition.\n\n**Withdraw (Cost: 1d6).** Immediately after the attack, you move up to half your Speed without provoking Opportunity Attacks.",
+   "icon": "cloak-dagger",
+   "x": 0,
+   "level": 5,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Rogue",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "ncfr8t26v",
+   "name": "Uncanny Dodge",
+   "text": "When an attacker that you can see hits you with an attack roll, you can take a Reaction to halve the attack's damage against you (round down).",
+   "icon": "dodge",
+   "x": 1,
+   "level": 5,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Rogue",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "nftoo5pne",
+   "name": "Evasion",
+   "text": "You can nimbly dodge out of the way of certain dangers. When you're subjected to an effect that allows you to make a Dexterity saving throw to take only half damage, you instead take no damage if you succeed on the saving throw and only half damage if you fail. You can't use this feature if you have the Incapacitated condition.",
+   "icon": "dodge",
+   "x": 0,
+   "level": 7,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Rogue",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "nk0q264to",
+   "name": "Reliable Talent",
+   "text": "Whenever you make an ability check that uses one of your skill or tool proficiencies, you can treat a d20 roll of 9 or lower as a 10.",
+   "icon": "star-swirl",
+   "x": 1,
+   "level": 7,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Rogue",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "nyz7hcrgl",
+   "name": "Improved Cunning Strike",
+   "text": "You can use up to two Cunning Strike effects when you deal Sneak Attack damage, paying the die cost for each effect.",
+   "icon": "cloak-dagger",
+   "x": 0,
+   "level": 11,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Rogue",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "n55hto9ng",
+   "name": "Devious Strikes",
+   "text": "You've practiced new ways to use your Sneak Attack deviously. The following effects are now among your Cunning Strike options.\n\n**Daze (Cost: 2d6).** The target must succeed on a Constitution saving throw, or on its next turn, it can do only one of the following: move or take an action or a Bonus Action.\n\n**Knock Out (Cost: 6d6).** The target must succeed on a Constitution saving throw, or it has the Unconscious condition for 1 minute or until it takes any damage. The Unconscious target repeats the save at the end of each of its turns, ending the effect on itself on a success.\n\n**Obscure (Cost: 3d6).** The target must succeed on a Dexterity saving throw, or it has the Blinded condition until the end of its next turn.",
+   "icon": "cloak-dagger",
+   "x": 0,
+   "level": 14,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Rogue",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "nyud5seyt",
+   "name": "Slippery Mind",
+   "text": "Your cunning mind is exceptionally difficult to control. You gain proficiency in Wisdom and Charisma saving throws.",
+   "icon": "dodge",
+   "x": 0,
+   "level": 15,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Rogue",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "nzhneh2xw",
+   "name": "Elusive",
+   "text": "You're so evasive that attackers rarely gain the upper hand against you. No attack roll can have Advantage against you unless you have the Incapacitated condition.",
+   "icon": "dodge",
+   "x": 0,
+   "level": 18,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Rogue",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "ntgkc8vy3",
+   "name": "Epic Boon",
+   "text": "You gain an Epic Boon feat (see \"Feats\") or another feat of your choice for which you qualify. Boon of the Night Spirit is recommended.",
+   "icon": "cloak-dagger",
+   "x": 0,
+   "level": 19,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "note",
+   "card": {
+    "kind": "class",
+    "cls": "Rogue",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "ncanc5ien",
+   "name": "Stroke of Luck",
+   "text": "You have a marvelous knack for succeeding when you need to. If you fail a D20 Test, you can turn the roll into a 20.\n\nOnce you use this feature, you can't use it again until you finish a Short or Long Rest.",
+   "icon": "clover",
+   "x": 0,
+   "level": 20,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Rogue",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "nh08qsr2s",
+   "name": "Thief",
+   "text": "The Thief rogue: its features come at the levels below.\n\nAs a Bonus Action, you can do one of the following.",
+   "icon": "sprint",
+   "x": 4,
+   "level": 3,
+   "needs": [
+    "no5ymawfk"
+   ],
+   "group": "gga6ewi4l",
+   "auto": false,
+   "kind": "subclass",
+   "card": {
+    "kind": "class",
+    "cls": "Rogue",
+    "sub": "Thief"
+   }
+  },
+  {
+   "id": "nloip312d",
+   "name": "Fast Hands",
+   "text": "As a Bonus Action, you can do one of the following.\n\n**Sleight of Hand.** Make a Dexterity (Sleight of Hand) check to pick a lock or disarm a trap with Thieves' Tools or to pick a pocket.\n\n**Use an Object.** Take the Utilize action, or take the Magic action to use a magic item that requires that action.",
+   "icon": "sprint",
+   "x": 5,
+   "level": 3,
+   "needs": [
+    "nh08qsr2s"
+   ],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Rogue",
+    "sub": "Thief",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "ngy3p89ed",
+   "name": "Second-Story Work",
+   "text": "You've trained to get into especially hard-to-reach places, granting you these benefits.\n\n**Climber.** You gain a Climb Speed equal to your Speed.\n\n**Jumper.** You can determine your jump distance using your Dexterity rather than your Strength.",
+   "icon": "jump-across",
+   "x": 6,
+   "level": 3,
+   "needs": [
+    "nh08qsr2s"
+   ],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Rogue",
+    "sub": "Thief",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "n1jjk5xbg",
+   "name": "Supreme Sneak",
+   "text": "You gain the following Cunning Strike option. *Stealth Attack (Cost: 1d6).* If you have the Hide action's Invisible condition, this attack doesn't end that condition on you if you end the turn behind Three-Quarters Cover or Total Cover.",
+   "icon": "hood",
+   "x": 4,
+   "level": 9,
+   "needs": [
+    "nh08qsr2s"
+   ],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Rogue",
+    "sub": "Thief",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "ng45zwfm1",
+   "name": "Use Magic Device",
+   "text": "You've learned how to maximize use of magic items, granting you the following benefits.\n\n**Attunement.** You can attune to up to four magic items at once.\n\n**Charges.** Whenever you use a magic item property that expends charges, roll 1d6. On a roll of 6, you use the property without expending the charges.\n\n**Scrolls.** You can use any *Spell Scroll*, using Intelligence as your spellcasting ability for the spell. If the spell is a cantrip or a level 1 spell, you can cast it reliably. If the scroll contains a higher-level spell, you must first succeed on an Intelligence (Arcana) check (DC 10 plus the spell's level). On a successful check, you cast the spell from the scroll. On a failed check, the scroll disintegrates.",
+   "icon": "gears",
+   "x": 4,
+   "level": 13,
+   "needs": [
+    "nh08qsr2s"
+   ],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Rogue",
+    "sub": "Thief",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "na4vhn25r",
+   "name": "Thief's Reflexes",
+   "text": "You are adept at laying ambushes and quickly escaping danger. You can take two turns during the first round of any combat. You take your first turn at your normal Initiative and your second turn at your Initiative minus 10.",
+   "icon": "sprint",
+   "x": 4,
+   "level": 17,
+   "needs": [
+    "nh08qsr2s"
+   ],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Rogue",
+    "sub": "Thief",
+    "source": "SRD 5.2"
+   }
+  }
+ ]
+}

@@ -25,7 +25,7 @@ const modal = () => $('#modal');
 const close = () => { modal().hidden = true; modal().replaceChildren(); };
 const sheets = () => (state.camp && state.camp.sheets) || {};
 const modeOf = ch => ((sheets()[ch && ch.sheet] || {}).mode) || '';
-const SYSTEMS = () => [['', 'Any game']].concat([...new Set(Object.values(sheets()).map(s => s.mode).filter(Boolean))].map(m => [m, m === '5e' ? 'D&D 5e' : m.toUpperCase()]));
+const SYSTEMS = () => [['', 'Any game']].concat([...new Set(Object.values(sheets()).map(s => s.mode).filter(Boolean))].map(m => [m, m === '5e' ? 'D&D 5e' : V.system(m).name || m.toUpperCase()]));
 
 // ───────── reading a tree ─────────
 // a character's level for a tree: their level in its class (a 5e class's tree), else their level
@@ -196,7 +196,7 @@ function fromClassDialog(after) {
 // (its first feature is the subclass itself: choose one). Features with choices get them as options, with how many at
 // each level. Ability Score Improvements are notes (the level-up wizard does them).
 V.treeFromClass = function (cls, ed) {
-  const all = V.allFeatures(ed).filter(f => f.kind === 'class' && f.cls === cls);
+  const all = V.allFeatures(ed).filter(f => f.kind === 'class' && f.cls === cls && !(f.sub && f.name === f.sub && !f.level));   // (not a subclass's description card)
   const short = f => (V.featureShortName ? V.featureShortName(f) : f.name);
   const optsOf = f => {
     const ch = V.featureChoices ? V.featureChoices(f, 20, ed) : null; if (!ch || !ch.options.length) return null;

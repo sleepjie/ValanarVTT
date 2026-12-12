@@ -36,7 +36,8 @@ V.openLevelUp = async function (cid) {
   if (five && (String(attrs.npc) === '1' || String(attrs.is_npc) === '1')) return V.toast('NPCs don’t level up: change their numbers on the sheet', true);
   if (!five) return otherGame(ch, attrs);
   try { await V.loadFeatures(); } catch (e) { return V.toast('Couldn’t load the features: ' + e.message, true); }
-  const ed = V.edition ? V.edition() : '2014';
+  // the rules they're levelled by: the campaign's; under both, the ones they were made by (or the newer, if not known)
+  const ed = V.editionMode && V.editionMode() === 'both' ? (ch.edition || V.edition()) : V.edition ? V.edition() : '2014';
   const all = V.allFeatures(ed);
   const classes = [...new Set(all.filter(f => f.kind === 'class' && f.cls).map(f => f.cls))].sort();
   const have = Sheet5e.classLevels(ch.sheet, attrs);   // { fighter: 3 }

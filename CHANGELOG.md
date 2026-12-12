@@ -1,6 +1,21 @@
 # Changelog
 
-## Unreleased
+## v0.95.0 — both SRDs, players from anywhere (December 2026)
+
+### Editions and game systems
+- Both D&D 5e SRDs are built in: the SRD 5.1 (the 2014 rules) and the SRD 5.2 (the 2024 rules), each with its classes
+  and subclasses, species, backgrounds, feats, spells, items and magic items. The 2024 campaign's character creator,
+  Quick NPC and level-up work from the SRD 5.2 out of the box (Eldritch Invocations, Metamagic, Divine and Primal
+  Orders, Elven Lineages and Draconic Ancestries are picked one by one).
+- The Bestiary starts with every creature in both SRDs (325 and 331), and follows the 2014 / 2024 / Both switch.
+  Attacks in the SRD 5.1's stat blocks roll from the sheet too.
+- A second skill-tree pack: the twelve SRD 5.2 classes.
+- A campaign can use 2014 rules only, 2024 rules only, or both. In "both", the Spells, Features, Items and Bestiary
+  lists show cards from each book marked with their year, and there's a quick switch at the top of each list.
+- The character creator, Quick NPC and level-up follow the same setting; in "both", a character follows their
+  class's rules and species, backgrounds and feats come from either book.
+- Game systems live in their own folders (`table/systems/<id>/system.json`): abilities, dice, initiative, sheets and
+  saves. A world can add its own in `vtt-data/systems/`, and a pack can ship one. See `table/systems/README.md`.
 
 ### Tokens and objects
 - Conditions show icons (from game-icons.net, CC BY 3.0), and there are more of them: hidden, flying, raging, blessed,

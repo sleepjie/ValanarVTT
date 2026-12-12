@@ -9,19 +9,41 @@
 (function () {
 const { $, h, state, on } = V;
 
-let data = null, srd = null, extra = [], loadP = null, byEd = {};
+let data = null, srd = null, srd52 = null, extra = [], loadP = null, byEd = {};
 // the rules' edition: 2014 (the SRD 5.1 and the books written for it: PHB, Xanathar's, Tasha's…) or 2024 (the 2024
 // Player's Handbook and the books since). The campaign's choice (its settings), or a wizard's own; homebrew fits both.
-const ED2024 = /^(XPHB|XDMG|XMM|EFA|FRHOF|XSRD|SRD52|SRD5\.2)$/i;
+const ED2024 = /^(XPHB|XDMG|XMM|EFA|FRHOF|XSRD|SRD52|SRD ?5\.2)$/i;
 V.editionOf = x => {
   const src = String((x && x.source) || '').trim(), id = String((x && x.id) || '');
   if (ED2024.test(src)) return '2024';
   if (/^srd/.test(id) || /^srd$/i.test(src) || /^unknown$/i.test(src) || BOOKS[src.toUpperCase()]) return '2014';
   return '';
 };
-V.fitsEdition = (x, ed) => { const e = V.editionOf(x); return !e || !ed || e === ed; };
+V.fitsEdition = (x, ed) => { const e = V.editionOf(x); return !e || !ed || ed === 'both' || ed === 'all' || e === ed; };
 V.hasEdition2024 = () => extra.some(f => f.kind === 'class' && V.editionOf(f) === '2024');
-V.edition = () => { const e = state.camp && state.camp.edition; return e === '2014' || e === '2024' ? e : V.hasEdition2024() ? '2024' : '2014'; };
+// The campaign's rules (its settings, the GM's): '2014' or '2024' only, or 'both' — every list then holds both
+// editions' cards, each marked with its year, and a player picks their character's class rules in the creator.
+// V.edition(): the one rules a wizard starts on (in 'both', the newer when its books are in); V.listEdition(): what
+// the lists show
+V.editionMode = () => { const e = state.camp && state.camp.edition; return e === '2014' || e === '2024' || e === 'both' ? e : V.hasEdition2024() ? '2024' : '2014'; };
+V.edition = () => { const m = V.editionMode(); return m === 'both' ? (srd52 || V.hasEdition2024() ? '2024' : '2014') : m; };
+V.listEdition = () => V.editionMode();
+// a list for some rules: the SRD 5.1's own cards stay in a 2024 list when it has no 2024 cards at all (or there'd be none)
+V.edFilter = (list, ed) => {
+  ed = ed || V.listEdition();
+  if (!ed || ed === 'both' || ed === 'all') return list;
+  const has24 = ed === '2024' && list.some(x => V.editionOf(x) === '2024');
+  return list.filter(x => V.fitsEdition(x, ed) || (ed === '2024' && !has24 && V.editionOf(x) === '2014' && /^srd/i.test(String(x.id || x.source || ''))));
+};
+// The GM's switch, on the card lists (Spells, Features, Items, Bestiary): 2014 only, 2024 only, or both
+V.edSwitch = function () {
+  if (!V.isGM() || !state.camp || state.camp.mode === '2d6') return null;
+  const m = V.editionMode();
+  return h('div', { class: 'seg edsw', title: 'Which rules’ cards the lists show, and the character creator and Quick NPC use. Both: every list holds the 2014 and 2024 cards side by side (marked with their year), and each player picks their character’s rules in the creator.' },
+    ...[['2014', '2014'], ['2024', '2024'], ['both', 'Both']].map(([k, l]) => h('button', { class: m === k ? 'on' : null, onclick: () => V.op({ t: 'campaign.update', patch: { edition: k } }).catch(e => V.toast(e.message, true)) }, l)));
+};
+// "(2024)" after a card's name, where the lists hold both editions
+V.edTag = x => { if (V.editionMode() !== 'both') return ''; const e = V.editionOf(x); return e ? ` (${e})` : ''; };
 // the SRD's subclasses are "Champion (Martial Archetype)", 5etools' just "Champion"; "Life" is "Life Domain"; the
 // book's "Oath of Devotion" is the SRD's "Devotion (Sacred Oath)". A subclass by its own words, without the ones its
 // kind all share (oath, path, school…): the same subclass when one name's words are all in the other's ("Light" isn't
@@ -38,8 +60,10 @@ V.sameSubclass = sameSub;
 const short = f => (f.name.includes(': ') ? f.name.slice(f.name.indexOf(': ') + 2) : f.name).toLowerCase();
 function mergeFeatures(ed) {
   const extraEd = extra.filter(f => V.fitsEdition(f, ed));
-  // 2024: the SRD 5.1's own cards only when no 2024 book has been brought in (there'd be no classes otherwise)
-  const srdToo = ed !== '2024' || !extraEd.some(f => f.kind === 'class' && V.editionOf(f) === '2024');
+  // the SRD's own cards: the SRD 5.2's for the 2024 rules, the SRD 5.1's for the 2014 rules (and for 2024 too when
+  // there's no SRD 5.2 and no 2024 book brought in, or there'd be no classes)
+  const base = ed === '2024' && srd52 ? srd52 : srd;
+  const srdToo = ed !== '2024' || base === srd52 || !extraEd.some(f => f.kind === 'class' && V.editionOf(f) === '2024');
   // the same option from two books (Blind Fighting is in Tasha's and the 2024 Player's Handbook): one, the newer book's
   const seen = new Map();
   for (const f of extraEd) {
@@ -51,11 +75,11 @@ function mergeFeatures(ed) {
   const subs = new Map(); for (const f of extraU) if (f.sub) { if (!subs.has(f.cls)) subs.set(f.cls, new Set()); subs.get(f.cls).add(f.sub); }
   // the 2014 Player's Handbook brought in whole: every class and race of the SRD's is in it, so the SRD's own cards
   // for those step aside (its "Spellcasting: Bard" would sit beside the book's "Spellcasting" otherwise)
-  const phb = f => /^PHB$/i.test(String(f.source || '').trim());
+  const phb = f => (ed === '2024' ? /^XPHB$/i : /^PHB$/i).test(String(f.source || '').trim());
   const phbClasses = new Set(extraU.filter(f => f.kind === 'class' && !f.sub && !f.parent && phb(f)).map(f => f.cls));
   const phbRaces = new Set(extraU.filter(f => f.kind === 'race' && phb(f)).flatMap(f => f.races || []));
   const kept = [];
-  for (const s of srd.features) {
+  for (const s of base.features) {
     const twins = idx.get(s.kind + '|' + (s.cls || '') + '|' + short(s)) || [];
     if (s.kind === 'race') {
       // a trait several races share (Darkvision): only the races the book has replaced lose the SRD's copy
@@ -73,17 +97,23 @@ function mergeFeatures(ed) {
     kept.push(sub ? Object.assign({}, s, { sub }) : s);
   }
   for (const f of extraU) if (f.cls && !CLASSES.includes(f.cls)) CLASSES.push(f.cls);
-  return { credit: srd.credit, features: extraU.concat(kept), ed };
+  return { credit: base.credit, features: extraU.concat(kept), ed };
 }
 // the features for an edition (the campaign's when none is given)
-const dataFor = ed => { if (!srd) return null; ed = ed || V.edition(); return byEd[ed] || (byEd[ed] = mergeFeatures(ed)); };
+// ('both': the 2014 rules' and the 2024 rules' side by side, each its own: a class's features are one edition's or the other's)
+const dataFor = ed => {
+  if (!srd) return null; ed = ed || V.listEdition();
+  if (ed === 'both' && !byEd.both) { const a = dataFor('2014'), b = dataFor('2024'), ids = new Set(a.features.map(f => f.id)); byEd.both = { credit: srd.credit, features: a.features.concat(b.features.filter(f => !ids.has(f.id))), ed: 'both' }; }
+  return byEd[ed] || (byEd[ed] = mergeFeatures(ed));
+};
 V.loadFeatures = (force) => (!force && loadP) || (loadP = Promise.all([
   srd ? Promise.resolve(srd) : fetch('/table/data/features-srd.json').then(r => r.json()),
+  srd52 ? Promise.resolve(srd52) : fetch('/table/data/features-srd52.json').then(r => r.ok ? r.json() : null).catch(() => null),
   fetch('/api/compendium/features', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : { features: [] }).catch(() => ({ features: [] }))
-]).then(([d, x]) => { srd = d; extra = x.features || []; byEd = {}; data = dataFor(); V.emit('featuresLoaded'); return data; }).catch(e => { loadP = null; throw e; }));
+]).then(([d, d52, x]) => { srd = d; srd52 = d52; extra = x.features || []; byEd = {}; data = dataFor(); V.emit('featuresLoaded'); return data; }).catch(e => { loadP = null; throw e; }));
 V.importedFeatures = () => extra;
 V.allFeatures = ed => { const d = dataFor(ed); return d ? d.features : []; };
-on('meta', () => { if (srd && data && data.ed !== V.edition()) { data = dataFor(); V.emit('featuresLoaded'); } });   // (the campaign's edition changed)
+on('meta', () => { if (srd && data && data.ed !== V.listEdition()) { data = dataFor(); V.emit('featuresLoaded'); } });   // (the campaign's edition changed)
 
 const ORD = n => { n = +n; const s = n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'; return n + s; };
 const USE = { action: 'Action', bonus: 'Bonus action', reaction: 'Reaction', free: 'No action' };
@@ -96,12 +126,13 @@ const BOOKS = { XPHB: 'Player’s Handbook (2024)', PHB: 'Player’s Handbook (2
   SCC: 'Strixhaven: A Curriculum of Chaos', AAG: 'Astral Adventurer’s Guide', BMT: 'The Book of Many Things', FRHOF: 'Forgotten Realms: Heroes of Faerûn', ERLW: 'Eberron: Rising from the Last War' };
 V.sourceName = function (x) {
   const src = String((x && x.source) || '').trim(), id = String((x && x.id) || '');
-  if (!src && /^srd/.test(id) || /^srd$/i.test(src)) return 'SRD 5.1 · CC-BY-4.0 · Wizards of the Coast';
+  if (/^srd ?5\.2$/i.test(src)) return 'SRD 5.2 · CC-BY-4.0 · Wizards of the Coast';
+  if (!src && /^srd/.test(id) || /^srd( ?5\.1)?$/i.test(src)) return 'SRD 5.1 · CC-BY-4.0 · Wizards of the Coast';
   if (!src) return 'Homebrew';
   const book = BOOKS[src.toUpperCase()];
   return book ? `${book} (${src})` : src;
 };
-V.sourceCode = x => { const s = String((x && x.source) || '').trim(); return s ? s : /^srd/.test(String((x && x.id) || '')) ? 'SRD' : ''; };
+V.sourceCode = x => { const s = String((x && x.source) || '').trim(); return /^srd\b/i.test(s) ? 'SRD' : s ? s : /^srd/.test(String((x && x.id) || '')) ? 'SRD' : ''; };
 const slug = s => String(s || '').toLowerCase().replace(/[^a-z]+/g, '');
 // "Eldritch Invocation: Agonizing Blast" under Eldritch Invocations → "Agonizing Blast"
 const shortName = f => (f.parent && f.name.includes(': ') ? f.name.slice(f.name.indexOf(': ') + 2) : f.name);
@@ -309,6 +340,7 @@ V.classesOf = function (a) {
 // "Hill Dwarf" is a dwarf; a "Half-Orc" isn't an orc (the 2024 book's Orc), nor a "Half-Elf" an elf
 const raceHas = (race, r) => new RegExp('(^|[^a-z-])' + r.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '($|[^a-z-])').test(race);
 V.featuresFor = function (a, ed) {
+  if (ed === 'both') ed = V.edition();   // (a character's features are one edition's)
   const data = dataFor(ed);
   if (!data) return [];
   a = a || {};
@@ -320,6 +352,7 @@ V.featuresFor = function (a, ed) {
       const c = classes.find(x => x.cls === f.cls); if (!c || f.level > c.level) continue;
       if (f.sub && !(sub && sub.split(/\s*[,/;&]\s*/).some(s => s && sameSub(s, f.sub)))) continue;
       if (f.parent) continue;   // a choice (a fighting style, an invocation): the sheet says which, not us
+      if (f.sub && f.name === f.sub && !f.level) continue;   // (a subclass's description: the "X subclass: Y" card says it)
       out.push(Object.assign({ lv: c.level }, f));
     } else if (f.kind === 'race' && race && !f.parent && (f.races || []).some(r => raceHas(race, r))) out.push(f);
   }
@@ -357,9 +390,11 @@ const SCALE = { 'eldritch invocations': [[2, 2], [5, 3], [7, 4], [9, 5], [12, 6]
 const ordNum = s => parseInt(s, 10);
 function choiceCount(f, lv) {
   const key = f.name.toLowerCase().replace(/\s*\(.*\)$/, '');
-  if (SCALE[key]) { let n = 0; for (const [l, c] of SCALE[key]) if (lv >= l) n = c; return n; }
+  // how many by level, from the card itself (the SRD 5.2's Eldritch Invocations: 1, then 3 at 2nd…), else the 2014 numbers
+  const own = Array.isArray(f.steps) && f.steps.length && f.steps.every(s => /^\d+$/.test(String(s[1]))) && /invocation|metamagic|maneuver/i.test(key) ? f.steps : null;
+  if (own || SCALE[key]) { let n = 0; for (const [l, c] of own || SCALE[key]) if (lv >= l) n = +c; return n; }
   const t = String(f.text || '');
-  const m = /\b(?:choose|select|pick)\s+(one|two|three|four|five|\d+)\b/i.exec(t) || /\b(?:learn|gain)\s+(one|two|three|four|five|\d+)\s+(?:[\w-]+\s+){0,3}(?:of the following|of your choice|options?)/i.exec(t)
+  const m = /\b(?:choose|select|pick)\s+(one|two|three|four|five|\d+)\b/i.exec(t) || /\b(?:dedicated yourself to|you gain|you adopt)\s+(one|two)\s+of the following\b[^.]{0,60}\bof your choice/i.exec(t) || /\b(?:learn|gain)\s+(one|two|three|four|five|\d+)\s+(?:[\w-]+\s+){0,3}(?:of the following|of your choice|options?)/i.exec(t)
     || /\b(?:learn|gain)\s+(one|two|three|four|five|\d+)\s+(?:maneuvers|invocations|metamagic options|options)\b/i.exec(t);
   if (!m) return 0;
   let n = nWord(m[1]);
@@ -368,10 +403,10 @@ function choiceCount(f, lv) {
   if (more) { const each = nWord(more[1]); for (const x of more[2].match(/\d+/g) || []) if (lv >= ordNum(x)) n += each; }
   return n;
 }
-const optLevel = t => { const m = /prerequisite[s]?:?\s*(\d+)(?:st|nd|rd|th)\s+level/i.exec(String(t || '')); return m ? +m[1] : 0; };
+const optLevel = t => { const m = /prerequisite[s]?:?\s*(\d+)(?:st|nd|rd|th)\s+level/i.exec(String(t || '')) || /prerequisite[s]?:?\s*level\s*(\d+)\+/i.exec(String(t || '')); return m ? +m[1] : 0; };
 function readOptions(f, others) {   // options written in a feature's own text, after its "choose…" sentence
   const t = String(f.text || '').replace(/\r/g, '');
-  const at = t.search(/\b(?:choose|select|pick|learn|gain)\s+(?:one|two|three|four|five|\d+)\b[^.\n]*[.:]/i); if (at < 0) return null;
+  const at = t.search(/\b(?:choose|select|pick|learn|gain)\s+(?:one|two|three|four|five|\d+)\b[^.\n]*[.:]|\bdedicated yourself to\s+(?:one|two)\s+of the following[^.\n]*[.:]/i); if (at < 0) return null;
   const head = t.slice(0, at), cut = t.indexOf('\n', at), rest = cut < 0 ? '' : t.slice(cut + 1);
   const intro = (head + t.slice(at, cut < 0 ? t.length : cut)).trim();
   const lines = rest.split('\n').map(x => x.trim()).filter(Boolean), out = [];
@@ -391,6 +426,7 @@ function readOptions(f, others) {   // options written in a feature's own text, 
 }
 V.featureChoices = function (f, lv, ed) {
   if (!f || f.parent) return null;
+  if (!ed || ed === 'both') ed = V.editionOf(f) || V.edition();   // (a feature's options are its own edition's)
   lv = lv || f.lv || f.level || 1;
   const data = dataFor(ed), all = data ? data.features : [];
   const n = f.name.toLowerCase(), sing = n.replace(/s$/, '');
@@ -401,7 +437,7 @@ V.featureChoices = function (f, lv, ed) {
   if (!kids.length && /^(spellcasting|pact magic)\b/i.test(f.name)) return null;   // (its spells are picked on their own)
   let count = choiceCount(f, lv);
   if (kids.length) {
-    if (!count) count = /fighting style|hunter's prey|defensive tactics|multiattack|superior hunter|pact boon|draconic ancestry|circle of the land|circle spells|totem|aspect of the beast|dragon ancestor/i.test(f.name) ? 1 : 0;
+    if (!count) count = /fighting style|hunter's prey|defensive tactics|multiattack|superior hunter|pact boon|draconic ancestry|circle of the land|circle spells|totem|aspect of the beast|dragon ancestor|elven lineage|gnomish lineage|fiendish legacy/i.test(f.name) ? 1 : 0;
     if (!count) return null;
     const intro = String(f.text || '').split(/\n/)[0];
     return { count: Math.min(count, kids.length), intro, options: kids.map(x => ({ id: x.id, name: x.name.replace(/^[^:]+:\s*/, '').replace(/^(.+?) \((.+)\)$/, (m0, a, b) => a.toLowerCase() === f.name.toLowerCase() ? b : m0), text: x.text, card: x })) };   // ("Draconic Ancestry (Black)": Black)
@@ -428,7 +464,7 @@ function row(f) {
   return h('div', { class: `irow frow ${k}`, title: learnable(f) ? 'Click for the card · drag onto a character to add it to their sheet' : 'Click for the card',
       draggable: learnable(f) ? 'true' : null, ondragstart: learnable(f) ? e => setFDrag(e, f) : null, onclick: () => V.showFeatureCard(f) },
     h('span', { class: 'iic' }, V.itemPic(f)),
-    h('span', { class: 'inm' }, h('b', null, shortName(f)), h('span', null, typeLine(f) + (V.sourceCode(f) && V.sourceCode(f) !== 'SRD' ? ' · ' + V.sourceCode(f) : ''))),
+    h('span', { class: 'inm' }, h('b', null, shortName(f) + V.edTag(f)), h('span', null, typeLine(f) + (V.sourceCode(f) && V.sourceCode(f) !== 'SRD' ? ' · ' + V.sourceCode(f) : ''))),
     f.use ? h('span', { class: 'stags' }, h('i', { title: USE[f.use] }, f.use === 'bonus' ? 'B' : f.use === 'reaction' ? 'R' : f.use === 'free' ? '·' : 'A')) : null);
 }
 let redraw = null;
@@ -489,7 +525,7 @@ V.renderFeatures = function (box, head) {
   box.replaceChildren(head, h('div', { class: 'ihead' }, search,
       V.isGM() && V.compendiumImport ? V.ib('import', null, { class: 'btn sm', title: 'Bring in class features, subclasses, races, feats and invocations from other books (5etools files)', onclick: () => V.compendiumImport('features') }) : null,
       V.treesButton && (V.isGM() || (state.camp.trees || []).length) ? V.treesButton() : null),
-    h('div', { class: 'row', style: 'margin:6px 0;gap:6px;flex-wrap:wrap' }, kind, cls), list,
+    h('div', { class: 'row', style: 'margin:6px 0;gap:6px;flex-wrap:wrap' }, kind, cls, V.edSwitch()), list,
     h('p', { class: 'muted small icredit', title: data.credit }, 'SRD 5.1 features by Wizards of the Coast, CC-BY-4.0' + (extra.length ? `, plus ${extra.length} brought in` : '') + '. Pictures from game-icons.net, CC BY 3.0.'));
 };
 on('featuresLoaded', () => { if ($('#tab-spells') && $('#tab-spells').classList.contains('on')) V.renderSpellsTab(); });

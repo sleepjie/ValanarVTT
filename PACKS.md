@@ -112,6 +112,10 @@ Music folders whose names say *ambience* or *effects* play on those channels.
 
 ### A game system
 
+A whole game: put its `system.json` in `System/` (its name, dice buttons, initiative roll, editions, and its sheets'
+hit point and saving throw fields; the format is in `table/systems/README.md`, and `table/systems/5e/system.json` is a
+full example). Campaigns in the world can then be set to it.
+
 Each folder in `System/` is a character sheet in Roll20's format: `sheet.html`, `sheet.css` and, if it has them,
 `translation.json`. Add a `sheet.json` to name it and say which attributes hold hit points:
 

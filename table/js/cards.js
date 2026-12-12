@@ -1,5 +1,5 @@
 /* Item cards: every weapon, armour, piece of gear and magic item as a collectible-style card.
- *  - the compendium: the SRD 5.1 items (data/items-srd.json), the items the GM has brought in from other books
+ *  - the compendium: the SRD 5.1 items (data/items-srd.json) and the SRD 5.2's (data/items-srd52.json), the items the GM has brought in from other books
  *    (kept by the server for every campaign, /api/compendium/items: one replaces the SRD card of the same name),
  *    and this campaign's own cards (state.camp.items)
  *  - V.cardEl(item): a card; V.showItemCard(item, from): a card up close with what you can do with it
@@ -15,22 +15,31 @@ const DRAG = 'text/x-vtt-item';
 V.itemDragType = DRAG;
 
 // ───────── the compendium ─────────
-let srd = null, srdP = null, extra = [], merged = [];
+let srd = null, srd52 = null, srdP = null, extra = [], merged = [];
 V.loadItems = (force) => (!force && srdP) || (srdP = Promise.all([
   srd ? Promise.resolve(srd) : fetch('/table/data/items-srd.json').then(r => r.json()),
+  srd52 ? Promise.resolve(srd52) : fetch('/table/data/items-srd52.json').then(r => r.ok ? r.json() : null).catch(() => null),
   fetch('/api/compendium/items', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : { items: [] }).catch(() => ({ items: [] }))
-]).then(([d, x]) => {
-  srd = d; extra = x.items || [];
-  // a card brought in takes the place of the SRD card of the same name (and keeps its picture if it has none)
-  const byName = new Map(srd.items.map(i => [i.name.toLowerCase(), i])), gone = new Set();
-  for (const it of extra) { const s = byName.get(it.name.toLowerCase()); if (s) { gone.add(s); if (!it.gi && s.gi) it.gi = s.gi; } }
-  merged = extra.concat(srd.items.filter(i => !gone.has(i)));
+]).then(([d, d52, x]) => {
+  srd = d; srd52 = d52; extra = x.items || [];
+  // a card brought in takes the place of the SRD card of the same name and rules (and keeps its picture if it has none):
+  // the 2014 Player's Handbook's Longsword the SRD 5.1's, the 2024 one's the SRD 5.2's
+  const edOf = i => (V.editionOf && V.editionOf(i)) || '';
+  const all = srd.items.concat(srd52 ? srd52.items : []);
+  const byName = new Map(all.map(i => [i.name.toLowerCase() + '|' + edOf(i), i])), gone = new Set();
+  for (const it of extra) {
+    const e = edOf(it), twins = e ? [byName.get(it.name.toLowerCase() + '|' + e)] : all.filter(s => s.name.toLowerCase() === it.name.toLowerCase());
+    for (const s of twins) if (s) { gone.add(s); if (!it.gi && s.gi) it.gi = s.gi; }
+  }
+  merged = extra.concat(all.filter(i => !gone.has(i)));
   V.emit('itemsLoaded'); return d;
 }).catch(e => { srdP = null; throw e; }));
 V.importedItems = () => extra;
-const allItems = () => (state.camp && state.camp.items || []).concat(merged);
-// by id, still finding an SRD card that one brought in has replaced (an inventory may hold it)
-V.itemById = id => allItems().find(i => i.id === id) || (srd && srd.items.find(i => i.id === id)) || null;
+// every card (ed: the rules whose cards; none: the campaign's, both editions' in 'both'); this campaign's own first
+const allItems = ed => { const l = (state.camp && state.camp.items || []).concat(merged); return V.edFilter ? V.edFilter(l, ed) : l; };
+// by id, still finding an SRD card that one brought in has replaced (an inventory may hold it), and either rules' card
+V.itemById = id => allItems('both').find(i => i.id === id) || (srd && srd.items.find(i => i.id === id)) || (srd52 && srd52.items.find(i => i.id === id)) || null;
+const srdCredit = it => /^srd52:/.test(String(it.id || '')) ? (srd52 || {}).credit : /^srd:/.test(String(it.id || '')) ? (srd || {}).credit : '';
 
 const RARITY = { mundane: '', common: 'Common', uncommon: 'Uncommon', rare: 'Rare', 'very rare': 'Very rare', legendary: 'Legendary', artifact: 'Artifact', varies: 'Rarity varies' };
 const rclass = r => 'r-' + String(r || 'mundane').replace(' ', '-');
@@ -97,7 +106,7 @@ const closeView = () => { if (view) { view.remove(); view = null; } };
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && view) closeView(); });
 const myChars = () => (state.camp.characters || []).filter(c => c.canEdit);
 const charsHere = () => (state.camp.characters || []);
-V.allItems = () => allItems(); V.myChars = () => myChars(); V.pickMenu = (l, c, f) => pickMenu(l, c, f);
+V.allItems = ed => allItems(ed); V.myChars = () => myChars(); V.pickMenu = (l, c, f) => pickMenu(l, c, f);
 // from: { token } an item lying on the map · { char, uid } in someone's inventory · {} the compendium or chat
 V.showItemCard = function (it, from) {
   from = from || {};
@@ -142,8 +151,8 @@ V.showItemCard = function (it, from) {
   const reopen = () => setTimeout(() => V.showItemCard(it, from), 30);
   view = h('div', { class: 'cardview', onclick: e => { if (e.target === view) closeView(); } },
     h('div', { class: 'cvwrap' }, card, h('div', { class: 'cvacts' }, ...acts),
-      h('div', { class: 'cvcredit', title: srd && String(it.id).startsWith('srd:') ? srd.credit : '' },
-        String(it.id || '').startsWith('srd:') ? 'SRD 5.1 · CC-BY-4.0 · Wizards of the Coast' : (state.camp.items || []).some(x => x.id === it.id) ? 'This campaign’s own card' : V.sourceName ? V.sourceName(it) : it.source || 'Homebrew')),
+      h('div', { class: 'cvcredit', title: srdCredit(it) || '' },
+        /^srd52:/.test(String(it.id || '')) ? 'SRD 5.2 · CC-BY-4.0 · Wizards of the Coast' : String(it.id || '').startsWith('srd:') ? 'SRD 5.1 · CC-BY-4.0 · Wizards of the Coast' : (state.camp.items || []).some(x => x.id === it.id) ? 'This campaign’s own card' : V.sourceName ? V.sourceName(it) : it.source || 'Homebrew')),
     h('button', { class: 'cvx', title: 'Close (Esc)', onclick: closeView }, '×'));
   document.body.append(view);
 };
@@ -306,9 +315,9 @@ function renderItems() {
     h('div', { class: 'ihead' }, search, gm ? V.ib('newcard', 'New', { class: 'btn sm primary', title: 'A new item card', onclick: () => V.editItem({}) }) : null,
       gm ? V.ib('import', null, { class: 'btn sm', title: 'Bring in items from other books (5etools files), or a file of cards for this campaign', onclick: () => V.compendiumImport('items') }) : null,
       gm && V.openLootTables ? V.ib('dice', null, { class: 'btn sm', title: 'Loot tables: what chests, barrels and the like are filled with', onclick: () => V.openLootTables() }) : null),
-    h('div', { class: 'row', style: 'margin:6px 0' }, rar, count),
+    h('div', { class: 'row', style: 'margin:6px 0' }, rar, V.edSwitch ? V.edSwitch() : null, count),
     tree,
-    h('p', { class: 'muted small icredit', title: srd.credit }, 'Items from the SRD 5.1 by Wizards of the Coast, CC-BY-4.0' + (extra.length ? `, plus ${extra.length} brought in` : '') + '. Pictures from game-icons.net, CC BY 3.0.'));
+    h('p', { class: 'muted small icredit', title: srd.credit }, 'Items from the SRD 5.1 and SRD 5.2 by Wizards of the Coast, CC-BY-4.0' + (extra.length ? `, plus ${extra.length} brought in` : '') + '. Pictures from game-icons.net, CC BY 3.0.'));
 }
 V.importCards = () => importCards();
 // a file of cards into this campaign's homebrew; a card already here by the same name is left alone

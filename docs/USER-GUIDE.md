@@ -52,7 +52,7 @@ The site's name and tagline, the wiki's front page, and **Open to visitors** (an
 - **Hit points**: with tokens selected, type `-7` and Enter to hurt them all, `+4` to heal, `=20` to set; `-12/2` halves it first (a made save).
 - **The action bar** (keys 1–9 use its slots): click one of your tokens (GM: any token with a sheet) and a bar comes up along the bottom of the map: its weapons (one click rolls the attack from the sheet), *Spells* (cantrips and prepared spells as cards: click to cast, right-click to read), *Features* (its class features and racial traits for its class, level and race, and what's written on its sheet: click to show one in the chat) and *Actions* (Dash, Disengage, Dodge, Help, Hide and the rest). Hover the bag for its item cards; click it for the inventory.
 - **Quick NPC** (Journal, GM): a statted NPC in a few clicks, named by the Name Forge, in the NPCs folder, with a token on the scene.
-- **Features** (the Spells tab, *Features* at the top): every class feature, racial trait and feat in the SRD 5.1 as a card, by class, subclass and level, with the actions in combat; click one for the card, click the card to show it in the chat.
+- **Features** (the Spells tab, *Features* at the top): every class feature, species trait, background and feat in the SRD 5.1 and SRD 5.2 as a card, by class, subclass and level, with the actions in combat; click one for the card, click the card to show it in the chat.
 - **Ambient sounds** (the ♪ tool, N, GM): click the map to place a looped sound (a fire, a river, a tavern), pick it from the Jukebox or upload one, and set how far it carries, how loud it is, and what walls do to it: heard through, muffled, or stopped (shut doors count; windows just dull it). Players hear them from their tokens, louder nearer; you hear from your selected tokens, or the middle of the screen. They follow everyone's Ambience slider.
 - **On a phone**: the site and the table both work on a phone. The pages, your name and logging out are behind ☰; on the table the side bar opens over the bottom half (its button, top right), one finger moves the map, two fingers pinch to zoom, and holding a finger on a token opens its ring of tools.
 - **D&D Beyond** (the bottom of the Journal, anyone): paste a character's link (its privacy set to Public on D&D Beyond) and it comes over onto a 5e sheet, with its scores, skills, hit points, weapons, spells, inventory and features. If D&D Beyond won't answer, the dialog gives a link to save the character as a file to pick instead.
@@ -167,7 +167,7 @@ GM: drag a card onto the map for loot. Anyone can click loot to see its card and
 
 Every spell as a card, in folders by level; search by name, filter by class. Click one to see it close up and show it in the chat, or add it to a character's spell list. Drag a spell onto a character (Journal, open sheet or token) to put it on their sheet.
 
-The table comes with the 319 SRD 5.1 spells. **Import** (GM) brings in spells from your own copies of other books (5etools spell files, the 5e-database format) or a file exported from another table; they stay on your server. *New spell* makes homebrew ones.
+The table comes with the spells of the SRD 5.1 (319) and the SRD 5.2 (339); the campaign’s rules (2014, 2024 or both) decide which show. **Import** (GM) brings in spells from your own copies of other books (5etools spell files, the 5e-database format) or a file exported from another table; they stay on your server. *New spell* makes homebrew ones.
 
 ## Character sheets
 

@@ -183,7 +183,7 @@ function itemPicker(onPick, placeholder) {
     if (!q) return list.replaceChildren();
     const hits = V.allItems().filter(i => i.name.toLowerCase().includes(q)).sort((a, b) => (a.name.toLowerCase().indexOf(q) - b.name.toLowerCase().indexOf(q)) || a.name.localeCompare(b.name)).slice(0, 8);
     list.replaceChildren(...hits.map(it => h('button', { type: 'button', class: 'r-' + String(it.rarity || 'mundane').replace(' ', '-'), onclick: () => { inp.value = ''; list.replaceChildren(); onPick(it); } },
-      h('span', null, it.name), h('span', { class: 'muted small' }, it.type || it.kind || ''))));
+      h('span', null, it.name + (V.edTag ? V.edTag(it) : '')), h('span', { class: 'muted small' }, it.type || it.kind || ''))));
     if (!hits.length) list.append(h('div', { class: 'muted small', style: 'padding:4px 6px' }, 'No item card by that name.'));
   };
   inp.oninput = drawList;

@@ -1,0 +1,31 @@
+{
+  "id": "5e",
+  "name": "D&D 5e (SRD)",
+  "order": 1,
+  "short": "5E",
+  "about": "The fifth edition of the world's most played fantasy game, from Wizards of the Coast's System Reference Documents: the SRD 5.1 (the 2014 rules) and the SRD 5.2 (the 2024 rules) built in, with their classes, species, feats, spells, items and monsters; your own books can be brought in from 5etools files.",
+  "licence": "SRD 5.1 and SRD 5.2 by Wizards of the Coast LLC, CC-BY-4.0",
+  "editions": [
+    { "id": "2014", "name": "2014 rules", "about": "The SRD 5.1 and the books written for it (PHB 2014, Xanathar's, Tasha's...)" },
+    { "id": "2024", "name": "2024 rules", "about": "The SRD 5.2, the 2024 Player's Handbook and the books since" }
+  ],
+  "abilities": [["str", "Strength"], ["dex", "Dexterity"], ["con", "Constitution"], ["int", "Intelligence"], ["wis", "Wisdom"], ["cha", "Charisma"]],
+  "initiative": "1d20",
+  "dice": [
+    { "label": "d20", "f": "1d20", "preset": "pair", "title": "Two d20s side by side: the left one is your roll" },
+    { "label": "d4", "f": "1d4" }, { "label": "d6", "f": "1d6" }, { "label": "d8", "f": "1d8" }, { "label": "d10", "f": "1d10" }, { "label": "d12", "f": "1d12" }, { "label": "d%", "f": "1d%" }
+  ],
+  "sheets": {
+    "dnd5e": { "name": "D&D 5E (Community Contributed)", "hp": "hp", "hpMax": "hp_max",
+      "credit": "John Myles (Actoba) and contributors, from the Roll20 character sheets repository (MIT licence)",
+      "saves": { "button": "{Ability}_Save", "npcButton": "NPC_{Ability}_Save", "bonus": "{ability}_save_bonus", "npcBonus": "npc_{abl}_save", "npc": "is_npc" } },
+    "dnd5e_legacy": { "name": "D&D 5th Edition Legacy", "hp": "hp", "hpMax": "hp_max", "i18n": true,
+      "credit": "Steve K. and Phil B., from the Roll20 character sheets repository (MIT licence)",
+      "saves": { "button": "{ability}_save", "npcButton": "npc_{abl}_save", "bonus": "{ability}_save_bonus", "npcBonus": "npc_{abl}_save", "npc": "npc" } }
+  },
+  "data": {
+    "2014": { "features": "/table/data/features-srd.json", "spells": "/table/data/spells-srd.json", "items": "/table/data/items-srd.json", "monsters": "/table/data/monsters-srd.json" },
+    "2024": { "features": "/table/data/features-srd52.json", "spells": "/table/data/spells-srd52.json", "items": "/table/data/items-srd52.json", "monsters": "/table/data/monsters-srd52.json" }
+  },
+  "tools": ["creator", "npc", "levelup", "trees", "bestiary"]
+}

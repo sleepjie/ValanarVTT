@@ -1,0 +1,439 @@
+{
+ "id": "k2sido4is",
+ "name": "Fighter (2024)",
+ "desc": "The Fighter class from the SRD 5.2 (the 2024 rules; CC-BY-4.0, Wizards of the Coast), with its SRD subclass. Make your own from the classes you've brought in: Skill trees › Make from a class.",
+ "system": "5e",
+ "cls": "Fighter",
+ "edition": "2024",
+ "levels": 20,
+ "cols": 6,
+ "branches": [
+  {
+   "col": 0,
+   "name": "Fighter"
+  },
+  {
+   "col": 3,
+   "name": "Champion"
+  }
+ ],
+ "groups": [
+  {
+   "id": "grn9ausgz",
+   "name": "Fighter Subclass",
+   "pick": 1,
+   "at": []
+  }
+ ],
+ "nodes": [
+  {
+   "id": "nvp0kg7k8",
+   "name": "Fighting Style",
+   "text": "You have honed your martial prowess and gain a Fighting Style feat of your choice (see \"Feats\"). Defense is recommended.\n\nWhenever you gain a Fighter level, you can replace the feat you chose with a different Fighting Style feat.",
+   "icon": "sword-brandish",
+   "x": 0,
+   "level": 1,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Fighter",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "nwm6koehh",
+   "name": "Second Wind",
+   "text": "You have a limited well of physical and mental stamina that you can draw on. As a Bonus Action, you can use it to regain Hit Points equal to 1d10 plus your Fighter level.\n\nYou can use this feature twice. You regain one expended use when you finish a Short Rest, and you regain all expended uses when you finish a Long Rest.\n\nWhen you reach certain Fighter levels, you gain more uses of this feature, as shown in the Second Wind column of the Fighter Features table.",
+   "icon": "healing",
+   "x": 1,
+   "level": 1,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Fighter",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "nzjti9xyb",
+   "name": "Weapon Mastery",
+   "text": "Your training with weapons allows you to use the mastery properties of three kinds of Simple or Martial weapons of your choice. Whenever you finish a Long Rest, you can practice weapon drills and change one of those weapon choices.\n\nWhen you reach certain Fighter levels, you gain the ability to use the mastery properties of more kinds of weapons, as shown in the Weapon Mastery column of the Fighter Features table.",
+   "icon": "crossed-swords",
+   "x": 2,
+   "level": 1,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Fighter",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "ndsca5zap",
+   "name": "Action Surge",
+   "text": "You can push yourself beyond your normal limits for a moment. On your turn, you can take one additional action, except the Magic action.\n\nOnce you use this feature, you can't do so again until you finish a Short or Long Rest. Starting at level 17, you can use it twice before a rest but only once on a turn.",
+   "icon": "charging-bull",
+   "x": 0,
+   "level": 2,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Fighter",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "nruqweo8g",
+   "name": "Tactical Mind",
+   "text": "You have a mind for tactics on and off the battlefield. When you fail an ability check, you can expend a use of your Second Wind to push yourself toward success. Rather than regaining Hit Points, you roll 1d10 and add the number rolled to the ability check, potentially turning it into a success. If the check still fails, this use of Second Wind isn't expended.",
+   "icon": "crossed-swords",
+   "x": 1,
+   "level": 2,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Fighter",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "nmysr8hgq",
+   "name": "Fighter Subclass",
+   "text": "You gain a Fighter subclass of your choice. The Champion subclass is detailed after this class's description. A subclass is a specialization that grants you features at certain Fighter levels. For the rest of your career, you gain each of your subclass's features that are of your Fighter level or lower.",
+   "icon": "crossed-swords",
+   "x": 0,
+   "level": 3,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Fighter",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "njhvmi741",
+   "name": "Ability Score Improvement",
+   "text": "You gain the Ability Score Improvement feat (see \"Feats\") or another feat of your choice for which you qualify. You gain this feature again at Fighter levels 6, 8, 12, 14, and 16.",
+   "icon": "muscle-up",
+   "x": 0,
+   "level": 4,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "note",
+   "card": {
+    "kind": "class",
+    "cls": "Fighter",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "nfi615r8j",
+   "name": "Extra Attack",
+   "text": "You can attack twice instead of once whenever you take the Attack action on your turn.",
+   "icon": "crossed-swords",
+   "x": 0,
+   "level": 5,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Fighter",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "n4z31bqrh",
+   "name": "Tactical Shift",
+   "text": "Whenever you activate your Second Wind with a Bonus Action, you can move up to half your Speed without provoking Opportunity Attacks.",
+   "icon": "crossed-swords",
+   "x": 1,
+   "level": 5,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Fighter",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "nsbaydo8u",
+   "name": "Indomitable",
+   "text": "If you fail a saving throw, you can reroll it with a bonus equal to your Fighter level. You must use the new roll, and you can't use this feature again until you finish a Long Rest.",
+   "icon": "muscle-up",
+   "x": 0,
+   "level": 9,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Fighter",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "nufv729fo",
+   "name": "Tactical Master",
+   "text": "When you attack with a weapon whose mastery property you can use, you can replace that property with the Push, Sap, or Slow property for that attack.",
+   "icon": "crossed-swords",
+   "x": 1,
+   "level": 9,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Fighter",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "nlmrkw53k",
+   "name": "Two Extra Attacks",
+   "text": "You can attack three times instead of once whenever you take the Attack action on your turn.",
+   "icon": "crossed-swords",
+   "x": 0,
+   "level": 11,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Fighter",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "npfbk3mdq",
+   "name": "Studied Attacks",
+   "text": "You study your opponents and learn from each attack you make. If you make an attack roll against a creature and miss, you have Advantage on your next attack roll against that creature before the end of your next turn.",
+   "icon": "crossed-swords",
+   "x": 0,
+   "level": 13,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Fighter",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "ntz994viw",
+   "name": "Epic Boon",
+   "text": "You gain an Epic Boon feat (see \"Feats\") or another feat of your choice for which you qualify. Boon of Combat Prowess is recommended.",
+   "icon": "crossed-swords",
+   "x": 0,
+   "level": 19,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "note",
+   "card": {
+    "kind": "class",
+    "cls": "Fighter",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "nvimjch74",
+   "name": "Three Extra Attacks",
+   "text": "You can attack four times instead of once whenever you take the Attack action on your turn.",
+   "icon": "crossed-swords",
+   "x": 0,
+   "level": 20,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Fighter",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "n8kx75euj",
+   "name": "Champion",
+   "text": "The Champion fighter: its features come at the levels below.\n\nYour attack rolls with weapons and Unarmed Strikes can score a Critical Hit on a roll of 19 or 20 on the d20.",
+   "icon": "broadsword",
+   "x": 3,
+   "level": 3,
+   "needs": [
+    "nmysr8hgq"
+   ],
+   "group": "grn9ausgz",
+   "auto": false,
+   "kind": "subclass",
+   "card": {
+    "kind": "class",
+    "cls": "Fighter",
+    "sub": "Champion"
+   }
+  },
+  {
+   "id": "nrbw8o6nh",
+   "name": "Improved Critical",
+   "text": "Your attack rolls with weapons and Unarmed Strikes can score a Critical Hit on a roll of 19 or 20 on the d20.",
+   "icon": "broadsword",
+   "x": 4,
+   "level": 3,
+   "needs": [
+    "n8kx75euj"
+   ],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Fighter",
+    "sub": "Champion",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "n36hh0x17",
+   "name": "Remarkable Athlete",
+   "text": "Thanks to your athleticism, you have Advantage on Initiative rolls and Strength (Athletics) checks.",
+   "icon": "star-swirl",
+   "x": 5,
+   "level": 3,
+   "needs": [
+    "n8kx75euj"
+   ],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Fighter",
+    "sub": "Champion",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "nqmnkq0b1",
+   "name": "Additional Fighting Style",
+   "text": "You gain another Fighting Style feat of your choice.",
+   "icon": "sword-brandish",
+   "x": 3,
+   "level": 7,
+   "needs": [
+    "n8kx75euj"
+   ],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Fighter",
+    "sub": "Champion",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "nqf6cab20",
+   "name": "Heroic Warrior",
+   "text": "The thrill of battle drives you toward victory. During combat, you can give yourself Heroic Inspiration whenever you start your turn without it.",
+   "icon": "crossed-swords",
+   "x": 3,
+   "level": 10,
+   "needs": [
+    "n8kx75euj"
+   ],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Fighter",
+    "sub": "Champion",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "ntjtxp0oz",
+   "name": "Superior Critical",
+   "text": "Your attack rolls with weapons and Unarmed Strikes can now score a Critical Hit on a roll of 18–20 on the d20.",
+   "icon": "broadsword",
+   "x": 3,
+   "level": 15,
+   "needs": [
+    "n8kx75euj"
+   ],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Fighter",
+    "sub": "Champion",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "npnfmfa33",
+   "name": "Survivor",
+   "text": "You attain the pinnacle of resilience in battle, giving you these benefits.\n\n**Defy Death**. You have Advantage on Death Saving Throws. Moreover, when you roll 18–20 on a Death Saving Throw, you gain the benefit of rolling a 20 on it.\n\n**Heroic Rally**. At the start of each of your turns, you regain Hit Points equal to 5 plus your Constitution modifier if you are Bloodied and have at least 1 Hit Point.",
+   "icon": "heart-plus",
+   "x": 3,
+   "level": 18,
+   "needs": [
+    "n8kx75euj"
+   ],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Fighter",
+    "sub": "Champion",
+    "source": "SRD 5.2"
+   }
+  }
+ ]
+}

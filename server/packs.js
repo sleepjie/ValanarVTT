@@ -18,7 +18,7 @@
  *       Battle maps/       a folder each: scene.json and its picture
  *       Art/               pictures for tokens, portraits and props, in folders as you like
  *       Music/             music and sounds for the jukebox, in folders as you like (each becomes a jukebox folder)
- *     System/              a game system: a folder for each character sheet (Roll20's format: sheet.html, sheet.css,
+ *     System/              a game system: system.json (the game: table/systems/README.md), and a folder for each character sheet (Roll20's format: sheet.html, sheet.css,
  *                          translation.json; sheet.json for its name and which fields hold hit points)
  *       Skill trees/       progression trees (a class and its subclasses, any game's talents): a .json file each
  *
@@ -261,11 +261,15 @@ module.exports = function packs(S) {
     // a game system's character sheets: the world's own, beside the ones the table comes with
     if (parts.has('sheets')) {
       const sys = sub(P.dir, PARTS.sheets); let n = 0;
+      // the game itself (System/system.json: its name, dice, initiative, sheets…; table/systems/README.md)
+      const sjs = sys && path.join(sys, 'system.json');
+      let gid = '';
+      if (sjs && fs.existsSync(sjs)) { const j = readJSON(sjs, {}) || {}; gid = slug(j.id || name).slice(0, 30); if (gid) { copy(sjs, path.join(DATA, 'systems', gid, 'system.json')); n++; } }
       for (const d of sys ? fs.readdirSync(sys, { withFileTypes: true }).filter(x => x.isDirectory() && fs.existsSync(path.join(sys, x.name, 'sheet.html'))) : []) {
         const sid = slug(d.name).replace(/-/g, '_').slice(0, 30);
         for (const f of walk(path.join(sys, d.name))) copy(f.file, path.join(DATA, 'sheets', sid, ...f.name.split('/')));
         const sj = path.join(DATA, 'sheets', sid, 'sheet.json');
-        if (!fs.existsSync(sj)) writeJSON(sj, { name: d.name, mode: sid, hp: 'hp', hpMax: 'hp_max', from: name });
+        if (!fs.existsSync(sj)) writeJSON(sj, { name: d.name, mode: gid || sid, hp: 'hp', hpMax: 'hp_max', from: name });
         n++;
       }
       if (n) S.reloadSheets();

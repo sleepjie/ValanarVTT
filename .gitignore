@@ -12,3 +12,4 @@ go_live.next
 tools/vips-dev-*/
 *.psd
 worldmap*.png
+tools/__pycache__/

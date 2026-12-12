@@ -10,14 +10,22 @@ const DRAG = 'application/x-vtt-monster';
 V.monsterDragType = DRAG;
 
 let monsters = [], loaded = null, open = null;   // (and editing, below: the creature in the editor)
+let srdM = null;   // the SRDs' own creatures: the SRD 5.1's (2014) and the SRD 5.2's (2024), loaded once
 const filt = V.store.get('vtt-bestiary', { q: '', kind: '', cr: '', habitat: '', size: '', family: '' });
 const keep = () => V.store.set('vtt-bestiary', filt);
 
 V.loadMonsters = function (force) {
   if (!V.isGM()) return Promise.resolve([]);
   if (loaded && !force) return loaded;
-  loaded = fetch('/api/compendium/monsters', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : { monsters: [] })
-    .then(j => { monsters = (j.monsters || []).slice().sort((a, b) => a.name.localeCompare(b.name)); const t = $('#tab-bestiary'); if (t && t.classList.contains('on')) render(); return monsters; }).catch(() => (monsters = []));
+  const file = f => fetch('/table/data/' + f).then(r => r.ok ? r.json() : { monsters: [] }).then(j => j.monsters || []).catch(() => []);
+  const builtIn = srdM ? Promise.resolve(srdM) : Promise.all([file('monsters-srd.json'), file('monsters-srd52.json')]).then(([a, b]) => (srdM = a.concat(b)));
+  loaded = Promise.all([fetch('/api/compendium/monsters', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : { monsters: [] }).catch(() => ({ monsters: [] })), builtIn])
+    .then(([j, srd]) => {
+      // the GM's own (brought in, or an SRD creature they've changed: the same id) first, then the SRDs' the rest
+      const own = j.monsters || [], ids = new Set(own.map(m => m.id));
+      monsters = own.concat(srd.filter(m => !ids.has(m.id))).sort((a, b) => a.name.localeCompare(b.name));
+      const t = $('#tab-bestiary'); if (t && t.classList.contains('on')) render(); return monsters;
+    }).catch(() => (monsters = []));
   return loaded;
 };
 V.importedMonsters = () => monsters;
@@ -44,8 +52,8 @@ function render() {
   if (!V.isGM()) return box.replaceChildren(h('p', { class: 'muted', style: 'margin:12px' }, 'The Bestiary is the GM’s.'));
   if (editing) return box.replaceChildren(editor());
   if (open) return box.replaceChildren(detail(open));
-  const all = monsters;
-  if (!all.length) return box.replaceChildren(V.emptyState({ icon: 'dragon-head', title: 'No monsters yet',
+  const all = V.edFilter ? V.edFilter(monsters) : monsters;   // (the campaign's rules: 2014, 2024 or both)
+  if (!monsters.length) return box.replaceChildren(V.emptyState({ icon: 'dragon-head', title: 'No monsters yet',
     text: 'Bring a book’s monsters in with Import (the file made from your Monster Manual), and every creature is here to search, open and drop onto a map.',
     actions: [h('button', { class: 'btn primary', onclick: () => V.compendiumImport && V.compendiumImport('monsters') }, 'Import…'),
       h('button', { class: 'btn', title: 'A creature of your own: fill in its stat block (or paste one)', onclick: newCreature }, '+ New creature')] }));
@@ -68,7 +76,7 @@ function render() {
         sel('cr', 'Any CR', uniq(m => m.cr, (a, b) => crSafe(a) - crSafe(b)), v => 'CR ' + v),
         sel('habitat', 'Any habitat', uniq(habitatsOf)),
         sel('size', 'Any size', uniq(m => m.size, (a, b) => SIZES.indexOf(a) - SIZES.indexOf(b))),
-        sel('family', 'Any family', uniq(m => m.family || m.group))),
+        sel('family', 'Any family', uniq(m => m.family || m.group)), V.edSwitch ? V.edSwitch() : null),
       h('div', { class: 'bscount muted small' }, `${list.length} of ${all.length}`,
         anyF || q ? h('button', { class: 'linkbtn', onclick: () => { Object.assign(filt, { q: '', kind: '', cr: '', habitat: '', size: '', family: '' }); keep(); render(); } }, 'Clear filters') : null,
         h('span', { class: 'grow' }),
@@ -86,7 +94,7 @@ function row(m) {
     onclick: () => { open = m; render(); $('#tab-bestiary').scrollTop = 0; } },
     th ? h('img', { class: 'bsthumb', src: th, alt: '', loading: 'lazy', draggable: 'false' }) :
     ic ? V.gameIcon(ic, crSafe(m.cr) >= 17 ? 'r-legendary' : crSafe(m.cr) >= 11 ? 'r-very-rare' : crSafe(m.cr) >= 5 ? 'r-rare' : crSafe(m.cr) >= 1 ? 'r-uncommon' : 'r-common', 'bsic') : h('span', { class: 'bsic' }),
-    h('div', { class: 'bsnm' }, h('b', null, m.name), h('span', null, `${m.size} ${m.kind}${m.swarm ? ' (swarm)' : ''}`)),
+    h('div', { class: 'bsnm' }, h('b', null, m.name + (V.edTag ? V.edTag(m) : '')), h('span', null, `${m.size} ${m.kind}${m.swarm ? ' (swarm)' : ''}`)),
     h('span', { class: 'bscr', title: `Challenge ${m.cr}${m.xp ? ` (${m.xp.toLocaleString()} XP)` : ''}` }, 'CR ' + m.cr));
 }
 
@@ -95,7 +103,7 @@ const DICE = /(\d+)\s*\((\d+d\d+(?:\s*[+−-]\s*\d+)?)\)/g;
 function richText(m, label, txt) {
   // dice in brackets ("12 (2d6 + 5)") and attack bonuses ("Attack Roll: +9") roll when clicked: a GM-only roll in chat
   const out = []; let last = 0;
-  const re = /(\d+)\s*\((\d+d\d+(?:\s*[+−-]\s*\d+)?)\)|(Attack Roll:\s*)([+-]\d+)|(\bDC \d+)/g; let mt;
+  const re = /(\d+)\s*\((\d+d\d+(?:\s*[+−-]\s*\d+)?)\)|(Attack Roll:\s*|Attack:\s*)([+-]\d+)|(\bDC \d+)/g; let mt;
   while ((mt = re.exec(txt))) {
     out.push(txt.slice(last, mt.index));
     if (mt[2]) { const f = mt[2].replace(/\s+/g, '').replace('−', '-'); out.push(h('button', { class: 'bsdice', title: `Roll ${f}`, onclick: e => roll(m, f, label, e) }, `${mt[1]} (${mt[2]})`)); }
@@ -153,7 +161,7 @@ function detail(m) {
 
 // ───── its picture: the art (with who made it and its licence), or a slot to drop the GM's own ─────
 async function setArt(m, art) {
-  const r = await fetch('/api/compendium/monsters/art', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ id: m.id }, art)) });
+  const r = await fetch('/api/compendium/monsters/art', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ id: m.id, monster: /^srd(52)?m:/.test(m.id) ? m : undefined }, art)) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || r.statusText);
   for (const k of ['img', 'imgPage', 'imgCredit', 'imgLicense']) delete m[k];
@@ -191,9 +199,10 @@ const ACT_TYPE = { actions: '(Normal Action) ', bonus: '(Bonus Action) ', reacti
 // what the sheet's Use button rolls: the attack, then each lot of damage ("[[2d6+5]] Bludgeoning")
 function effectOf(text) {
   const parts = [];
-  const at = /Attack Roll:\s*([+-]\d+)/.exec(text); if (at) parts.push(`To hit [[1d20${at[1]}]]`);
-  const sv = /(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) Saving Throw:\s*DC (\d+)/.exec(text); if (sv) parts.push(`DC ${sv[2]} ${sv[1]} save`);
-  const dm = []; let x; const re = /\((\d+d\d+(?:\s*[+−-]\s*\d+)?)\)\s*([A-Z][a-z]+)?(\s+damage)?/g;
+  const at = /Attack(?: Roll)?:\s*([+-]\d+)/.exec(text); if (at) parts.push(`To hit [[1d20${at[1]}]]`);
+  const sv = /(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) Saving Throw:\s*DC (\d+)/.exec(text) || /\bDC (\d+) (Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) saving throw/.exec(text);
+  if (sv) parts.push(/^\d/.test(sv[1]) ? `DC ${sv[1]} ${sv[2]} save` : `DC ${sv[2]} ${sv[1]} save`);
+  const dm = []; let x; const re = /\((\d+d\d+(?:\s*[+−-]\s*\d+)?)\)\s*([A-Za-z][a-z]+)?(\s+damage)?/g;
   while ((x = re.exec(text))) dm.push(`[[${x[1].replace(/\s+/g, '').replace('−', '-')}]]${x[3] && x[2] ? ' ' + x[2] : ''}`);
   if (dm.length) parts.push((at ? 'Hit: ' : sv ? 'Failure: ' : '') + dm.join(' + '));
   return parts.join(' · ');

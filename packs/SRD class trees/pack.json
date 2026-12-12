@@ -1,7 +1,10 @@
 {
   "name": "SRD class trees",
   "author": "Valanar VTT",
-  "version": "1",
-  "system": "D&D 5e (2014 rules)",
-  "description": "The twelve classes of the System Reference Document 5.1 as skill trees: each class's features down the levels, its SRD subclass as a branch, and its choices (fighting styles, invocations, metamagic) to pick from. Bring it into a campaign (tick Skill trees), or make trees from every class and subclass you've brought in: Skill trees › Make from a class. The SRD 5.1 is by Wizards of the Coast, under the Creative Commons Attribution 4.0 licence (CC-BY-4.0)."
+  "version": "1.1",
+  "system": "5e",
+  "description": "The twelve classes of the System Reference Document 5.1 (the 2014 rules) as skill trees: each class's features down the levels, its SRD subclass as a branch, and its choices (fighting styles, invocations, metamagic) to pick from. Bring it into a campaign (tick Skill trees), or make trees from every class and subclass you've brought in: Skill trees › Make from a class.",
+  "edition": "2014",
+  "licence": "CC-BY-4.0",
+  "credit": "This work includes material taken from the System Reference Document 5.1 (\"SRD 5.1\") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode."
 }

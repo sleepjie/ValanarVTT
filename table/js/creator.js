@@ -51,16 +51,25 @@ V.openCreator = async function () {
   const sheets = Object.entries(state.camp.sheets || {}).filter(([k]) => /^dnd5e/.test(k));
   if (!sheets.length) return V.toast('The character creator makes D&D 5e characters, and this campaign has no 5e sheet', true);
   try { await Promise.all([V.loadFeatures(), V.loadSpells ? V.loadSpells().catch(() => null) : null]); } catch (e) { return V.toast('Couldn’t load the features: ' + e.message, true); }
-  // the rules: 2014 or 2024 (the campaign's, unless picked on the first step); everything below comes from that edition
+  // the rules: the campaign's — 2014 or 2024 only, or both: then the player picks their class's rules on the first step,
+  // and the species, backgrounds, feats and spells on offer are both editions' (each marked with its year)
+  const mode = V.editionMode ? V.editionMode() : '2014', both = mode === 'both';
   let ed = V.edition ? V.edition() : '2014';
-  let all, races, classes, feats, bgs;
+  let all, pool, races, classes, feats, bgs;
   const useEdition = () => {
     all = V.allFeatures(ed);
-    races = [...new Set(all.filter(f => f.kind === 'race').flatMap(f => f.races || []))].sort();
+    pool = both ? V.allFeatures('both') : all;
+    // a species is a name and the rules it's from ("Dwarf" 2014 and "Dwarf" 2024 are two)
+    const rs = new Map();
+    for (const f of pool) if (f.kind === 'race') for (const r of f.races || []) { const e = (V.editionOf && V.editionOf(f)) || ed, k = r + '|' + e; if (!rs.has(k)) rs.set(k, { name: r, ed: e }); }
+    races = [...rs.values()].sort((a, b) => a.name.localeCompare(b.name) || a.ed.localeCompare(b.ed));
     classes = [...new Set(all.filter(f => f.kind === 'class' && f.cls).map(f => f.cls))].sort();
-    feats = all.filter(f => f.kind === 'feat' && !f.parent);
-    bgs = all.filter(f => f.kind === 'background').sort((a, b) => a.name.localeCompare(b.name));
+    feats = pool.filter(f => f.kind === 'feat' && !f.parent);
+    bgs = pool.filter(f => f.kind === 'background').sort((a, b) => a.name.localeCompare(b.name));
   };
+  const dupName = (list, x) => both && list.filter(y => y.name === x.name).length > 1;
+  const raceLabel = r => r.name + (both && races.filter(x => x.name === r.name).length > 1 ? ` (${r.ed})` : '');
+  const bgNow = () => bgs.find(b => b.id === c.bgId) || bgs.find(b => b.name === c.background && !c.bgId);
   useEdition();
   const subsOf = cls => {
     const m = new Map();
@@ -69,8 +78,8 @@ V.openCreator = async function () {
   };
   // a background's feat ("Magic Initiate (Cleric)" is the Magic Initiate card)
   const bgFeat = bg => { const n = String(bg.feat || '').toLowerCase(); return feats.find(f => f.name.toLowerCase() === n) || feats.find(f => f.name.toLowerCase() === n.replace(/\s*\(.*\)\s*$/, '')); };
-  const pickBg = name => {
-    c.background = name; const bg = bgs.find(b => b.name === name); if (!bg) return;
+  const pickBg = id => {
+    const bg = bgs.find(b => b.id === id); c.bgId = bg ? bg.id : ''; c.background = bg ? bg.name : ''; if (!bg) return;
     c.bgSkills = (bg.skills || []).filter(k => SKILL_NAME[k]).slice(0, BACKGROUND_SKILLS);
     c.classSkills = c.classSkills.filter(k => !c.bgSkills.includes(k));
     // the 2024 way: +2 to one of its three abilities and +1 to another
@@ -84,14 +93,15 @@ V.openCreator = async function () {
   // hpRolls: the hit die rolled for each level after the first (null: the average); picks: what each feature asks to be
   // picked (V.featurePicks: options, skills, Expertise, languages…), by V.pickKey; spells: the spells chosen (null: none yet)
   const pickGet = k => c.picks[k], pickSet = (k, v) => { c.picks[k] = v; };
-  const raceFeats = () => c.race ? V.featuresFor({ race: c.race }, ed).filter(f => f.kind === 'race') : [];
+  const raceEd = () => c.raceEd || ed;
+  const raceFeats = () => c.race ? V.featuresFor({ race: c.race }, raceEd()).filter(f => f.kind === 'race') : [];
   const picksOf = fs => fs.map(f => ({ f, picks: V.featurePicks(f, c.level, ed) })).filter(x => x.picks.length);
   const racePicks = () => picksOf(raceFeats());
   // the scores the species gives (2014: its Ability Score Increase, with any it lets you choose), or the background (2024)
   const autoBonus = () => {
-    const bg = bgs.find(b => b.name === c.background), out = { str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0 };
+    const bg = bgNow(), out = { str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0 };
     if (bg && bg.abilities && bg.abilities.length) { out[bg.abilities[0]] = 2; if (bg.abilities[1]) out[bg.abilities[1]] = 1; return out; }
-    return V.raceBonus(c.race, ed, V.picksResult(racePicks(), pickGet).abilities);
+    return V.raceBonus(c.race, raceEd(), V.picksResult(racePicks(), pickGet).abilities);
   };
   function applyBonus() { if (!c.bonusEdited) c.bonus = autoBonus(); }
   // the skills they're proficient in: the class's and background's, and any their species and features give
@@ -128,7 +138,7 @@ V.openCreator = async function () {
   // their features: the class's (with its subclass's once picked: "Primal Path: Path of the Berserker") and the species'
   const gained = () => {
     const sub = c.sub && c.level >= subLevel() ? c.sub : '';
-    const fs = V.featuresFor({ class: c.cls, base_level: c.level, subclass: sub, race: c.race }, ed);
+    const fs = V.featuresFor({ class: c.cls, base_level: c.level, subclass: sub }, ed).filter(f => f.kind !== 'race').concat(raceFeats());
     const seen = new Map();
     for (let f of fs) {
       if (/^(ability score improvements?|epic boon)$/i.test(f.name)) continue;
@@ -193,26 +203,26 @@ V.openCreator = async function () {
     const nm = h('input', { value: c.name, placeholder: 'Their name', style: 'width:100%', oninput: e => { c.name = e.target.value; } });
     setTimeout(() => nm.focus(), 0);
     const lv = h('select', { class: 'cc-level', onchange: e => { c.level = +e.target.value; c.spells = null; c.hpRolls = null; fillAsi(); draw(); } }, ...Array.from({ length: 20 }, (_, i) => h('option', { value: i + 1, selected: c.level === i + 1 || null }, `Level ${i + 1}`)));
-    const edSeg = h('div', { class: 'seg cc-ed', title: '2014: the SRD 5.1 and its books (PHB 2014, Xanathar’s, Tasha’s…). 2024: the 2024 Player’s Handbook and the books since.' },
+    const edSeg = both ? h('div', { class: 'seg cc-ed', title: 'Their class’s rules. 2014: the SRD 5.1 and its books (PHB 2014, Xanathar’s, Tasha’s…). 2024: the 2024 Player’s Handbook and the books since. The species, background, feats and spells can be either edition’s.' },
       ...['2014', '2024'].map(k => h('button', { class: ed === k ? 'on' : null, onclick: () => {
         if (ed === k) return; ed = k; useEdition();
         // what this edition hasn't got goes
-        if (!races.includes(c.race)) c.race = '';
+        if (!races.some(r => r.name === c.race && r.ed === raceEd())) { c.race = ''; c.raceEd = ''; }
         if (!classes.includes(c.cls)) { c.cls = classes.includes('Fighter') ? 'Fighter' : classes[0] || ''; c.sub = ''; }
         if (c.sub && !subsOf(c.cls).some(([n]) => n === c.sub)) c.sub = '';
         if (c.feat && !feats.some(f => f.id === c.feat)) c.feat = '';
-        if (c.background && !bgs.some(b => b.name === c.background)) c.background = '';
+        if (c.background && !bgNow()) { c.background = ''; c.bgId = ''; }
         c.bonusEdited = false;
         for (const l of Object.keys(c.asi)) if (c.asi[l].type === 'feat' && !feats.some(f => f.id === c.asi[l].feat)) delete c.asi[l];
-        draw(); } }, k + ' rules')));
-    return [h('label', null, 'Rules'), edSeg,
+        draw(); } }, k + ' rules'))) : null;
+    return [h('label', null, both ? 'Their class’s rules' : 'Rules'), edSeg || h('p', { class: 'muted small', style: 'margin:2px 0 0' }, `The ${ed} rules (the campaign’s).`),
       h('div', { class: 'row', style: 'gap:12px;align-items:end;margin-top:12px' }, h('div', { style: 'flex:1' }, h('label', null, 'Name'), nm), h('div', null, h('label', null, 'Starting level'), lv)),
       c.level > 1 ? h('p', { class: 'muted small' }, `Starting at level ${c.level}: their class features up to ${c.level} go on the sheet, and you choose each Ability Score Improvement (or feat), and what their features ask for, on the Choices step.`) : null,
       h('label', null, 'Background'), bgs.length
         ? h('select', { style: 'width:100%', onchange: e => { pickBg(e.target.value); draw(); } }, h('option', { value: '' }, '(none)'),
-          ...bgs.map(b => h('option', { value: b.name, selected: b.name === c.background || null }, `${b.name}${b.feat ? ' · ' + b.feat : ''}${b.skills ? ' · ' + b.skills.map(k => SKILL_NAME[k] || k).join(', ') : ''}`)))
+          ...bgs.map(b => h('option', { value: b.id, selected: b === bgNow() || null }, `${b.name}${dupName(bgs, b) ? ` (${V.editionOf(b)})` : ''}${b.feat ? ' · ' + b.feat : ''}${b.skills ? ' · ' + b.skills.map(k => SKILL_NAME[k] || k).join(', ') : ''}`)))
         : h('input', { value: c.background, placeholder: 'Soldier, Sage, Acolyte…', style: 'width:100%', oninput: e => { c.background = e.target.value; } }),
-      bgs.some(b => b.name === c.background) ? h('p', { class: 'muted small' }, 'The background gives its two skills, its own feat (on top of your free level 0 feat) and +2/+1 to its ability scores; change the skills and bonuses on the later steps.') : null,
+      bgNow() ? h('p', { class: 'muted small' }, 'The background gives its two skills, its own feat (on top of your free level 0 feat) and +2/+1 to its ability scores; change the skills and bonuses on the later steps.') : null,
       sheets.length > 1 ? h('div', { class: 'row', style: 'gap:12px;margin-top:10px' },
         h('label', null, 'Sheet ', h('select', { onchange: e => { c.sheet = e.target.value; } }, ...sheets.map(([k, v]) => h('option', { value: k, selected: k === c.sheet || null }, v.name))))) : null,
       h('p', { class: 'muted small' }, 'Hit points: the most at 1st level (the whole hit die plus Constitution), then the average for each level after, or rolled (on the Abilities step).')];
@@ -225,14 +235,14 @@ V.openCreator = async function () {
       // what they choose (a Half-Elf's two +1s and two skills, a High Elf's cantrip) at the top
       const fs = raceFeats(), items = racePicks(), b = autoBonus();
       const plus = AB.filter(k => b[k]).map(k => `${sg(b[k])} ${AB_NAME[k]}`).join(', ');
-      traits.replaceChildren(...(c.race ? [h('h3', null, c.race),
+      traits.replaceChildren(...(c.race ? [h('h3', null, raceLabel({ name: c.race, ed: raceEd() })),
         plus ? h('p', { class: 'cc-hp' }, 'Ability scores: ', h('b', null, plus)) : null,
         items.length ? h('div', { class: 'cc-choices' }, h('h3', null, 'Choose'), V.picksBox({ items, get: pickGet, set: pickSet, ctx, onchange: () => { applyBonus(); show(); } })) : null,
         ...fs.map(f => h('details', { class: 'cc-feat' }, h('summary', null, h('b', null, f.name)), md(f.text)))] : [h('p', { class: 'muted' }, 'Pick one to see their traits.')]));
     };
-    const list = h('div', { class: 'cc-list' }, ...races.map(r => h('button', { class: 'cc-pick' + (r === c.race ? ' on' : ''), onclick: e => {
-      c.race = r; c.bonusEdited = false; applyBonus(); for (const b of list.children) b.classList.toggle('on', b === e.currentTarget); show();
-    } }, r)));
+    const list = h('div', { class: 'cc-list' }, ...races.map(r => h('button', { class: 'cc-pick' + (r.name === c.race && r.ed === raceEd() ? ' on' : ''), onclick: e => {
+      c.race = r.name; c.raceEd = r.ed; c.bonusEdited = false; applyBonus(); for (const b of list.children) b.classList.toggle('on', b === e.currentTarget); show();
+    } }, raceLabel(r))));
     show();
     return [h('div', { class: 'cc-split' }, list, traits)];
   }
@@ -289,9 +299,9 @@ V.openCreator = async function () {
       const sum = c.scores.reduce((a, b) => a + b, 0), extra = AB.reduce((a, k) => a + (+c.bonus[k] || 0), 0);
       return [h('p', null, 'Rolled: ', h('b', null, c.scores.slice().sort((a, b) => b - a).join(', ')), h('span', { class: 'muted small' }, `  (average ${(sum / 6).toFixed(1)})`)),
         h('table', { class: 'cc-abil' }, h('tr', null, h('th'), h('th', null, 'Score'), h('th', { title: 'From the background or species: usually +2 and +1, or +1 three times' }, 'Bonus'), h('th', null, 'Total'), h('th', null, 'Mod')), ...rows),
-        h('p', { class: 'muted small' }, `Pick which score goes where (two the same: they swap). The bonuses are ${(bgs.find(b => b.name === c.background) || {}).abilities ? 'the background’s' : 'the species’'} (${sg(extra)} in all)${c.bonusEdited ? ', changed by hand' : ''}. `,
+        h('p', { class: 'muted small' }, `Pick which score goes where (two the same: they swap). The bonuses are ${(bgNow() || {}).abilities ? 'the background’s' : 'the species’'} (${sg(extra)} in all)${c.bonusEdited ? ', changed by hand' : ''}. `,
           h('a', { href: '#', onclick: e => { e.preventDefault(); autoAssign(); redraw(); } }, `Arrange them for a ${c.cls}`), '.',
-          c.bonusEdited ? [' ', h('a', { href: '#', onclick: e => { e.preventDefault(); c.bonusEdited = false; applyBonus(); redraw(); } }, 'Bonuses back to the ' + ((bgs.find(b => b.name === c.background) || {}).abilities ? 'background’s' : 'species’')), '.'] : null),
+          c.bonusEdited ? [' ', h('a', { href: '#', onclick: e => { e.preventDefault(); c.bonusEdited = false; applyBonus(); redraw(); } }, 'Bonuses back to the ' + ((bgNow() || {}).abilities ? 'background’s' : 'species’')), '.'] : null),
         V.isGM() ? h('p', { class: 'muted small' }, h('a', { href: '#', onclick: e => { e.preventDefault(); c.scores = null; c.assign = {}; redraw(); } }, 'Roll again'), ' (you’re the GM)') : null,
         asiLevels(c.cls, c.level).length ? h('p', { class: 'muted small' }, `Totals here are before the Ability Score Improvements from levels ${asiLevels(c.cls, c.level).join(', ')} (the Choices step).`) : null,
         hpLine()];
@@ -330,7 +340,7 @@ V.openCreator = async function () {
       const shown = (origin.length && !c.allFeats ? origin : feats).slice().sort((a, b) => a.name.localeCompare(b.name));
       list.replaceChildren(...shown.map(f => h('button', { class: 'cc-pick' + (f.id === c.feat ? ' on' : ''), title: f.prereq ? 'Prerequisite: ' + f.prereq : '', onclick: e => {
         c.feat = f.id; for (const b of list.children) b.classList.toggle('on', b === e.currentTarget); show();
-      } }, f.name, f.prereq ? h('span', { class: 'muted small' }, ' *') : null)));
+      } }, f.name + (dupName(feats, f) ? ` (${V.editionOf(f)})` : ''), f.prereq ? h('span', { class: 'muted small' }, ' *') : null)));
     };
     fill(); show();
     return [origin.length ? h('label', { class: 'row', style: 'gap:6px;margin-bottom:6px' }, h('input', { type: 'checkbox', checked: c.allFeats || null, onchange: e => { c.allFeats = e.target.checked; fill(); } }),
@@ -342,7 +352,7 @@ V.openCreator = async function () {
     const ls = asiLevels(c.cls, c.level), items = classPicks();
     const cb = items.length ? h('div', { class: 'cc-choices' }, h('h3', null, 'Choices'), V.picksBox({ items, get: pickGet, set: pickSet, ctx })) : null;
     if (!ls.length) return [cb, h('p', { class: 'muted' }, `No improvements to choose: a ${c.cls}'s first Ability Score Improvement is at level ${V.asiLevels(c.cls, 20)[0]}.`)];
-    const general = V.asiFeats(all);
+    const general = V.asiFeats(pool);
     const out = h('div');
     const redraw = () => {
       const v = raised();
@@ -361,9 +371,9 @@ V.openCreator = async function () {
     if (!plan || !(plan.cantrips || plan.total)) return [h('p', { class: 'muted' }, plan ? `A ${c.cls} has no spells yet at level ${c.level}.` : `A ${c.cls} doesn’t cast spells.`)];
     const box = h('div', null, h('p', { class: 'muted small' }, 'Loading the spells…'));
     V.loadSpells().then(() => {
-      if (!c.spells) c.spells = V.autoSpells(c.cls, plan, ed);
+      if (!c.spells) c.spells = V.autoSpells(c.cls, plan, both ? 'both' : ed);
       box.replaceChildren(h('p', { class: 'muted small' }, `${plan.cantrips ? plan.cantrips + ' cantrips, and ' : ''}${plan.total} spells ${plan.prepares ? 'prepared' : 'known'} (up to level ${plan.top})${plan.book ? `; a wizard’s spellbook holds ${plan.book} to prepare from` : ''}. Some are picked to start with: change them as you like.`),
-        V.spellPicker({ cls: c.cls, plan, ed, picked: c.spells, onchange: list => { c.spells = list; } }));
+        V.spellPicker({ cls: c.cls, plan, ed: both ? 'both' : ed, picked: c.spells, onchange: list => { c.spells = list; } }));
     }).catch(e => box.replaceChildren(h('p', { class: 'muted' }, 'Couldn’t load the spells: ' + e.message)));
     return [box];
   }
@@ -371,7 +381,7 @@ V.openCreator = async function () {
   // everything that goes on the sheet: the features (their picks as cards of their own, or written on them), feats,
   // skills and Expertise, languages and tools, spells
   const sheetPlan = () => {
-    const R = result(), f = feats.find(x => x.id === c.feat), bg = bgs.find(b => b.name === c.background);
+    const R = result(), f = feats.find(x => x.id === c.feat), bg = bgNow();
     const bgf = bg && bg.feat ? (bgFeat(bg) ? { name: bg.feat, text: bgFeat(bg).text } : { name: bg.feat, text: `From the ${bg.name} background.` }) : null;
     const featCards = (f ? [f] : []).concat(bgf && (!f || f.name.toLowerCase() !== bgf.name.toLowerCase()) ? [bgf] : [])
       .concat(asiLevels(c.cls, c.level).map(l => c.asi[l]).filter(a => a && a.type === 'feat').map(a => feats.find(x => x.id === a.feat)).filter(Boolean), R.feats);
@@ -382,11 +392,11 @@ V.openCreator = async function () {
     return { features, featCards, skills, expertise: R.expertise, languages, tools, spells, profs: V.profsFor({ cls: c.cls, languages, tools }) };
   };
   function done() {
-    const P = sheetPlan(), bg = bgs.find(b => b.name === c.background), bf = bg && bg.feat ? bg.feat : '', f = feats.find(x => x.id === c.feat);
+    const P = sheetPlan(), bg = bgNow(), bf = bg && bg.feat ? bg.feat : '', f = feats.find(x => x.id === c.feat);
     const line = (label, v) => v ? h('p', null, h('span', { class: 'muted' }, label + ': '), v) : null;
     return [h('div', { class: 'cc-sum' },
       h('h3', null, c.name || 'Unnamed'),
-      h('p', null, [c.race, `${c.cls} ${c.level}`, c.sub && c.level >= subLevel() ? c.sub : '', c.background].filter(Boolean).join(' · ')),
+      h('p', null, [c.race ? raceLabel({ name: c.race, ed: raceEd() }) : '', `${c.cls} ${c.level}${both ? ` (${ed} rules)` : ''}`, c.sub && c.level >= subLevel() ? c.sub : '', c.background].filter(Boolean).join(' · ')),
       h('p', null, AB.map(k => `${k.toUpperCase()} ${final(k)} (${sg(mod(final(k)))})`).join(' · ')),
       h('p', null, `${hp()} hit points · d${die()} hit dice · saves ${(SAVES[c.cls] || []).map(k => k.toUpperCase()).join(', ')}`),
       line('Skills', P.skills.map(k => SKILL_NAME[k] + (P.expertise.includes(k) ? ' (Expertise)' : '')).join(', ') || 'none'),
@@ -407,7 +417,7 @@ V.openCreator = async function () {
     const abilitiesOut = {}; for (const k of AB) abilitiesOut[k] = final(k);
     try {
       const r = await V.send({ t: 'createChar5e', char: { name: c.name.trim(), sheet: c.sheet, level: c.level, cls: c.cls, sub: c.level >= subLevel() ? c.sub : '', race: c.race,
-        background: c.background.trim(), abilities: abilitiesOut, saves: SAVES[c.cls] || [], skills: P.skills, expertise: P.expertise, profs: P.profs, hp: hp(), features: P.features } });
+        background: c.background.trim(), edition: ed, abilities: abilitiesOut, saves: SAVES[c.cls] || [], skills: P.skills, expertise: P.expertise, profs: P.profs, hp: hp(), features: P.features } });
       close();
       V.toast(`${c.name.trim()} is ready`);
       // open their sheet once they're in the Journal (their spells first)

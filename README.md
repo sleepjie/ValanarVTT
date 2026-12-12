@@ -62,10 +62,13 @@ On a Mac or Linux, or to host it on a server, run it from the source (below).
 - Character sheets: the Roll20 D&D 5e Community and Legacy sheets (switch between them, the character comes along), and a
   2D6 system sheet. Sheet rolls, roll templates and sheet workers run as on Roll20.
 - Dice and chat with whispers, GM rolls and inline rolls; an initiative tracker.
-- **Spell cards** for the 319 SRD spells (bring in more from your own books, or write homebrew); drag onto a character to
+- **Both D&D 5e SRDs built in**: the SRD 5.1 (the 2014 rules) and the SRD 5.2 (the 2024 rules), each with its classes,
+  species, feats, spells, items and monsters. A campaign plays by one or the other, or both side by side.
+- **Spell cards** for every SRD spell (bring in more from your own books, or write homebrew); drag onto a character to
   add to their sheet.
-- **Item cards** for every SRD 5e item (weapons, armour, gear, magic items): click to show in chat, drag into inventories,
+- **Item cards** for every SRD item (weapons, armour, gear, magic items): click to show in chat, drag into inventories,
   drop on the map as loot; make your own cards.
+- **A Bestiary** of the SRDs' creatures (and your own): open a stat block, roll from it, drop it on the map.
 - Tokens made from portraits automatically, round and framed; frame the face and pick a frame in the built-in token stamp.
 - Speak as any character (the GM) or your own (players); the speaker's token shows beside their messages and rolls.
 - A token ring of quick tools (HP, conditions, light, initiative, looks), bare sprites with scaling and pixel-art mode.
@@ -139,7 +142,7 @@ Details in [docs/HOSTING.md](docs/HOSTING.md).
 ## Licence
 
 [GNU AGPL-3.0](LICENSE): use it, change it, host it for your group or for anyone, free. If you host a changed version
-for other people, share your changes under the same licence. Bundled libraries, the Roll20 sheets and the SRD 5.1 item
-text keep their own licences: see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+for other people, share your changes under the same licence. Bundled libraries, the Roll20 sheets and the SRD 5.1 and
+SRD 5.2 text keep their own licences: see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
 Not affiliated with Wizards of the Coast, Roll20 or Foundry Gaming. Dungeons & Dragons is a trademark of Wizards of the Coast.

@@ -148,7 +148,8 @@ on('tokens', renderSpeakAs); on('scene', renderSpeakAs); on('meta', renderSpeakA
 let gmRoll = false;
 function renderDice() {
   const bar = $('#dicebar'), mode = (state.camp && state.camp.mode) || '5e';
-  bar.replaceChildren(...Dice.PRESETS[mode].map(p => h('button', { title: p.title || p.f, onclick: () => quickRoll(p) }, p.label)));
+  const sys = V.system(), dice = sys.dice && sys.dice.length ? sys.dice : (Dice.PRESETS[mode] || Dice.PRESETS['5e']);   // (the game's own buttons)
+  bar.replaceChildren(...dice.map(p => h('button', { title: p.title || p.f, onclick: () => quickRoll(p) }, p.label)));
   if (V.isGM()) bar.append(h('button', { class: 'gmtog' + (gmRoll ? ' on' : ''), title: 'GM only: rolls from these buttons are shown only to you', onclick: e => { gmRoll = !gmRoll; e.currentTarget.classList.toggle('on', gmRoll); } }, 'GM'));
   // a line across the chat (a new block of rolls, the start of a session), with a name if you like
   bar.append(h('button', { class: 'divbtn', title: 'A line across the chat: split rolls into blocks, or mark the start of a session', onclick: e => dividerPop(e.currentTarget) }, '—§—'));
@@ -210,7 +211,7 @@ function renderInit() {
     h('div', { class: 'initlist' }, rows),
     V.isGuest() ? null : h('h3', null, gm ? 'Selected tokens' : 'Your token'),
     V.isGuest() ? null : h('div', { class: 'row' },
-      h('button', { class: 'btn', disabled: !sel.length, title: `Roll ${Dice.INIT_DIE[(state.camp && state.camp.mode) || '5e']} for each selected token`, onclick: () => V.send({ t: 'initRoll', scene: state.scene.id, tokens: sel.map(t => t.id), mod: +($('#initMod') || {}).value || 0 }).catch(e => V.toast(e.message, true)) }, sel.length > 1 ? `Roll for ${sel.length} tokens` : 'Roll initiative'),
+      h('button', { class: 'btn', disabled: !sel.length, title: `Roll ${V.system().initiative || '1d20'} for each selected token`, onclick: () => V.send({ t: 'initRoll', scene: state.scene.id, tokens: sel.map(t => t.id), mod: +($('#initMod') || {}).value || 0 }).catch(e => V.toast(e.message, true)) }, sel.length > 1 ? `Roll for ${sel.length} tokens` : 'Roll initiative'),
       h('label', { class: 'inline', title: 'Bonus added to the roll' }, '+', h('input', { id: 'initMod', type: 'number', value: 0, style: 'width:56px' })),
       gm ? h('button', { class: 'btn', disabled: !sel.length, title: 'Add without rolling', onclick: () => setInit(n => {
         for (const t of sel) if (!n.entries.some(x => x.tokenId === t.id)) n.entries.push({ name: t.name, value: 0, tokenId: t.id, scene: state.scene.id, hidden: t.layer === 'gm' });
@@ -344,10 +345,10 @@ function renderScenes() {
       h('span', null, 'Name'),
       h('input', { value: c.name, onchange: e => V.op({ t: 'campaign.update', patch: { name: e.target.value } }) }),
       h('span', { title: 'Picks the dice buttons, the initiative roll and the character sheet' }, 'Rules'),
-      h('div', { class: 'seg', title: 'Picks the dice buttons, the initiative roll and the character sheet' }, ...[['5e', 'D&D 5e'], ['2d6', '2D6']].map(([k, l]) => h('button', { class: c.mode === k ? 'on' : null, onclick: () => V.op({ t: 'campaign.update', patch: { mode: k } }) }, l))),
-      c.mode !== '2d6' ? h('span', { title: 'Which rules the Quick NPC and character creator use, and the Features and Spells lists show' }, 'Edition') : null,
-      c.mode !== '2d6' ? h('div', { class: 'seg', title: '2014: the SRD 5.1 and its books (PHB 2014, Xanathar’s, Tasha’s…). 2024: the 2024 Player’s Handbook and the books since. Homebrew fits both.' },
-        ...[['2014', '2014 rules'], ['2024', '2024 rules']].map(([k, l]) => h('button', { class: (V.edition ? V.edition() : '2014') === k ? 'on' : null, onclick: () => V.op({ t: 'campaign.update', patch: { edition: k } }) }, l))) : null),
+      h('div', { class: 'seg', title: 'Picks the dice buttons, the initiative roll and the character sheet' }, ...Object.values(V.systems()).map(x => h('button', { class: c.mode === x.id ? 'on' : null, title: [x.about, x.licence].filter(Boolean).join('\n'), onclick: () => V.op({ t: 'campaign.update', patch: { mode: x.id } }) }, x.id === '5e' ? 'D&D 5e' : x.name))),
+      (V.system().editions || []).length ? h('span', { title: 'Which rules the Quick NPC and character creator use, and the Features and Spells lists show' }, 'Edition') : null,
+      (V.system().editions || []).length ? h('div', { class: 'seg', title: '2014: the SRD 5.1 and its books (PHB 2014, Xanathar’s, Tasha’s…). 2024: the 2024 Player’s Handbook and the books since. Homebrew fits both.' },
+        ...[['2014', '2014 only'], ['2024', '2024 only'], ['both', 'Both']].map(([k, l]) => h('button', { class: (V.editionMode ? V.editionMode() : '2014') === k ? 'on' : null, title: k === 'both' ? 'Every list holds the 2014 and 2024 cards side by side (marked with their year), and each player picks their character’s rules in the creator' : null, onclick: () => V.op({ t: 'campaign.update', patch: { edition: k } }) }, l))) : null),
     h('label', { class: 'inline', style: 'margin-top:10px', title: 'People who aren’t logged in can open this table and see what the players see. They can’t move, chat, roll or open private sheets.' },
       h('input', { type: 'checkbox', checked: c.watch !== false, onchange: e => V.op({ t: 'campaign.update', patch: { watch: e.target.checked } }) }), ' Visitors can watch this table')
   );

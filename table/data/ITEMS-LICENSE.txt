@@ -1,8 +1,13 @@
-items-srd.json, spells-srd.json, features-srd.json — the item, spell and feature cards of the table
+items-srd.json, spells-srd.json, features-srd.json, monsters-srd.json — the SRD 5.1 cards and creatures (the 2014 rules)
+items-srd52.json, spells-srd52.json, features-srd52.json, monsters-srd52.json — the SRD 5.2 cards and creatures (the 2024 rules)
 
 This work includes material taken from the System Reference Document 5.1 ("SRD 5.1") by Wizards of the Coast LLC,
 available at https://dnd.wizards.com/resources/systems-reference-document. The SRD 5.1 is licensed under the
 Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.
+
+This work includes material from the System Reference Document 5.2 ("SRD 5.2") by Wizards of the Coast LLC,
+available at https://www.dndbeyond.com/srd. The SRD 5.2 is licensed under the Creative Commons Attribution 4.0
+International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.
 
 The SRD text was taken from the 5e-bits/5e-database project (https://github.com/5e-bits/5e-database), whose code and
 data layout are under the MIT licence:
@@ -15,5 +20,19 @@ data layout are under the MIT licence:
   and this permission notice shall be included in all copies or substantial portions of the Software.
   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.
 
+The SRD 5.2 cards, and the creatures of both SRDs, were taken from the Open5e project (https://github.com/open5e/open5e-api)
+(and, for the SRD 5.2's backgrounds, a few class-feature levels and the creatures' gear, from 5e-database), whose code and data
+layout are under the MIT licence:
+
+  Copyright (c) 2018 Ean Moody
+  Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+  documentation files (the "Software"), to deal in the Software without restriction, including without limitation the
+  rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit
+  persons to whom the Software is furnished to do so, subject to the following conditions: The above copyright notice
+  and this permission notice shall be included in all copies or substantial portions of the Software.
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.
+Open5e's habitats for the SRD 5.1 creatures are its own, under the same licence.
+
 The short weapon-property notes, the card pictures and everything else on the cards are the table's own.
-Rebuild with tools/build_items.py, build_spells.py and build_features.py (then build_gameicons.py).
+Rebuild with tools/build_items.py, build_spells.py, build_features.py, build_srd52.py and build_monsters.py (then
+build_gameicons.py).

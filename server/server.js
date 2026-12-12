@@ -57,20 +57,45 @@ const ROOT = path.resolve(__dirname, '..');
 const DATA = process.env.VTT_DATA ? path.resolve(process.env.VTT_DATA) : path.join(ROOT, 'vtt-data');
 const CAMPAIGNS = path.join(DATA, 'campaigns');
 const MAX_UPLOAD = 80 * 1024 * 1024;
-// Character sheets on offer (table/sheets/registry.json): which attribute holds hit points, which game mode they suit.
-let SHEETS = {};
-try { SHEETS = JSON.parse(fs.readFileSync(path.join(ROOT, 'table', 'sheets', 'registry.json'), 'utf8')); } catch (e) { console.log('No sheet registry:', e.message); }
+// Game systems (table/systems/<id>/system.json, and a world's own in vtt-data/systems/<id>/): what each game is — its
+// dice, its initiative roll, its character sheets (which attribute holds hit points…), its editions and wizards. A
+// campaign's "mode" is a system's id. The tabletop asks the system; it doesn't know any game itself.
+const SYSTEMS = {};
+let SHEETS = {};   // every system's sheets: id → { name, mode (the system), hp, hpMax, … }
+function loadSystems(dir, own) {
+  let ds = []; try { ds = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return; }
+  for (const d of ds) {
+    if (!d.isDirectory() || !/^[a-z0-9_-]{1,30}$/.test(d.name) || (own && SYSTEMS[d.name] && !SYSTEMS[d.name].own)) continue;
+    let j; try { j = JSON.parse(fs.readFileSync(path.join(dir, d.name, 'system.json'), 'utf8')); } catch (e) { if (fs.existsSync(path.join(dir, d.name, 'system.json'))) console.log(`System ${d.name}: ${e.message}`); continue; }
+    const id = d.name;
+    SYSTEMS[id] = { id, name: String(j.name || id).slice(0, 80), short: String(j.short || id.toUpperCase()).slice(0, 12), about: String(j.about || '').slice(0, 400), licence: String(j.licence || '').slice(0, 300),
+      editions: (Array.isArray(j.editions) ? j.editions : []).filter(e => e && /^[\w-]{1,20}$/.test(e.id)).map(e => ({ id: e.id, name: String(e.name || e.id).slice(0, 40), about: String(e.about || '').slice(0, 200) })),
+      abilities: Array.isArray(j.abilities) ? j.abilities.slice(0, 12) : [], initiative: /^[\dd+\-\s]{1,20}$/i.test(j.initiative || '') ? j.initiative : '1d20',
+      dice: (Array.isArray(j.dice) ? j.dice : []).slice(0, 12).filter(x => x && x.f), data: j.data || {}, order: +j.order || 99, tools: Array.isArray(j.tools) ? j.tools : [], own: !!own };
+    for (const [sid, sh] of Object.entries(j.sheets || {})) if (/^[a-z0-9_]{1,30}$/.test(sid)) SHEETS[sid] = Object.assign({}, sh, { mode: id, name: String(sh.name || sid).slice(0, 80), hp: sh.hp || 'hp', hpMax: sh.hpMax || 'hp_max' }, own ? { own: true } : {});
+  }
+}
+loadSystems(path.join(ROOT, 'table', 'systems'));
+if (!Object.keys(SYSTEMS).length) console.log('No game systems found in table/systems');
 const BUILT_IN_SHEETS = new Set(Object.keys(SHEETS));
+const systemOf = c => SYSTEMS[c && c.mode] || SYSTEMS['5e'] || Object.values(SYSTEMS)[0] || { initiative: '1d20', dice: [] };
+// what a client needs of the systems (the campaign list, the dice bar, the action bar's saves…)
+const systemsOut = () => Object.fromEntries(Object.values(SYSTEMS).sort((a, b) => (a.order || 99) - (b.order || 99) || a.name.localeCompare(b.name)).map(x => [x.id, { id: x.id, name: x.name, short: x.short, about: x.about, licence: x.licence, editions: x.editions, abilities: x.abilities,
+  initiative: x.initiative, dice: x.dice, tools: x.tools, sheets: Object.keys(SHEETS).filter(k => SHEETS[k].mode === x.id) }]));
 // a world's own character sheets (a game system from a compendium pack): vtt-data/sheets/<id>/ with sheet.html and
 // sheet.json ({ name, mode, hp, hpMax }); served at /table/sheets/<id>/ like the table's own
 function reloadSheets() {
+  loadSystems(path.join(DATA, 'systems'), true);   // (a world's own games: a pack's System folder)
   const dir = path.join(DATA, 'sheets');
   let ds = []; try { ds = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return; }
   for (const d of ds) {
     if (!d.isDirectory() || !/^[a-z0-9_]{1,30}$/.test(d.name) || BUILT_IN_SHEETS.has(d.name) || !fs.existsSync(path.join(dir, d.name, 'sheet.html'))) continue;
     const j = readJSON(path.join(dir, d.name, 'sheet.json'), {}) || {};
-    SHEETS[d.name] = { name: str(j.name, 80) || d.name, mode: str(j.mode, 30) || d.name, hp: str(j.hp, 60) || 'hp', hpMax: str(j.hpMax, 60) || 'hp_max', credit: str(j.credit, 300) || undefined, own: true };
+    SHEETS[d.name] = Object.assign({}, SHEETS[d.name] && SHEETS[d.name].own ? SHEETS[d.name] : {}, { name: str(j.name, 80) || (SHEETS[d.name] || {}).name || d.name, mode: str(j.mode, 30) || (SHEETS[d.name] || {}).mode || d.name, hp: str(j.hp, 60) || 'hp', hpMax: str(j.hpMax, 60) || 'hp_max', credit: str(j.credit, 300) || undefined, own: true });
   }
+  // a sheet for a game with no system.json of its own: the game, all the same (its name; a d20 for initiative)
+  for (const sh of Object.values(SHEETS)) if (sh.own && sh.mode && !SYSTEMS[sh.mode])
+    SYSTEMS[sh.mode] = { id: sh.mode, name: sh.name, short: sh.mode.slice(0, 6).toUpperCase(), about: '', licence: sh.credit || '', editions: [], abilities: [], initiative: '1d20', dice: (SYSTEMS['5e'] || {}).dice || [], data: {}, tools: [], order: 99, own: true };
 }
 const UNDO_LIMIT = 200;
 const CHAT_KEPT = 1000;
@@ -214,7 +239,7 @@ function normaliseCampaign(c) {
   c.handouts = Array.isArray(c.handouts) ? c.handouts : [];
   c.items = Array.isArray(c.items) ? c.items : [];   // the GM's own item cards (homebrew), beside the SRD ones
   c.audio = normaliseAudio(c.audio, c.id);
-  c.mode = c.mode === '2d6' ? '2d6' : '5e';
+  c.mode = /^[a-z0-9_-]{1,30}$/.test(String(c.mode || '')) ? c.mode : '5e';   // (a game system's id: a world's own may load later)
   delete c.log; delete c.logNotes; delete c.macros;                            // (the old session log and roll buttons, retired)
   // the campaign's own date, time and weather (the calendar itself, its months and years, is the world's)
   if (!c.clock || typeof c.clock !== 'object') { const k = site.calendar(); c.clock = { t: k.t, weather: k.weather }; }
@@ -883,7 +908,7 @@ function cleanTreeNode(n) {
 }
 function cleanTree(p) {
   p = p && typeof p === 'object' ? p : {};
-  const t = { id: safeId(p.id, 'k'), name: str(p.name, 80) || 'Skill tree', desc: str(p.desc, 4000), system: ['5e', '2d6'].includes(p.system) ? p.system : '',
+  const t = { id: safeId(p.id, 'k'), name: str(p.name, 80) || 'Skill tree', desc: str(p.desc, 4000), system: SYSTEMS[p.system] ? p.system : '',
     cls: str(p.cls, 40), edition: ['2014', '2024'].includes(p.edition) ? p.edition : '', levels: Math.round(num(p.levels, 20, 1, 40)), cols: Math.round(num(p.cols, 5, 1, 40)),
     branches: (Array.isArray(p.branches) ? p.branches : []).slice(0, 40).map(b => ({ col: Math.round(num(b && b.col, 0, 0, 39)), name: str(b && b.name, 60) })).filter(b => b.name),
     groups: (Array.isArray(p.groups) ? p.groups : []).slice(0, 200).map(g => ({ id: safeId(g && g.id, 'g'), name: str(g && g.name, 80) || 'Choose',
@@ -1064,8 +1089,8 @@ class Room {
           }
           if (k === 'watch') c.watch = p.watch !== false;
           if (k === 'name') c.name = str(p.name, 80) || c.name;
-          if (k === 'mode') c.mode = p.mode === '2d6' ? '2d6' : '5e';
-          if (k === 'edition') { if (p.edition === '2014' || p.edition === '2024') c.edition = p.edition; else delete c.edition; }   // the 5e rules: 2014 or 2024 (unset: 2024 once its book is in)
+          if (k === 'mode') c.mode = SYSTEMS[p.mode] ? p.mode : (c.mode || '5e');   // (a game system's id)
+          if (k === 'edition') { if (['2014', '2024', 'both'].includes(p.edition)) c.edition = p.edition; else delete c.edition; }   // the 5e rules: 2014 or 2024 (unset: 2024 once its book is in)
           if (k === 'playerScene') c.playerScene = p.playerScene && c.scenes.some(s => s.id === p.playerScene) ? p.playerScene : null;
         }
         return { t: 'campaign.update', patch: prev };
@@ -2132,7 +2157,7 @@ class Room {
       scenes: gm ? c.scenes.map(s => ({ id: s.id, name: s.name, folder: s.folder || null, kind: s.kind || 'battle', thumb: s.thumb || (s.image && s.image.url) || null, hasThumb: !!s.thumb, atlas: s.atlas || null, place: s.place || null,
         atlasName: s.atlas ? ((site.getAtlas(s.atlas) || {}).name || 'A missing version') : undefined })) : [],
       characters: c.characters.filter(ch => this.canViewChar(user, ch)).map(ch => ({ id: ch.id, name: ch.name, sheet: ch.sheet, avatar: ch.avatar, token: ch.token || null,
-        owners: ch.owners, shared: ch.shared, folder: ch.folder || null, canEdit: this.canEditChar(user, ch), items: ch.items || [], summary: charSummary(ch),
+        owners: ch.owners, shared: ch.shared, edition: ch.edition || undefined, folder: ch.folder || null, canEdit: this.canEditChar(user, ch), items: ch.items || [], summary: charSummary(ch),
         coins: /^dnd5e/.test(ch.sheet || '') ? Object.fromEntries(['cp', 'sp', 'ep', 'gp', 'pp'].map(k => [k, Math.max(0, Math.floor(num(ch.attrs[k], 0, 0, 1e9)))])) : null,
         trees: ch.trees || null, levels: charLevels(ch) })),
       items: gm ? c.items : [],
@@ -2145,7 +2170,8 @@ class Room {
         for (const fid of [...keep]) for (let p = (c.charFolders.find(f => f.id === fid) || {}).parent, n = 0; p && n < 200; n++) { keep.add(p); p = (c.charFolders.find(f => f.id === p) || {}).parent; }
         return c.charFolders.filter(f => keep.has(f.id));
       })(),
-      sheets: Object.fromEntries(Object.entries(SHEETS).map(([k, v]) => [k, { name: v.name, mode: v.mode }])),
+      sheets: Object.fromEntries(Object.entries(SHEETS).map(([k, v]) => [k, { name: v.name, mode: v.mode, saves: v.saves }])),
+      systems: systemsOut(),
       audio: gm ? Object.assign({ tracks: c.audio.tracks, playlists: c.audio.playlists }, c.audio) : { fade: c.audio.fade, ch: c.audio.ch, tracks: c.audio.tracks.filter(t => CHANNELS.some(k => c.audio.ch[k].track === t.id)).map(t => ({ id: t.id, url: t.url, dur: t.dur })) } };
   }
   character(cid) { const ch = this.c.characters.find(x => x.id === cid); if (!ch) throw new Error('No such character'); return ch; }
@@ -2407,7 +2433,7 @@ function trackerRolls(room, ch, rolls, user) {
 function rollInitiative(room, user, sceneId, tokenIds, mod) {
   const s = room.scene(sceneId), c = room.c;
   const init = clone(c.init);
-  const die = Dice.INIT_DIE[c.mode] || '1d20';
+  const die = systemOf(c).initiative || '1d20';
   const results = [];
   for (const tid of (tokenIds || []).slice(0, 50)) {
     const t = s.tokens.find(x => x.id === tid);
@@ -2683,6 +2709,7 @@ function onMessage(conn, raw) {
         if (b.sub) attrs.subclass = str(b.sub, 80);
         const lower = Object.fromEntries(Object.entries(attrs).map(([k, v]) => [k.toLowerCase(), v]));
         const ch = { id: id('h'), name, sheet, owners: [user.id], shared: false, folder: null, created: now(), avatar: null, attrs: lower, recalc: Object.keys(lower) };
+        if (b.edition === '2014' || b.edition === '2024') ch.edition = b.edition;   // (whose rules they were made by, for levelling up)
         room.edit(user, { t: 'char.create', char: ch, restore: true });
         return reply({ id: ch.id });
       }
@@ -2911,6 +2938,7 @@ const loginAttempts = new Map();
 async function api(req, res, user, p) {
   const m = req.method;
   if (m !== 'GET' && !sameOrigin(req)) return sendJSON(res, 403, { error: 'Bad origin' });
+  if (p === '/api/systems') return sendJSON(res, 200, systemsOut());   // (the games this table runs: table/systems, and the world's own)
   if (p === '/api/me') return sendJSON(res, 200, { user: publicUser(user), guest: !user && !isPrivate(), local: isLocal(req), localNoLogin: config.localNoLogin });
   if (!user && p === '/api/campaigns' && m === 'GET' && !isPrivate())   // what a visitor may watch
     return sendJSON(res, 200, { campaigns: listCampaigns().filter(c => canSee(GUEST, c)).map(c => ({ id: c.id, name: c.name, mode: c.mode, scenes: c.scenes.length, players: c.members.length })) });
@@ -3016,7 +3044,7 @@ async function api(req, res, user, p) {
       const C = site.calendar().cal, mo = Math.round(num(b.month, 0, 0, C.months.length - 1));
       t = Cal.toT(C, Math.round(num(b.year, 1, -1e6, 1e6)), mo, Math.round(num(b.day, 1, 1, C.months[mo].days)), 9, 0);
     }
-    const room = createCampaign(b.name, b.mode === '2d6' ? '2d6' : '5e', t);
+    const room = createCampaign(b.name, SYSTEMS[b.mode] ? b.mode : '5e', t);
     return sendJSON(res, 200, { campaign: { id: room.c.id, name: room.c.name } });
   }
   if ((mm = /^\/api\/campaigns\/([a-z0-9]+)\/foundry$/i.exec(p)) && m === 'POST') {
@@ -3293,6 +3321,7 @@ const server = http.createServer(async (req, res) => {
     if (/^\/(vtt-data|server)(\/|$)/i.test(p) || /(^|\/)\./.test(p)) { res.writeHead(404); return res.end('Not found'); }
     if (p.includes('\\') || p.includes('\0')) { res.writeHead(400); return res.end(); }
     // a world's own character sheet (from a compendium pack)
+    if (p === '/table/sheets/registry.json') { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' }); return res.end(JSON.stringify(SHEETS)); }   // (from the systems)
     if ((mm = /^\/table\/sheets\/([a-z0-9_]{1,30})\/([\w.-]+)$/.exec(p)) && SHEETS[mm[1]] && SHEETS[mm[1]].own) return serveFile(req, res, path.join(DATA, 'sheets', mm[1], path.basename(mm[2])));
     // the world's own map and icons, when its folder has them (a world brought into the desktop app; worlds made there
     // can be given a map of their own): tiles/, maps/, icons/ and mapinfo.js in the data folder, before the site's

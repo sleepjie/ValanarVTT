@@ -1,0 +1,20 @@
+{
+  "id": "2d6",
+  "name": "2D6",
+  "order": 2,
+  "short": "2D6",
+  "about": "Valanar's own game: two six-sided dice against a target, a third die for advantage or disadvantage.",
+  "licence": "By NFN8 Studios",
+  "editions": [],
+  "abilities": [],
+  "initiative": "2d6",
+  "dice": [
+    { "label": "2d6", "f": "3d6", "preset": "three", "title": "The left two dice are your roll; the third shows advantage or disadvantage" },
+    { "label": "d6", "f": "1d6" }, { "label": "d66", "f": "1d6", "preset": "pair", "title": "Two d6s side by side" }
+  ],
+  "sheets": {
+    "2d6": { "name": "2D6", "hp": "hp", "hpMax": "hp_max", "level": "level", "features": { "section": "feats", "name": "name", "text": "effect" } }
+  },
+  "data": {},
+  "tools": ["npc", "trees"]
+}

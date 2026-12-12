@@ -95,6 +95,7 @@ void spellsCache;
 V.featurePicks = function (f, lv, ed) {
   if (!f || f.parent) return [];
   lv = lv || f.lv || f.level || 1;
+  ed = (V.editionOf && V.editionOf(f)) || (ed === 'both' || !ed ? (V.edition ? V.edition() : ed) : ed);   // (a feature's picks are its own edition's)
   const all = V.allFeatures ? V.allFeatures(ed) : [];
   if (V.isSubclassChoice(f, all) || /^(ability score improvements?|epic boon)$/i.test(f.name)) return [];
   const t = plain(f.text), name = f.name.replace(/^[^:]+:\s*/, ''), out = [];
@@ -120,6 +121,8 @@ V.featurePicks = function (f, lv, ed) {
     || (m = new RegExp(`\\bproficien\\w* in your choice of ${NUM} of the following skills:\\s*([^.]+)\\.`, 'i').exec(t))) {
     add({ key: 'skills', type: 'skill', label: doubled ? 'Skills (with Expertise)' : 'Skills', count: nWord(m[1]), effect: doubled ? 'skills+exp' : 'skills',
       options: splitList(m[2]).map(n => ({ name: n, skill: skillKey(n) })).filter(o => o.skill) });
+  } else if ((m = /\bproficiency in the ([A-Z][\w ]+(?:, [A-Z][\w ]+)*),? or ([A-Z][\w ]+?) skill\b/.exec(t))) {   // (the 2024 Elf's Keen Senses: Insight, Perception, or Survival)
+    add({ key: 'skills', type: 'skill', label: 'Skill', count: 1, effect: 'skills', options: splitList(m[1] + ', ' + m[2]).map(n => ({ name: n, skill: skillKey(n) })).filter(o => o.skill) });
   } else if ((m = new RegExp(`\\bproficien\\w* (?:in|with) ${NUM} (?:other |additional |more )?skills? of your choice(?: from the skill list available to (\\w+))?`, 'i').exec(t))) {
     const cls = m[2] && Object.keys(CLASS_SKILLS).find(c => m[2].toLowerCase().startsWith(c.toLowerCase()));
     add({ key: 'skills', type: 'skill', label: 'Skills', count: nWord(m[1]), effect: 'skills', options: (cls ? CLASS_SKILLS[cls][1].split(' ') : ALL_SKILLS).map(k => ({ name: SKILL_NAME[k], skill: k })) });

@@ -51,6 +51,9 @@ function versOf(name, extra) {
 }
 // in two hands: the 1H dice swapped for the 2H ("1d8+1" → "1d10+1")
 const twoHanded = (one, dice) => String(one || '').replace(/^\s*\d+d\d+/, dice) || dice;
+// a character's sheet as its game system describes it, and its saving throw buttons (if it has them)
+const sheetReg = ch => (state.camp && state.camp.sheets || {})[ch && ch.sheet] || null;
+const savesOf = ch => { const r = sheetReg(ch); return r && r.saves && r.saves.button ? r.saves : null; };
 function attacksOf(ch, a) {
   const out = [];
   if (ch.sheet === 'dnd5e') {      // the community sheet: six melee and six ranged slots
@@ -342,7 +345,7 @@ function draw(B) {
   bag.addEventListener('mouseenter', () => showBag(bag, ch));
   bag.addEventListener('mouseleave', () => hideBag(false));
   const init = btn('init', 'dice-twenty-faces-twenty', 'Initiative', 'Roll initiative (into the turn order)', () => rollInit(ch, tok));
-  const saves = is5e ? btn('tray saves' + (B.tray && B.tray.kind === 'saves' ? ' on' : ''), 'checked-shield', 'Saves', 'Saving throws: pick the ability', () => openTray(B, 'saves')) : null;
+  const saves = savesOf(ch) ? btn('tray saves' + (B.tray && B.tray.kind === 'saves' ? ' on' : ''), 'checked-shield', 'Saves', 'Saving throws: pick the ability', () => openTray(B, 'saves')) : null;
   parts.push(h('div', { class: 'hbgrp' }, init, saves, bag), grip);
   bar.replaceChildren(...parts);
   // the keys, as in an MMO: 1 to 9 for the slots from the left (0 still fits the map to the screen); the bar along the bottom only
@@ -439,11 +442,13 @@ function fillTray(B) {
     }
     tray.el.replaceChildren(head('Features', 'Click to show in the chat · right-click to read'), h('div', { class: 'hbcards' }, ...cards));
   } else if (tray.kind === 'saves') {
-    // the sheet's own saving throw buttons (its proficiency and bonuses), NPC or not
-    const npc = +a.is_npc, legacy = /legacy/.test(ch.sheet || '');
-    const AB = [['Strength', 'str'], ['Dexterity', 'dex'], ['Constitution', 'con'], ['Intelligence', 'int'], ['Wisdom', 'wis'], ['Charisma', 'cha']];
-    const ref = ([L, s3]) => legacy ? (npc ? `npc_${s3}_save` : `${L.toLowerCase()}_save`) : (npc ? `NPC_${L}_Save` : `${L}_Save`);
-    const bonus = ([L, s3]) => { const v = npc ? (a[`npc_${s3}_save`] ?? a[`npc_${s3}_save_base`]) : (a[`${L.toLowerCase()}_save_bonus`] ?? a[`${L.toLowerCase()}_save`]); return v != null && String(v).trim() !== '' && isFinite(+v) ? (+v >= 0 ? '+' : '') + (+v) : ''; };
+    // the sheet's own saving throw buttons (its proficiency and bonuses), NPC or not: their names are the sheet's,
+    // from its game system (system.json: "saves", with {Ability} "Strength", {ability} "strength", {abl} "str")
+    const S = savesOf(ch) || {}, npc = +a[S.npc || 'is_npc'];
+    const AB = (V.system((sheetReg(ch) || {}).mode).abilities || []).map(([k, n]) => [n, k]);
+    const fill = (t, [L, s3]) => String(t || '').replace(/\{Ability\}/g, L).replace(/\{ability\}/g, L.toLowerCase()).replace(/\{abl\}/g, s3);
+    const ref = x => fill(npc ? S.npcButton || S.button : S.button, x);
+    const bonus = x => { const k = fill(npc ? S.npcBonus : S.bonus, x), v = a[k.toLowerCase()] ?? a[k] ?? a[ref(x).toLowerCase()]; return v != null && String(v).trim() !== '' && isFinite(+v) ? (+v >= 0 ? '+' : '') + (+v) : ''; };
     tray.el.replaceChildren(head('Saving throws', 'Click to roll from the sheet'),
       h('div', { class: 'hbsaves' }, ...AB.map(x => h('button', { class: 'btn', onclick: () => { V.runSheetButton(ch.id, ref(x)); closeTray(B); } }, h('b', null, x[1].toUpperCase()), ' ', x[0], bonus(x) ? h('span', { class: 'muted' }, ' ' + bonus(x)) : null))));
   } else {

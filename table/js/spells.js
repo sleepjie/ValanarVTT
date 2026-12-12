@@ -1,5 +1,5 @@
 /* Spells: every spell as a card, in the Spells tab.
- *  - the compendium: the SRD 5.1 spells (data/spells-srd.json) plus whatever the GM has brought in (other books,
+ *  - the compendium: the SRD 5.1 spells (data/spells-srd.json) and the SRD 5.2's (data/spells-srd52.json), plus whatever the GM has brought in (other books,
  *    homebrew), kept by the server (/api/compendium/spells). A spell brought in replaces the SRD one of the same name.
  *  - V.spellCardEl(spell), V.showSpellCard(spell): a card, and a card up close with what you can do with it
  *  - the tab: folders by level, search, a class filter; drag a spell onto a character (Journal, sheet, token)
@@ -13,20 +13,25 @@ const DRAG = 'text/x-vtt-spell';
 V.spellDragType = DRAG;
 
 // ───────── the compendium ─────────
-let srd = null, extra = [], loadP = null;
+let srd = null, srd52 = null, extra = [], loadP = null;
 V.loadSpells = (force) => (!force && loadP) || (loadP = Promise.all([
   srd ? Promise.resolve(srd) : fetch('/table/data/spells-srd.json').then(r => r.json()),
+  srd52 ? Promise.resolve(srd52) : fetch('/table/data/spells-srd52.json').then(r => r.ok ? r.json() : null).catch(() => null),
   fetch('/api/compendium/spells', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : { spells: [] }).catch(() => ({ spells: [] }))
-]).then(([s, x]) => { srd = s; extra = x.spells || []; V.emit('spellsLoaded'); }).catch(e => { loadP = null; throw e; }));
-// the spells of an edition (the campaign's, V.edition, when none is given): a book's spell takes the place of the
-// SRD's of the same name; under the 2024 rules the SRD 5.1's own only when no 2024 book's spells have been brought in
+]).then(([s, s52, x]) => { srd = s; srd52 = s52; extra = x.spells || []; V.emit('spellsLoaded'); }).catch(e => { loadP = null; throw e; }));
+// the spells of an edition (the campaign's, V.edition, when none is given): the SRD 5.1's for the 2014 rules, the
+// SRD 5.2's for the 2024 rules, both for 'both' (and 'all'); a book's spell takes the place of the SRD's of the same
+// name and rules. (No SRD 5.2 here: the SRD 5.1's under the 2024 rules too, unless a 2024 book's spells are in.)
 function allSpells(ed) {
-  ed = ed || (V.edition ? V.edition() : '');
+  ed = ed || (V.listEdition ? V.listEdition() : '');
   const fits = x => ed === 'all' || !V.fitsEdition || V.fitsEdition(x, ed), mine = extra.filter(fits);   // ('all': every book's, as before)
-  const brought = new Set(mine.map(s => s.name.toLowerCase()));
-  const srdToo = ed !== '2024' || !mine.some(x => V.editionOf(x) === '2024');
-  return mine.concat(srd && srdToo ? srd.spells.filter(s => !brought.has(s.name.toLowerCase())) : [])
-    .sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
+  const edOf = x => (V.editionOf && V.editionOf(x)) || '';
+  const brought = new Set(mine.map(s => s.name.toLowerCase() + '|' + edOf(s)));
+  const srdList = [];
+  if (srd && (ed !== '2024' || (!srd52 && !mine.some(x => edOf(x) === '2024')))) srdList.push(...srd.spells);
+  if (srd52 && ed !== '2014') srdList.push(...srd52.spells);
+  const left = srdList.filter(s => !brought.has(s.name.toLowerCase() + '|' + edOf(s)) && !brought.has(s.name.toLowerCase() + '|'));   // (homebrew of the same name: either)
+  return mine.concat(left).sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
 }
 V.allSpells = allSpells;
 
@@ -103,7 +108,7 @@ V.showSpellCard = function (sp) {
       try { await api('/api/compendium/spells?id=' + encodeURIComponent(sp.id), { method: 'DELETE' }); closeView(); await V.loadSpells(true); } catch (e) { V.toast(e.message, true); }
     } }, 'Remove'));
   }
-  const credit = V.sourceName ? V.sourceName(sp) : String(sp.id || '').startsWith('srd:') ? 'SRD 5.1 · CC-BY-4.0 · Wizards of the Coast' : sp.source || 'Homebrew';
+  const credit = V.sourceName ? V.sourceName(sp) : /^srd52:/.test(String(sp.id || '')) ? 'SRD 5.2 · CC-BY-4.0 · Wizards of the Coast' : String(sp.id || '').startsWith('srd:') ? 'SRD 5.1 · CC-BY-4.0 · Wizards of the Coast' : sp.source || 'Homebrew';
   view = h('div', { class: 'cardview', onclick: e => { if (e.target === view) closeView(); } },
     h('div', { class: 'cvwrap' }, card, h('div', { class: 'cvacts' }, ...acts), h('div', { class: 'cvcredit' }, credit)),
     h('button', { class: 'cvx', title: 'Close (Esc)', onclick: closeView }, '×'));
@@ -135,7 +140,7 @@ function spellRow(sp) {
   return h('div', { class: `irow srow s-${sp.school}`, draggable: 'true', title: 'Click for the card · drag onto a character to learn it',
       onclick: () => V.showSpellCard(sp), ondragstart: e => setDrag(e, sp) },
     h('span', { class: 'iic' }, V.itemPic(sp)),
-    h('span', { class: 'inm' }, h('b', null, sp.name), h('span', null, [V.spellTypeLine(sp), sp.source && sp.source !== 'SRD' ? sp.source : ''].filter(Boolean).join(' · '))),
+    h('span', { class: 'inm' }, h('b', null, sp.name + (V.edTag ? V.edTag(sp) : '')), h('span', null, [V.spellTypeLine(sp), sp.source && sp.source !== 'SRD' ? sp.source : ''].filter(Boolean).join(' · '))),
     h('span', { class: 'stags' }, sp.concentration ? h('i', { title: 'Concentration' }, 'C') : null, sp.ritual ? h('i', { title: 'Ritual' }, 'R') : null));
 }
 function renderSpells() {
@@ -170,9 +175,9 @@ function renderSpells() {
   box.replaceChildren(side,
     h('div', { class: 'ihead' }, search, gm ? V.ib('import', null, { class: 'btn sm', title: 'Bring in spells, items and features from other books (5etools files)', onclick: importDialog }) : null,
       gm ? h('button', { class: 'btn sm primary', onclick: () => editSpell({}) }, 'New') : null),
-    h('div', { class: 'row', style: 'margin:6px 0' }, cls, h('span', { class: 'muted small' }, sources.length ? 'SRD + ' + sources.join(', ') : 'SRD 5.1')),
+    h('div', { class: 'row', style: 'margin:6px 0' }, cls, V.edSwitch ? V.edSwitch() : null, h('span', { class: 'muted small' }, sources.length ? 'SRD + ' + sources.join(', ') : 'SRD 5.1')),
     list,
-    h('p', { class: 'muted small icredit', title: srd.credit }, 'SRD spells by Wizards of the Coast, CC-BY-4.0. Pictures from game-icons.net, CC BY 3.0.'));
+    h('p', { class: 'muted small icredit', title: srd.credit }, 'Spells from the SRD 5.1 and SRD 5.2 by Wizards of the Coast, CC-BY-4.0. Pictures from game-icons.net, CC BY 3.0.'));
 }
 on('spellsLoaded', () => { if ($('#tab-spells') && $('#tab-spells').classList.contains('on')) renderSpells(); });
 on('tab', name => { if (name === 'spells') renderSpells(); });
@@ -310,7 +315,8 @@ V.spellPlanFor = function (cls, lv, castMod) {
 // which classes a spell is on: its own list, else the SRD's card of the same name (books brought in may not say)
 V.spellClasses = function (sp) {
   if (sp && sp.classes && sp.classes.length) return sp.classes;
-  const twin = srd && srd.spells.find(x => x.name.toLowerCase() === String(sp && sp.name || '').toLowerCase());
+  const n = String(sp && sp.name || '').toLowerCase(), e = V.editionOf ? V.editionOf(sp) : '';
+  const twin = (e === '2024' && srd52 && srd52.spells.find(x => x.name.toLowerCase() === n)) || (srd && srd.spells.find(x => x.name.toLowerCase() === n)) || (srd52 && srd52.spells.find(x => x.name.toLowerCase() === n));
   return twin ? twin.classes || [] : [];
 };
 // spells a caster would reach for: those first, then the rest of the class's list at random

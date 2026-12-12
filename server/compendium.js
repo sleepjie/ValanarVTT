@@ -477,7 +477,10 @@ module.exports = function compendium(S) {
       // GM: a creature's picture, set or cleared (the Bestiary's art slot)
       if (p === '/api/compendium/monsters/art' && m === 'POST') {
         if (!gm) return deny(), true;
-        const j = await bodyJSON(req), mon = monsters.find(x => x.id === j.id);
+        const j = await bodyJSON(req);
+        let mon = monsters.find(x => x.id === j.id);
+        // one of the SRDs' own creatures (the table's data, not kept here): kept here from now on, with its picture
+        if (!mon && j.monster && /^srd(52)?m:/.test(String(j.id || ''))) { const x = ownMonster(j.monster); if (x && x.id === j.id) { monsters.push(x); mon = x; } }
         if (!mon) throw new Error('No such creature');
         for (const k of ['img', 'imgPage', 'imgCredit', 'imgLicense']) delete mon[k];
         if (j.img) {

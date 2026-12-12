@@ -1,0 +1,489 @@
+{
+ "id": "k6pemgfoz",
+ "name": "Ranger (2024)",
+ "desc": "The Ranger class from the SRD 5.2 (the 2024 rules; CC-BY-4.0, Wizards of the Coast), with its SRD subclass. Make your own from the classes you've brought in: Skill trees › Make from a class.",
+ "system": "5e",
+ "cls": "Ranger",
+ "edition": "2024",
+ "levels": 20,
+ "cols": 6,
+ "branches": [
+  {
+   "col": 0,
+   "name": "Ranger"
+  },
+  {
+   "col": 3,
+   "name": "Hunter"
+  }
+ ],
+ "groups": [
+  {
+   "id": "g0fp16hkm",
+   "name": "Ranger Subclass",
+   "pick": 1,
+   "at": []
+  }
+ ],
+ "nodes": [
+  {
+   "id": "n6vlvlc5r",
+   "name": "Favored Enemy",
+   "text": "You always have the *Hunter's Mark* spell prepared. You can cast it twice without expending a spell slot, and you regain all expended uses of this ability when you finish a Long Rest.\n\nThe number of times you can cast the spell without a spell slot increases when you reach certain Ranger levels, as shown in the Favored Enemy column of the Ranger Features table.",
+   "icon": "target-arrows",
+   "x": 0,
+   "level": 1,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Ranger",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "nmqp0xtqs",
+   "name": "Spellcasting",
+   "text": "You have learned to channel the magical essence of nature to cast spells. See \"Spells\" for the rules on spellcasting. The information below details how you use those rules with Ranger spells, which appear in the Ranger spell list later in the class's description.\n\n**Spell Slots.** The Ranger Features table shows how many spell slots you have to cast your level 1+ spells. You regain all expended slots when you finish a Long Rest.\n\n**Prepared Spells of Level 1+**. You prepare the list of level 1+ spells that are available for you to cast with this feature. To start, choose two level 1 Ranger spells. *Cure Wounds* and *Ensnaring Strike* are recommended.\n\nThe number of spells on your list increases as you gain Ranger levels, as shown in the Prepared Spells column of the Ranger Features table. Whenever that number increases, choose additional Ranger spells until the number of spells on your list matches the number in the Ranger Features table. The chosen spells must be of a level for which you have spell slots. For example, if you're a level 5 Ranger, your list of prepared spells can include six Ranger spells of level 1 or 2 in any combination.\n\nIf another Ranger feature gives you spells that you always have prepared, those spells don't count against the number of spells you can prepare with this feature, but those spells otherwise count as Ranger spells for you.\n\n**Changing Your Prepared Spells.** Whenever you finish a Long Rest, you can replace one spell on your list with another Ranger spell for which you have spell slots.\n\n**Spellcasting Ability.** Wisdom is your spellcasting ability for your Ranger spells.\n\n**Spellcasting Focus.** You can use a Druidic Focus as a Spellcasting Focus for your Ranger spells.",
+   "icon": "spell-book",
+   "x": 1,
+   "level": 1,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Ranger",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "ncts89j51",
+   "name": "Weapon Mastery",
+   "text": "Your training with weapons allows you to use the mastery properties of two kinds of weapons of your choice with which you have proficiency, such as Longbows and Shortswords.\n\nWhenever you finish a Long Rest, you can change the kinds of weapons you chose. For example, you could switch to using the mastery properties of Scimitars and Longswords.",
+   "icon": "bow-arrow",
+   "x": 2,
+   "level": 1,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Ranger",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "n1k0b64k5",
+   "name": "Deft Explorer",
+   "text": "Thanks to your travels, you gain the following benefits.\n\n**Expertise.** Choose one of your skill proficiencies with which you lack Expertise. You gain Expertise in that skill.\n\n**Languages.** You know two languages of your choice from the language tables in \"Character Creation.\"",
+   "icon": "bow-arrow",
+   "x": 0,
+   "level": 2,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Ranger",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "n8ujsbk9w",
+   "name": "Fighting Style",
+   "text": "You gain a Fighting Style feat of your choice (see \"Feats\"). Instead of choosing one of those feats, you can choose the option below.\n\n**Druidic Warrior.** You learn two Druid cantrips of your choice (see the Druid class's section for a list of Druid spells). *Guidance* and *Starry Wisp* are recommended. The chosen cantrips count as Ranger spells for you, and Wisdom is your spellcasting ability for them. Whenever you gain a Ranger level, you can replace one of these cantrips with another Druid cantrip.",
+   "icon": "sword-brandish",
+   "x": 1,
+   "level": 2,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Ranger",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "nous5ssi0",
+   "name": "Ranger Subclass",
+   "text": "You gain a Ranger subclass of your choice. The Hunter subclass is detailed after this class's description. A subclass is a specialization that grants you features at certain Ranger levels. For the rest of your career, you gain each of your subclass's features that are of your Ranger level or lower.",
+   "icon": "bow-arrow",
+   "x": 0,
+   "level": 3,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Ranger",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "nlq1zcvj4",
+   "name": "Ability Score Improvement",
+   "text": "You gain the Ability Score Improvement feat (see \"Feats\") or another feat of your choice for which you qualify. You gain this feature again at Ranger levels 8, 12, and 16.",
+   "icon": "muscle-up",
+   "x": 0,
+   "level": 4,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "note",
+   "card": {
+    "kind": "class",
+    "cls": "Ranger",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "n2wn97jkg",
+   "name": "Extra Attack",
+   "text": "You can attack twice instead of once whenever you take the Attack action on your turn.",
+   "icon": "crossed-swords",
+   "x": 0,
+   "level": 5,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Ranger",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "ni6fzjhpc",
+   "name": "Roving",
+   "text": "Your Speed increases by 10 feet while you aren't wearing Heavy armor. You also have a Climb Speed and a Swim Speed equal to your Speed.",
+   "icon": "bow-arrow",
+   "x": 0,
+   "level": 6,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Ranger",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "n5gr9j0m1",
+   "name": "Expertise",
+   "text": "Choose two of your skill proficiencies with which you lack Expertise. You gain Expertise in those skills.",
+   "icon": "star-swirl",
+   "x": 0,
+   "level": 9,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Ranger",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "nrydyr3pq",
+   "name": "Tireless",
+   "text": "Primal forces now help fuel you on your journeys, granting you the following benefits.\n\n**Temporary Hit Points.** As a Magic action, you can give yourself a number of Temporary Hit Points equal to 1d8 plus your Wisdom modifier (minimum of 1). You can use this action a number of times equal to your Wisdom modifier (minimum of once), and you regain all expended uses when you finish a Long Rest.\n\n**Decrease Exhaustion.** Whenever you finish a Short Rest, your Exhaustion level, if any, decreases by 1.",
+   "icon": "bow-arrow",
+   "x": 0,
+   "level": 10,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Ranger",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "ni3b57aft",
+   "name": "Relentless Hunter",
+   "text": "Taking damage can't break your Concentration on *Hunter's Mark*.",
+   "icon": "bow-arrow",
+   "x": 0,
+   "level": 13,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Ranger",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "na5dfnf85",
+   "name": "Nature's Veil",
+   "text": "You invoke spirits of nature to magically hide yourself. As a Bonus Action, you can give yourself the Invisible condition until the end of your next turn.\n\nYou can use this feature a number of times equal to your Wisdom modifier (minimum of once), and you regain all expended uses when you finish a Long Rest.",
+   "icon": "oak-leaf",
+   "x": 0,
+   "level": 14,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Ranger",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "nloqtjrat",
+   "name": "Precise Hunter",
+   "text": "You have Advantage on attack rolls against the creature currently marked by your *Hunter's Mark*.",
+   "icon": "bow-arrow",
+   "x": 0,
+   "level": 17,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Ranger",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "now1jxq4f",
+   "name": "Feral Senses",
+   "text": "Your connection to the forces of nature grants you Blindsight with a range of 30 feet.",
+   "icon": "paw",
+   "x": 0,
+   "level": 18,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Ranger",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "nnbihsgm1",
+   "name": "Epic Boon",
+   "text": "You gain an Epic Boon feat (see \"Feats\") or another feat of your choice for which you qualify. Boon of Dimensional Travel is recommended.",
+   "icon": "bow-arrow",
+   "x": 0,
+   "level": 19,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "note",
+   "card": {
+    "kind": "class",
+    "cls": "Ranger",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "nen6vakwb",
+   "name": "Foe Slayer",
+   "text": "The damage die of your *Hunter's Mark* is a d10 rather than a d6.",
+   "icon": "target-arrows",
+   "x": 0,
+   "level": 20,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Ranger",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "n5k31dap0",
+   "name": "Hunter",
+   "text": "The Hunter ranger: its features come at the levels below.\n\nYou can call on the forces of nature to reveal certain strengths and weaknesses of your prey. While a creature is marked by your *Hunter's Mark*, you know whether that creature has any Immunities, Resistances, or Vulnerabilities, and if the creature has any, you know what they are.",
+   "icon": "bow-arrow",
+   "x": 3,
+   "level": 3,
+   "needs": [
+    "nous5ssi0"
+   ],
+   "group": "g0fp16hkm",
+   "auto": false,
+   "kind": "subclass",
+   "card": {
+    "kind": "class",
+    "cls": "Ranger",
+    "sub": "Hunter"
+   }
+  },
+  {
+   "id": "nkv56vzru",
+   "name": "Hunter's Lore",
+   "text": "You can call on the forces of nature to reveal certain strengths and weaknesses of your prey. While a creature is marked by your *Hunter's Mark*, you know whether that creature has any Immunities, Resistances, or Vulnerabilities, and if the creature has any, you know what they are.",
+   "icon": "bow-arrow",
+   "x": 4,
+   "level": 3,
+   "needs": [
+    "n5k31dap0"
+   ],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Ranger",
+    "sub": "Hunter",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "nxcpwil4i",
+   "name": "Hunter's Prey",
+   "text": "You gain one of the following feature options of your choice. Whenever you finish a Short or Long Rest, you can replace the chosen option with the other one.\n\n**Colossus Slayer.** Your tenacity can wear down even the most resilient foes. When you hit a creature with a weapon, the weapon deals an extra 1d8 damage to the target if it's missing any of its Hit Points. You can deal this extra damage only once per turn.\n\n**Horde Breaker.** Once on each of your turns when you make an attack with a weapon, you can make another attack with the same weapon against a different creature that is within 5 feet of the original target, that is within the weapon's range, and that you haven't attacked this turn.",
+   "icon": "target-arrows",
+   "x": 5,
+   "level": 3,
+   "needs": [
+    "n5k31dap0"
+   ],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Ranger",
+    "sub": "Hunter",
+    "source": "SRD 5.2"
+   },
+   "options": [
+    {
+     "name": "Colossus Slayer",
+     "text": "Your tenacity can wear down even the most resilient foes. When you hit a creature with a weapon, the weapon deals an extra 1d8 damage to the target if it's missing any of its Hit Points. You can deal this extra damage only once per turn."
+    },
+    {
+     "name": "Horde Breaker",
+     "text": "Once on each of your turns when you make an attack with a weapon, you can make another attack with the same weapon against a different creature that is within 5 feet of the original target, that is within the weapon's range, and that you haven't attacked this turn."
+    }
+   ],
+   "pickAt": [
+    [
+     3,
+     1
+    ]
+   ],
+   "pick": 1
+  },
+  {
+   "id": "ny7addsvj",
+   "name": "Defensive Tactics",
+   "text": "You gain one of the following feature options of your choice. Whenever you finish a Short or Long Rest, you can replace the chosen option with the other one.\n\n**Escape the Horde.** Opportunity Attacks have Disadvantage against you.\n\n**Multiattack Defense.** When a creature hits you with an attack roll, that creature has Disadvantage on all other attack rolls against you this turn.",
+   "icon": "dodge",
+   "x": 3,
+   "level": 7,
+   "needs": [
+    "n5k31dap0"
+   ],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Ranger",
+    "sub": "Hunter",
+    "source": "SRD 5.2"
+   },
+   "options": [
+    {
+     "name": "Escape the Horde",
+     "text": "Opportunity Attacks have Disadvantage against you."
+    },
+    {
+     "name": "Multiattack Defense",
+     "text": "When a creature hits you with an attack roll, that creature has Disadvantage on all other attack rolls against you this turn."
+    }
+   ],
+   "pickAt": [
+    [
+     7,
+     1
+    ]
+   ],
+   "pick": 1
+  },
+  {
+   "id": "nz4npe8bm",
+   "name": "Superior Hunter's Prey",
+   "text": "Once per turn when you deal damage to a creature marked by your *Hunter's Mark*, you can also deal that spell's extra damage to a different creature that you can see within 30 feet of the first creature.",
+   "icon": "target-arrows",
+   "x": 3,
+   "level": 11,
+   "needs": [
+    "n5k31dap0"
+   ],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Ranger",
+    "sub": "Hunter",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "n4xpoyrtj",
+   "name": "Superior Hunter's Defense",
+   "text": "When you take damage, you can take a Reaction to give yourself Resistance to that damage and any other damage of the same type until the end of the current turn.",
+   "icon": "dodge",
+   "x": 3,
+   "level": 15,
+   "needs": [
+    "n5k31dap0"
+   ],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Ranger",
+    "sub": "Hunter",
+    "source": "SRD 5.2"
+   }
+  }
+ ]
+}

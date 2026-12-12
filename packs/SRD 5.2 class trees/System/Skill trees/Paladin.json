@@ -1,0 +1,455 @@
+{
+ "id": "kb54oskfr",
+ "name": "Paladin (2024)",
+ "desc": "The Paladin class from the SRD 5.2 (the 2024 rules; CC-BY-4.0, Wizards of the Coast), with its SRD subclass. Make your own from the classes you've brought in: Skill trees › Make from a class.",
+ "system": "5e",
+ "cls": "Paladin",
+ "edition": "2024",
+ "levels": 20,
+ "cols": 6,
+ "branches": [
+  {
+   "col": 0,
+   "name": "Paladin"
+  },
+  {
+   "col": 3,
+   "name": "Oath of Devotion"
+  }
+ ],
+ "groups": [
+  {
+   "id": "g5proyu8f",
+   "name": "Paladin Subclass",
+   "pick": 1,
+   "at": []
+  }
+ ],
+ "nodes": [
+  {
+   "id": "n7hx8j2w4",
+   "name": "Lay On Hands",
+   "text": "Your blessed touch can heal wounds. You have a pool of healing power that replenishes when you finish a Long Rest. With that pool, you can restore a total number of Hit Points equal to five times your Paladin level.\n\nAs a Bonus Action, you can touch a creature (which could be yourself) and draw power from the pool of healing to restore a number of Hit Points to that creature, up to the maximum amount remaining in the pool.\n\nYou can also expend 5 Hit Points from the pool of healing power to remove the Poisoned condition from the creature; those points don't also restore Hit Points to the creature.",
+   "icon": "healing",
+   "x": 0,
+   "level": 1,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Paladin",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "ntxrljwzv",
+   "name": "Spellcasting",
+   "text": "You have learned to cast spells through prayer and meditation. See \"Spells\" for the rules on spellcasting. The information below details how you use those rules with Paladin spells, which appear in the Paladin spell list later in the class's description.\n\n**Spell Slots.** The Paladin Features table shows how many spell slots you have to cast your level 1+ spells. You regain all expended slots when you finish a Long Rest.\n\n**Prepared Spells of Level 1+**. You prepare the list of level 1+ spells that are available for you to cast with this feature. To start, choose two level 1 Paladin spells. *Heroism* and *Searing Smite* are recommended.\n\nThe number of spells on your list increases as you gain Paladin levels, as shown in the Prepared Spells column of the Paladin Features table. Whenever that number increases, choose additional Paladin spells until the number of spells on your list matches the number in the Paladin Features table. The chosen spells must be of a level for which you have spell slots. For example, if you're a level 5 Paladin, your list of prepared spells can include six Paladin spells of level 1 or 2 in any combination.\n\nIf another Paladin feature gives you spells that you always have prepared, those spells don't count against the number of spells you can prepare with this feature, but those spells otherwise count as Paladin spells for you.\n\n**Changing Your Prepared Spells.** Whenever you finish a Long Rest, you can replace one spell on your list with another Paladin spell for which you have spell slots.\n\n**Spellcasting Ability.** Charisma is your spellcasting ability for your Paladin spells.\n\n**Spellcasting Focus.** You can use a Holy Symbol as a Spellcasting Focus for your Paladin spells.",
+   "icon": "spell-book",
+   "x": 1,
+   "level": 1,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Paladin",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "nr0pnxrf5",
+   "name": "Weapon Mastery",
+   "text": "Your training with weapons allows you to use the mastery properties of two kinds of weapons of your choice with which you have proficiency, such as Longswords and Javelins.\n\nWhenever you finish a Long Rest, you can change the kinds of weapons you chose. For example, you could switch to using the mastery properties of Halberds and Flails.",
+   "icon": "checked-shield",
+   "x": 2,
+   "level": 1,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Paladin",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "nnvbdpijn",
+   "name": "Fighting Style",
+   "text": "You gain a Fighting Style feat of your choice (see \"Feats\" for feats). Instead of choosing one of those feats, you can choose the option below.\n\n**Blessed Warrior.** You learn two Cleric cantrips of your choice (see the Cleric class's section for a list of Cleric spells). *Guidance* and *Sacred Flame* are recommended. The chosen cantrips count as Paladin spells for you, and Charisma is your spellcasting ability for them. Whenever you gain a Paladin level, you can replace one of these cantrips with another Cleric cantrip.",
+   "icon": "sword-brandish",
+   "x": 0,
+   "level": 2,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Paladin",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "n4zusf2e8",
+   "name": "Paladin's Smite",
+   "text": "You always have the *Divine Smite* spell prepared. In addition, you can cast it without expending a spell slot, but you must finish a Long Rest before you can cast it in this way again.",
+   "icon": "checked-shield",
+   "x": 1,
+   "level": 2,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Paladin",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "neakebrw1",
+   "name": "Channel Divinity",
+   "text": "You can channel divine energy directly from the Outer Planes, using it to fuel magical effects. You start with one such effect: Divine Sense, which is described below. Other Paladin features give additional Channel Divinity effect options. Each time you use this class's Channel Divinity, you choose which effect from this class to create.\n\nYou can use this class's Channel Divinity twice. You regain one of its expended uses when you finish a Short Rest, and you regain all expended uses when you finish a Long Rest. You gain an additional use when you reach Paladin level 11.\n\nIf a Channel Divinity effect requires a saving throw, the DC equals the spell save DC from this class's Spellcasting feature.\n\n**Divine Sense.** As a Bonus Action, you can open your awareness to detect Celestials, Fiends, and Undead. For the next 10 minutes or until you have the Incapacitated condition, you know the location of any creature of those types within 60 feet of yourself, and you know its creature type. Within the same radius, you also detect the presence of any place or object that has been consecrated or desecrated, as with the *Hallow* spell.",
+   "icon": "hand-of-god",
+   "x": 0,
+   "level": 3,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Paladin",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "nnw45olr9",
+   "name": "Paladin Subclass",
+   "text": "You gain a Paladin subclass of your choice. The Oath of Devotion subclass is detailed after this class's description. A subclass is a specialization that grants you features at certain Paladin levels. For the rest of your career, you gain each of your subclass's features that are of your Paladin level or lower.",
+   "icon": "checked-shield",
+   "x": 1,
+   "level": 3,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Paladin",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "n49wntegp",
+   "name": "Ability Score Improvement",
+   "text": "You gain the Ability Score Improvement feat (see \"Feats\") or another feat of your choice for which you qualify. You gain this feature again at Paladin levels 8, 12, and 16.",
+   "icon": "muscle-up",
+   "x": 0,
+   "level": 4,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "note",
+   "card": {
+    "kind": "class",
+    "cls": "Paladin",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "n3gfqdw2b",
+   "name": "Extra Attack",
+   "text": "You can attack twice instead of once whenever you take the Attack action on your turn.",
+   "icon": "crossed-swords",
+   "x": 0,
+   "level": 5,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Paladin",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "nomt3l87l",
+   "name": "Faithful Steed",
+   "text": "You can call on the aid of an otherworldly steed. You always have the *Find Steed* spell prepared.\n\nYou can also cast the spell once without expending a spell slot, and you regain the ability to do so when you finish a Long Rest.",
+   "icon": "checked-shield",
+   "x": 1,
+   "level": 5,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Paladin",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "n4pmvrbsp",
+   "name": "Aura of Protection",
+   "text": "You radiate a protective, unseeable aura in a 10-foot Emanation that originates from you. The aura is inactive while you have the Incapacitated condition.\n\nYou and your allies in the aura gain a bonus to saving throws equal to your Charisma modifier (minimum bonus of +1).\n\nIf another Paladin is present, a creature can benefit from only one Aura of Protection at a time; the creature chooses which aura while in them.",
+   "icon": "aura",
+   "x": 0,
+   "level": 6,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Paladin",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "n46th7ml2",
+   "name": "Abjure Foes",
+   "text": "As a Magic action, you can expend one use of this class's Channel Divinity to overwhelm foes with awe. As you present your Holy Symbol or weapon, you can target a number of creatures equal to your Charisma modifier (minimum of one creature) that you can see within 60 feet of yourself. Each target must succeed on a Wisdom saving throw or have the Frightened condition for 1 minute or until it takes any damage. While Frightened in this way, a target can do only one of the following on its turns: move, take an action, or take a Bonus Action.",
+   "icon": "checked-shield",
+   "x": 0,
+   "level": 9,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Paladin",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "nysjgeeqk",
+   "name": "Aura of Courage",
+   "text": "You and your allies have Immunity to the Frightened condition while in your Aura of Protection. If a Frightened ally enters the aura, that condition has no effect on that ally while there.",
+   "icon": "aura",
+   "x": 0,
+   "level": 10,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Paladin",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "n54clq2qa",
+   "name": "Radiant Strikes",
+   "text": "Your strikes now carry supernatural power. When you hit a target with an attack roll using a Melee weapon or an Unarmed Strike, the target takes an extra 1d8 Radiant damage.",
+   "icon": "checked-shield",
+   "x": 0,
+   "level": 11,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Paladin",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "napjw5p7l",
+   "name": "Restoring Touch",
+   "text": "When you use Lay On Hands on a creature, you can also remove one or more of the following conditions from the creature: Blinded, Charmed, Deafened, Frightened, Paralyzed, or Stunned. You must expend 5 Hit Points from the healing pool of Lay On Hands for each of these conditions you remove; those points don't also restore Hit Points to the creature.",
+   "icon": "checked-shield",
+   "x": 0,
+   "level": 14,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Paladin",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "nqdevpb1g",
+   "name": "Aura Expansion",
+   "text": "Your Aura of Protection is now a 30-foot Emanation.",
+   "icon": "checked-shield",
+   "x": 0,
+   "level": 18,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Paladin",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "nhhls0va5",
+   "name": "Epic Boon",
+   "text": "You gain an Epic Boon feat (see \"Feats\") or another feat of your choice for which you qualify. Boon of Truesight is recommended.",
+   "icon": "checked-shield",
+   "x": 0,
+   "level": 19,
+   "needs": [],
+   "group": "",
+   "auto": true,
+   "kind": "note",
+   "card": {
+    "kind": "class",
+    "cls": "Paladin",
+    "sub": "",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "n8kyym74j",
+   "name": "Oath of Devotion",
+   "text": "The Oath of Devotion: its features come at the levels below.\n\nThe magic of your oath ensures you always have certain spells ready; when you reach a Paladin level specified in the Oath of Devotion Spells table, you thereafter always have the listed spells prepared.",
+   "icon": "checked-shield",
+   "x": 3,
+   "level": 3,
+   "needs": [
+    "nnw45olr9"
+   ],
+   "group": "g5proyu8f",
+   "auto": false,
+   "kind": "subclass",
+   "card": {
+    "kind": "class",
+    "cls": "Paladin",
+    "sub": "Oath of Devotion"
+   }
+  },
+  {
+   "id": "n4uu1pqdj",
+   "name": "Oath of Devotion Spells",
+   "text": "The magic of your oath ensures you always have certain spells ready; when you reach a Paladin level specified in the Oath of Devotion Spells table, you thereafter always have the listed spells prepared.\n\nTable: Oath of Devotion Spells\n\n|Paladin Level|Spells|\n|---|---|\n|3|Protection from Evil and Good, Shield of Faith|\n|5|Aid, Zone of Truth|\n|9|Beacon of Hope, Dispel Magic|\n|13|Freedom of Movement, Guardian of Faith|\n|17|Commune, Flame Strike|",
+   "icon": "checked-shield",
+   "x": 4,
+   "level": 3,
+   "needs": [
+    "n8kyym74j"
+   ],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Paladin",
+    "sub": "Oath of Devotion",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "nrl0cftt5",
+   "name": "Sacred Weapon",
+   "text": "When you take the Attack action, you can expend one use of your Channel Divinity to imbue one Melee weapon that you are holding with positive energy. For 10 minutes or until you use this feature again, you add your Charisma modifier to attack rolls you make with that weapon (minimum bonus of +1), and each time you hit with it, you cause it to deal its normal damage type or Radiant damage.\n\nThe weapon also emits Bright Light in a 20-foot radius and Dim Light 20 feet beyond that.\n\nYou can end this effect early (no action required). This effect also ends if you aren't carrying the weapon.",
+   "icon": "sun",
+   "x": 5,
+   "level": 3,
+   "needs": [
+    "n8kyym74j"
+   ],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Paladin",
+    "sub": "Oath of Devotion",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "ne3j0cq4k",
+   "name": "Aura of Devotion",
+   "text": "You and your allies have Immunity to the Charmed condition while in your Aura of Protection. If a Charmed ally enters the aura, that condition has no effect on that ally while there.",
+   "icon": "aura",
+   "x": 3,
+   "level": 7,
+   "needs": [
+    "n8kyym74j"
+   ],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Paladin",
+    "sub": "Oath of Devotion",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "n9ad2n01i",
+   "name": "Smite of Protection",
+   "text": "Your magical smite now radiates protective energy. Whenever you cast *Divine Smite*, you and your allies have Half Cover while in your Aura of Protection. The aura has this benefit until the start of your next turn.",
+   "icon": "checked-shield",
+   "x": 3,
+   "level": 15,
+   "needs": [
+    "n8kyym74j"
+   ],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Paladin",
+    "sub": "Oath of Devotion",
+    "source": "SRD 5.2"
+   }
+  },
+  {
+   "id": "nzihgissz",
+   "name": "Holy Nimbus",
+   "text": "As a Bonus Action, you can imbue your Aura of Protection with holy power, granting the benefits below for 10 minutes or until you end them (no action required). Once you use this feature, you can't use it again until you finish a Long Rest. You can also restore your use of it by expending a level 5 spell slot (no action required).\n\n**Holy Ward.** You have Advantage on any saving throw you are forced to make by a Fiend or an Undead.\n\n**Radiant Damage.** Whenever an enemy starts its turn in the aura, that creature takes Radiant damage equal to your Charisma modifier plus your Proficiency Bonus.\n\n**Sunlight.** The aura is filled with Bright Light that is sunlight.",
+   "icon": "aura",
+   "x": 3,
+   "level": 20,
+   "needs": [
+    "n8kyym74j"
+   ],
+   "group": "",
+   "auto": true,
+   "kind": "feature",
+   "card": {
+    "kind": "class",
+    "cls": "Paladin",
+    "sub": "Oath of Devotion",
+    "source": "SRD 5.2"
+   }
+  }
+ ]
+}

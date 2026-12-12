@@ -21,13 +21,17 @@ for f in sorted(glob.glob(os.path.join(repo, '*', '*.svg')), key=lambda p: (PREF
     files.setdefault(os.path.basename(f)[:-4], f)
 authors = {}
 
-items = json.load(open(os.path.join(data, 'items-srd.json'), encoding='utf-8'))
+# the SRD 5.1's cards and the SRD 5.2's (the 2024 rules), each file given its pictures
+def load(n, key):
+    p = os.path.join(data, n)
+    return (p, json.load(open(p, encoding='utf-8'))) if os.path.exists(p) else (None, {key: []})
+ipaths, spaths, fpaths = [load('items-srd.json', 'items'), load('items-srd52.json', 'items')], [load('spells-srd.json', 'spells'), load('spells-srd52.json', 'spells')], \
+    [load('features-srd.json', 'features'), load('features-srd52.json', 'features')]
+items = {'items': [it for _, d in ipaths for it in d['items']]}
+spells = {'spells': [sp for _, d in spaths for sp in d['spells']]}
+features = {'features': [f for _, d in fpaths for f in d['features']]}
 for it in items['items']: it['gi'] = R.item_icon(it)
-spells = json.load(open(os.path.join(data, 'spells-srd.json'), encoding='utf-8'))
 for sp in spells['spells']: sp['gi'] = R.spell_icon(sp)
-
-fpath = os.path.join(data, 'features-srd.json')
-features = json.load(open(fpath, encoding='utf-8')) if os.path.exists(fpath) else {'features': []}
 for f in features['features']: f['gi'] = R.feature_icon(f)
 want = set(f['gi'] for f in features['features']) | set(R.STANDARD_ICONS) | set(R.CLASS_ICON.values()) | set(it['gi'] for it in items['items']) | set(sp['gi'] for sp in spells['spells']) | set(R.EXTRA) \
     | set(i for _, i in R.SPELL_RULES) | set(i for _, i in R.ITEM_RULES) | set(i for _, i in R.ITEM_WORDS) | set(R.SPELL_DAMAGE.values()) | set(R.SPELL_SCHOOL.values()) | set(R.ITEM_FALLBACK.values())
@@ -57,9 +61,8 @@ js = ('/* Pictures from game-icons.net (CC BY 3.0, by ' + ', '.join(sorted(autho
       'window.GAME_ICONS=' + json.dumps(icons, separators=(',', ':')) + ';\n'
       'window.GAME_ICON_RULES=' + json.dumps(rules, separators=(',', ':')) + ';\n')
 open(os.path.join(data, 'gameicons.js'), 'w', encoding='utf-8').write(js)
-json.dump(items, open(os.path.join(data, 'items-srd.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
-json.dump(spells, open(os.path.join(data, 'spells-srd.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
-if features['features']: json.dump(features, open(fpath, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+for p, d in ipaths + spaths + fpaths:   # (the dicts' cards are the ones given pictures above)
+    if p: json.dump(d, open(p, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 # every icon of the set, for picking a card's picture (loaded only when the picker opens: a few MB)
 every, all_authors = {}, {}
 for name, f in sorted(files.items()):

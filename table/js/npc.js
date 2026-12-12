@@ -213,7 +213,8 @@ V.quickNPC = async function () {
     if (!RACES.includes(r)) raceSel.value = '';
   };
   useEdition();
-  const edSeg = mode === '5e' ? h('div', { class: 'seg npced', title: 'The rules they’re made by: 2014 (the SRD 5.1, PHB 2014, Xanathar’s, Tasha’s…) or 2024 (the 2024 Player’s Handbook and since)' },
+  // (the switch only when the campaign uses both editions; otherwise its one)
+  const edSeg = mode === '5e' && V.editionMode && V.editionMode() === 'both' ? h('div', { class: 'seg npced', title: 'The rules they’re made by: 2014 (the SRD 5.1, PHB 2014, Xanathar’s, Tasha’s…) or 2024 (the 2024 Player’s Handbook and since)' },
     ...['2014', '2024'].map(k => h('button', { class: ed === k ? 'on' : null, onclick: e => {
       ed = k; for (const b of e.currentTarget.parentNode.children) b.classList.toggle('on', b === e.currentTarget);
       subPicked = null; dropped.clear(); added.length = 0; asi = {}; useEdition(); draw(); } }, k + ' rules'))) : null;
@@ -228,7 +229,7 @@ V.quickNPC = async function () {
     const cls = clsSel.value, subs = subsOf(cls), can = cls && subs.length && (+lvIn.value || 1) >= subLevel(cls);
     subSel.hidden = !can;
     if (!can) { subSel.replaceChildren(); return ''; }
-    const want = subPicked == null ? (subs.find(x => feats.some(f => f.sub === x && /^srdf:/.test(String(f.id || '')))) || subs[0]) : subPicked;
+    const want = subPicked == null ? (subs.find(x => feats.some(f => f.sub === x && /^srd(52)?f:/.test(String(f.id || '')))) || subs[0]) : subPicked;
     subSel.replaceChildren(h('option', { value: '' }, 'Subclass: none'), ...subs.map(x => h('option', { value: x, selected: x === want || null }, x)));
     subSel.value = subs.includes(want) ? want : '';
     return subSel.value;
@@ -427,7 +428,7 @@ V.quickNPC = async function () {
     const norm = x => String(x || '').toLowerCase().replace(/[’']/g, "'").trim();
     if (kitBox.checked) {
       await V.loadItems().catch(() => null);
-      const all = V.allItems ? V.allItems() : [], byName = new Map(all.map(i => [norm(i.name), i]));
+      const all = V.allItems ? V.allItems(ed || undefined) : [], byName = new Map(all.map(i => [norm(i.name), i]));
       const list = (ROLE_KIT[k[0]] && !cls ? ROLE_KIT[k[0]] : []).concat(KIT[cls] || KIT['']);
       const seen = new Set(), ops = [];
       for (const e of list) {
