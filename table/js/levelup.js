@@ -78,25 +78,41 @@ V.openLevelUp = async function (cid) {
     const lv = lvNow(), sub = subFor();
     const fs = V.featuresFor({ class: c.cls, base_level: lv, subclass: lv >= subLevel() ? sub : '' }, ed).filter(f => f.kind === 'class');
     const seen = new Set();
-    return fs.filter(f => (f.level || 0) === lv && !/^(ability score improvement|epic boon)$/i.test(f.name) && !/ Subclass$/.test(f.name))
+    // (the feature where the subclass is picked: the subclass, once picked — "Primal Path: Path of the Berserker")
+    return fs.filter(f => (f.level || 0) === lv && !/^(ability score improvements?|epic boon)$/i.test(f.name))
+      .flatMap(f => V.isSubclassChoice(f, all) ? (c.sub ? [V.subclassCard(f, c.sub, all)] : []) : [f])
       .filter(f => { const k = shortName(f).toLowerCase(); return !seen.has(k) && seen.add(k); });
   };
   // the sheet's feature names (to tell what they have already)
   const onSheet = new Set(Object.entries(attrs).filter(([k, v]) => /^repeating_traits_[^_]+_name$/i.test(k) && v).map(([, v]) => norm(v)));
-  // choices: in the new features, and more of an older feature's (two more maneuvers at 7th)
+  // what to pick: everything the new features ask for (a fighting style, Expertise, a language…), and more of an older
+  // feature's (two more maneuvers at 7th, two more Expertise at 10th): { f, picks, more }
   const choosy = () => {
     const lv = lvNow(), out = [];
-    for (const f of gained()) { const ch_ = V.featureChoices ? V.featureChoices(f, lv, ed) : null; if (ch_) out.push({ f, ch: ch_, n: ch_.count }); }
+    for (const f of gained()) { const ps = V.featurePicks(f, lv, ed); if (ps.length) out.push({ f, picks: ps }); }
     if (!isNew()) {
       const older = V.featuresFor({ class: c.cls, base_level: lv - 1, subclass: subFor() }, ed).filter(f => f.kind === 'class' && (f.level || 0) < lv);
       for (const f of older) {
-        const a = V.featureChoices ? V.featureChoices(f, lv - 1, ed) : null, b = V.featureChoices ? V.featureChoices(f, lv, ed) : null;
-        if (!a || !b || b.count <= a.count) continue;
-        const left = b.options.filter(o => !onSheet.has(norm(`${shortName(f)}: ${o.name}`)) && !onSheet.has(norm(o.name)));
-        out.push({ f, ch: Object.assign({}, b, { options: left }), n: b.count - a.count, more: true });
+        const was = V.featurePicks(f, lv - 1, ed), now = V.featurePicks(f, lv, ed), more = [];
+        for (const p of now) {
+          const q = was.find(x => x.key === p.key), extra = p.count - (q ? q.count : 0);
+          if (extra <= 0) continue;
+          const left = p.type === 'option' ? p.options.filter(o => !onSheet.has(norm(`${shortName(f)}: ${o.name}`)) && !onSheet.has(norm(o.name))) : p.options;
+          more.push(Object.assign({}, p, { key: p.key + '+' + lv, count: Math.min(extra, left.length), options: left, label: (p.label ? p.label + ': ' : '') + `${extra} more` }));
+        }
+        if (more.length) out.push({ f, picks: more, more: true });
       }
     }
     return out;
+  };
+  const pickGet = k => c.choices[k], pickSet = (k, v) => { c.choices[k] = v; };
+  const sheetSkills = () => { try { const m = Sheet5e.toModel(ch.sheet, attrs).skills || {}; return Object.keys(m).filter(k => m[k] === 'p' || m[k] === 'e'); } catch (e) { return []; } };
+  const ctx = { proficient: () => [...new Set(sheetSkills().concat(V.picksResult(choosy(), pickGet).skills))], get cls() { return c.cls; } };
+  // what the picks add up to: the new features' cards (an older feature's: just its new options), skills, languages…
+  const picked = () => {
+    const L = choosy(), R = V.picksResult(L.filter(x => !x.more), pickGet);
+    for (const x of L.filter(y => y.more)) { const r = V.picksResult([x], pickGet); R.cards.push(...r.cards.slice(1)); for (const k of ['skills', 'expertise', 'languages', 'tools', 'spells', 'feats']) R[k].push(...r[k]); }
+    return R;
   };
   const castAb = () => V.CASTING_ABILITY && V.CASTING_ABILITY[c.cls];
   const plans = () => {
@@ -121,7 +137,7 @@ V.openLevelUp = async function (cid) {
     if (name === 'Features') {
       if (c.mode === 'tree') return '';
       if (lvNow() === subLevel() && !subNow() && subsOf(c.cls).length && !c.sub) return 'Choose a subclass';
-      for (const { f, ch: x, n } of choosy()) { const k = (c.choices[f.id || f.name] || []).length; const need = Math.min(n, x.options.length); if (k < need) return `${shortName(f)}: pick ${need - k} more`; }
+      for (const { f, picks } of choosy()) for (const p of picks) { const k = (pickGet(V.pickKey(f, p)) || []).filter(n => p.options.some(o => o.name === n)).length; if (k < p.count) return `${shortName(f)}${p.label ? ' (' + p.label + ')' : ''}: pick ${p.count - k} more`; }
     }
     if (name === 'Improvement') { const a = c.asi; if (!a || (a.type === 'feat' ? !a.feat : !a.a || (a.two && (!a.b || a.b === a.a)))) return 'Choose the improvement'; }
     return '';
@@ -184,19 +200,7 @@ V.openLevelUp = async function (cid) {
   }
   function choicesBox() {
     const L = choosy(); if (!L.length) return null;
-    const out = h('div', { class: 'cc-choices' });
-    const redraw = () => out.replaceChildren(h('h3', null, 'Choices'), ...L.map(({ f, ch: x, n, more }) => {
-      const key = f.id || f.name, mine = c.choices[key] || (c.choices[key] = []);
-      const need = Math.min(n, x.options.length);
-      return h('div', { class: 'cc-choice' }, h('div', null, h('b', null, shortName(f)), h('span', { class: 'muted small' }, more ? `  ${need} more` : need === 1 ? '  pick one' : `  pick ${need}`)),
-        h('div', { class: 'npcopts' }, ...x.options.map(o => h('button', { class: 'npcopt' + (mine.includes(o.name) ? ' on' : ''), title: String(o.text || '').slice(0, 500), onclick: () => {
-          let cur = mine.includes(o.name) ? mine.filter(y => y !== o.name) : mine.concat(o.name);
-          if (cur.length > need) cur = cur.slice(cur.length - need);
-          c.choices[key] = cur; redraw();
-        } }, o.name))));
-    }));
-    redraw();
-    return out;
+    return h('div', { class: 'cc-choices' }, h('h3', null, 'Choices'), V.picksBox({ items: L, get: pickGet, set: pickSet, ctx }));
   }
   // ── 3. an Ability Score Improvement ──
   function improvement() {
@@ -271,17 +275,16 @@ V.openLevelUp = async function (cid) {
       h('p', null, `Hit points: ${c.hp === 'avg' ? `+${Math.max(1, Math.floor(die() / 2) + 1 + mod(v.con)) + c.hpExtra}` : `+1d${die()}${mod(v.con) ? ' ' + sg(mod(v.con)) : ''}${c.hpExtra ? ' +' + c.hpExtra : ''} (rolled on Level up)`}`),
       a ? h('p', null, 'Improvement: ' + (a.type === 'feat' ? ((feats.find(x => x.id === a.feat) || {}).name || '?') + (a.plus ? ` (+1 ${AB_NAME[a.plus]})` : '') : a.b && a.b !== a.a ? `+1 ${AB_NAME[a.a]}, +1 ${AB_NAME[a.b]}` : `+2 ${AB_NAME[a.a]}`)) : null,
       feats_.length ? h('p', null, 'New: ' + feats_.map(x => shortName(x)).join(', ')) : null,
+      ...(c.mode === 'tree' ? [] : (R => [R.skills.length ? h('p', null, 'Proficient in: ' + R.skills.map(k => cap(k.replace(/_/g, ' '))).join(', ')) : null,
+        R.expertise.length ? h('p', null, 'Expertise: ' + R.expertise.map(k => cap(k.replace(/_/g, ' '))).join(', ')) : null,
+        R.languages.length ? h('p', null, 'Languages: ' + R.languages.join(', ')) : null,
+        R.spells.length ? h('p', null, 'From their features: ' + R.spells.map(x => x.name).join(', ')) : null])(picked())),
       nodeNames.length ? h('p', null, `From ${t.name}: ` + nodeNames.join(', ')) : null,
       sp.length ? h('p', null, 'Spells: ' + sp.map(x => x.name).join(', ')) : null,
       h('p', { class: 'muted small' }, 'It all goes on the sheet at once, and in the chat. Ctrl+Z takes it back.'))];
   }
   const newSpells = () => { const have_ = known(); return (c.spells || []).filter(x => !have_.some(y => norm(y.name) === norm(x.name))); };
-  const withChoices = () => gained().concat(choosy().filter(x => x.more).map(x => x.f)).flatMap(f => {
-    const ch_ = V.featureChoices ? V.featureChoices(f, lvNow(), ed) : null, picks = c.choices[f.id || f.name] || [];
-    if (!ch_ || !picks.length) return choosy().some(x => x.more && x.f === f) ? [] : [f];
-    const all_ = V.featureWithChoices ? V.featureWithChoices(f, picks, ch_) : [f];
-    return choosy().some(x => x.more && x.f === f) ? all_.slice(1) : all_;   // (an older feature: just the new picks)
-  });
+  const withChoices = () => c.mode === 'tree' ? [] : picked().cards.concat(picked().feats.map(f => Object.assign({}, f, { kind: 'feat' })));
   async function make() {
     const list = STEPS();
     for (let i = 0; i < list.length - 1; i++) { const b = blocker(list[i]); if (b) { step = i; draw(); why.textContent = b; return; } }
@@ -291,8 +294,9 @@ V.openLevelUp = async function (cid) {
     try {
       await V.op({ t: 'char.levelup', char: ch.id, cls: c.cls, sub: c.mode === 'tree' ? '' : c.sub, hp: c.hp, hpExtra: c.hpExtra,
         asi: a ? Object.assign({}, a, featCard ? { featCard: { name: featCard.name, text: featCard.text } } : {}) : null,
-        features: c.mode === 'tree' ? [] : withChoices().map(x => ({ name: shortName(x), text: x.text, kind: 'class' })),
-        spells: newSpells(), tree: c.mode === 'tree' && t ? { id: t.id, add: c.tree.add || [], known: c.tree.known || [] } : null });
+        features: c.mode === 'tree' ? [] : withChoices().map(x => ({ name: x.name.replace(/^Spellcasting: \w+$/, 'Spellcasting'), text: x.text, kind: x.kind === 'feat' ? 'feat' : 'class' })),
+        spells: newSpells().concat(c.mode === 'tree' ? [] : picked().spells.filter(x => !known().some(y => norm(y.name) === norm(x.name)) && !(c.spells || []).some(y => norm(y.name) === norm(x.name)))),
+        ...(c.mode === 'tree' ? {} : (R => ({ skills: R.skills, expertise: R.expertise, languages: R.languages, tools: R.tools }))(picked())), tree: c.mode === 'tree' && t ? { id: t.id, add: c.tree.add || [], known: c.tree.known || [] } : null });
       close();
       V.toast(`${ch.name} is ${c.cls} ${lvNow()}`);
     } catch (e) { V.toast(e.message, true); next.disabled = false; }

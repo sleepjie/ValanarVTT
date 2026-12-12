@@ -61,8 +61,9 @@
     if (!list.length) return;
     const ids = [];
     for (const r of list) { const id = rowId(); ids.push(id); for (const [k, v] of Object.entries(r)) if (v != null && v !== '') set[`repeating_${sec}_${id}_${k}`] = String(v); }
-    const prev = (attrs['_reporder_repeating_' + sec] || '').split(',').filter(Boolean);
+    const prev = (set['_reporder_repeating_' + sec] || attrs['_reporder_repeating_' + sec] || '').split(',').filter(Boolean);
     set['_reporder_repeating_' + sec] = prev.concat(ids).join(',');
+    return ids;
   }
   const abilityOf = v => { const m = /@\{(\w+?)_mod\}/.exec(String(v || '')); return m ? (AB3[m[1]] || m[1]) : null; };
 
@@ -522,15 +523,20 @@
     const put = (k, v) => { if (v != null && v !== '') s[k] = String(v); };
     const w = it.weapon, ability = w ? (w.ranged ? 'dex' : w.finesse ? 'dex' : 'str') : null;
     const ar = it.armor && it.armor.type ? it.armor : null;
+    // a versatile weapon's damage in two hands ("Versatile (1d10)"): the sheet's two-handed box, for its tickbox (and the action bar)
+    const vers = w ? (/versatile\s*\((\d+d\d+)\)/i.exec([].concat(it.props || []).join(' ') + ' ' + (it.text || '')) || [])[1] || '' : '';
     const wear = ar ? !wornNow(sheet, attrs)[ar.type === 'shield' ? 'shield' : 'body'] : false;
     if (legacy) {
       const same = rowsById(attrs, 'inventory').find(([, r]) => (r.itemname || '').toLowerCase() === it.name.toLowerCase());
+      let invId = null;
       if (same) put(`repeating_inventory_${same[0]}_itemcount`, (+same[1].itemcount || 1) + qty);
-      else addRows(s, attrs, 'inventory', [{ 'options-flag': '0', itemname: it.name, itemcount: qty, itemweight: it.weight || 0, itemcontent: it.text || '',
-        itemmodifiers: ar ? armorMods(ar) : null, equipped: ar && !wear ? '0' : '1' }]);
-      if (w && !rows(attrs, 'attack').some(r => (r.atkname || '').toLowerCase() === it.name.toLowerCase()))
-        addRows(s, attrs, 'attack', [{ 'options-flag': '0', atkname: it.name, atkflag: '{{attack=1}}', atkattr_base: `@{${ABF[ability]}_mod}`, atkmagic: w.magic || '',
-          dmgflag: '{{damage=1}} {{dmg1flag=1}}', dmgbase: w.damage, dmgcustcrit: w.damage, dmgattr: `@{${ABF[ability]}_mod}`, dmgtype: w.dtype, atkrange: w.range || '', atkprofflag: '(@{pb})' }]);
+      else invId = addRows(s, attrs, 'inventory', [{ 'options-flag': '0', itemname: it.name, itemcount: qty, itemweight: it.weight || 0, itemcontent: it.text || '',
+        itemmodifiers: ar ? armorMods(ar) : null, equipped: ar && !wear ? '0' : '1', damage2h: vers || null }])[0];
+      if (w && !rows(attrs, 'attack').some(r => (r.atkname || '').toLowerCase() === it.name.toLowerCase())) {
+        const atkId = addRows(s, attrs, 'attack', [{ 'options-flag': '0', atkname: it.name, atkflag: '{{attack=1}}', atkattr_base: `@{${ABF[ability]}_mod}`, atkmagic: w.magic || '',
+          dmgflag: '{{damage=1}} {{dmg1flag=1}}', dmgbase: w.damage, dmgcustcrit: w.damage, dmgattr: `@{${ABF[ability]}_mod}`, dmgtype: w.dtype, atkrange: w.range || '', atkprofflag: '(@{pb})', itemid: invId || null }])[0];
+        if (invId) s[`repeating_inventory_${invId}_itemattackid`] = atkId;   // (the item and its attack know each other, as the sheet's own do)
+      }
     } else {
       let slot = 0, free = 0;
       for (let i = 1; i <= 40; i++) {
@@ -548,6 +554,7 @@
           put(`${kind}weaponname${i}`, it.name); put(`${kind}attackstat${i}`, `@{${ABF[ability]}_mod}`);
           put(`${kind}magic${i}`, w.magic || 0); put(`${kind}dmg${i}`, w.damage || '0'); put(`${kind}dmgtype${i}`, w.dtype);
           put(`${kind}critdmg${i}`, w.damage || ''); put(`${kind}weaponcritrange${i}`, 20);   // (a crit rolls the same dice again)
+          if (kind === 'melee' && vers) put(`meleedmg2h${i}`, String(w.damage || '').replace(/^\s*\d+d\d+/, vers) || vers);
         }
       }
       if (ar) {
@@ -694,6 +701,33 @@
     return s;
   }
 
+  // Proficiencies a level brings (a level-up's picks): skills, Expertise, and languages and tools added to the sheet's lists
+  // o: { skills: [key], expertise: [key], languages: [name], tools: [name] }
+  function addProfs(sheet, attrs, o) {
+    attrs = attrs || {};
+    const s = {}, legacy = sheet === 'dnd5e_legacy';
+    for (const key of (o.skills || []).concat(o.expertise || [])) {
+      const sk = SKILLS[key]; if (!sk) continue;
+      const [cn, ln] = sk, exp = (o.expertise || []).includes(key);
+      if (legacy) { s[ln + '_prof'] = `(@{pb}*@{${ln}_type})`; s[ln + '_type'] = exp ? '2' : (attrs[ln + '_type'] && on(attrs[ln + '_prof']) ? attrs[ln + '_type'] : '1'); }
+      else if (exp) s[cn + '_prof_exp'] = '(2*@{PB})';
+      else if (!attrs[cn + '_prof_exp'] || attrs[cn + '_prof_exp'] === '0') s[cn + '_prof_exp'] = '@{PB}';
+    }
+    const addTo = (list, label) => {
+      list = (list || []).map(x => String(x).trim()).filter(Boolean); if (!list.length) return;
+      if (legacy) {
+        const p = parseProfs(s.other_proficiencies_and_languages != null ? s.other_proficiencies_and_languages : attrs.other_proficiencies_and_languages || ''), k = label === 'Languages' ? 'languages' : 'tools';
+        const cur = String(p[k] || ''), more = list.filter(x => !cur.toLowerCase().includes(x.toLowerCase()));
+        if (more.length) { p[k] = (cur.trim() ? cur.trim() + ', ' : '') + more.join(', '); s.other_proficiencies_and_languages = composeProfs(p); }
+      } else {
+        const key = label === 'Languages' ? 'prolanguages' : 'pro_tools', cur = String(s[key] != null ? s[key] : attrs[key] || ''), more = list.filter(x => !cur.toLowerCase().includes(x.toLowerCase()));
+        if (more.length) s[key] = (cur.trim() ? cur.trim() + ', ' : '') + more.join(', ');
+      }
+    };
+    addTo(o.languages, 'Languages'); addTo(o.tools, 'Tools');
+    return s;
+  }
+
   // The Community sheet's old blocks of feature text, moved into the list (a row for each "Name: what it does";
   // writing that isn't in that form becomes one row of its own). The text is kept, out of sight, as old_<name>.
   function migrate(attrs) {
@@ -766,6 +800,6 @@
   // a score as the sheet works it out (Legacy adds its bonuses to the base), and its modifier
   const scoreOf = (sheet, a, k) => sheet === 'dnd5e_legacy' ? n(a[ABF[k]], n(a[ABF[k] + '_base'], 10)) : n(a[ABF[k]], 10);
 
-  const api = { classLevels, levelUp, scoreOf, mod, toModel, fromModel, sync, addItem, addSpell, addFeature, addBackground, removeFeature, migrate, needsMigrate, armorOf, removeItem, fixArmor, plainText, SKILLS, CLASSES, HIT_DIE };
+  const api = { classLevels, levelUp, addProfs, scoreOf, mod, toModel, fromModel, sync, addItem, addSpell, addFeature, addBackground, removeFeature, migrate, needsMigrate, armorOf, removeItem, fixArmor, plainText, SKILLS, CLASSES, HIT_DIE };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Sheet5e = api;
 })(this);

@@ -111,7 +111,7 @@ const db = Object.assign({ users: [], invites: [] }, readJSON(USERS_FILE, {}));
 const sessions = readJSON(SESSIONS_FILE, {});
 const saveUsers = () => saveSoon(USERS_FILE, () => db);
 const saveSessions = () => saveSoon(SESSIONS_FILE, () => sessions);
-const saveConfig = () => writeJSON(CONFIG_FILE, config);
+const saveConfig = () => writeJSON(CONFIG_FILE, savedPublicUrl != null ? Object.assign({}, config, { publicUrl: savedPublicUrl }) : config);   // (not the desktop app's passing link)
 
 function hashPassword(pw) {
   const salt = crypto.randomBytes(16).toString('hex');
@@ -222,7 +222,7 @@ function normaliseCampaign(c) {
   // every campaign has the world map as a scene (added once; the GM may delete it)
   if (!c.worldAdded) { c.worldAdded = true; if (!c.scenes.some(s => s.kind === 'world')) c.scenes.push(newScene({ name: 'World map', kind: 'world' })); }
   for (const s of c.scenes) for (const t of s.tokens || []) if (t.layer === 'map' && playerTokenish(t, c)) t.layer = 'tokens';   // (the players' tokens: on the token layer)
-  for (const s of c.scenes) { s.tokens = s.tokens || []; s.templates = s.templates || []; s.fogShapes = s.fogShapes || []; s.walls = s.walls || []; s.lights = s.lights || []; s.sounds = s.sounds || []; }
+  for (const s of c.scenes) { s.tokens = s.tokens || []; s.templates = s.templates || []; s.drawings = s.drawings || []; s.fogShapes = s.fogShapes || []; s.walls = s.walls || []; s.lights = s.lights || []; s.sounds = s.sounds || []; }
   // weapons put on a sheet before crits were written: a critical hit rolls the same dice again
   for (const ch of c.characters || []) {
     const a = ch.attrs; if (!a || !/^dnd5e/.test(ch.sheet)) continue;
@@ -745,7 +745,7 @@ function importFoundry(room, user, b) {
 }
 function newScene(p) {
   return Object.assign({ id: id('s'), name: 'Scene', image: null, grid: cleanGrid({}), darkness: 0, fog: false, vision: false, notes: '', bg: '#000000', area: { cols: 30, rows: 20 },
-    explored: 0, tokens: [], templates: [], fogShapes: [], walls: [], lights: [], sounds: [] }, cleanSceneMeta(p || {}), { id: id('s') });
+    explored: 0, tokens: [], templates: [], drawings: [], fogShapes: [], walls: [], lights: [], sounds: [] }, cleanSceneMeta(p || {}), { id: id('s') });
 }
 const TOKEN_KEYS = ['name', 'x', 'y', 'size', 'img', 'color', 'owners', 'layer', 'hp', 'bar2', 'conditions', 'barsPublic', 'nameShown', 'known', 'sheet', 'rot', 'flip'];
 const PLAYER_TOKEN_KEYS = ['x', 'y', 'hp', 'bar2', 'conditions', 'rot', 'flip', 'light'];
@@ -796,6 +796,7 @@ function cleanSound(p, base) {
   return o;
 }
 function cleanBar(b) { return b ? { v: num(b.v, 0, -1e6, 1e6), max: num(b.max, 0, 0, 1e6) } : null; }
+const FX_KINDS = ['fire', 'torch', 'brazier', 'smoke', 'arcane', 'sparkle', 'embers'];
 function cleanTokenPatch(p) {
   const out = {};
   if ('name' in p) out.name = str(p.name, 60);
@@ -828,6 +829,7 @@ function cleanTokenPatch(p) {
   if ('blocks' in p) out.blocks = !!p.blocks;
   if ('container' in p) out.container = p.container ? cleanContainer(p.container) : null;
   if ('snap' in p) out.snap = p.snap === false ? false : null;   // false: moves and sizes freely, off the grid
+  if ('fx' in p) out.fx = FX_KINDS.includes(p.fx) ? p.fx : null;   // an animated effect on it: flames, smoke… (table/js/fx.js)
   return out;
 }
 // a chest, a barrel, a crate: what's in it, or the loot table it's filled from (now, or when it's first opened)
@@ -992,6 +994,22 @@ function cleanTemplate(p, uid) {
   return { id: p.id && /^[a-z0-9]{1,30}$/i.test(p.id) ? p.id : id('a'), kind: ['cone', 'circle', 'line', 'square'].includes(p.kind) ? p.kind : 'circle',
     x: num(p.x), y: num(p.y), angle: num(p.angle, 0, -10, 10), len: num(p.len, 20, 0, 5000), width: num(p.width, 5, 0, 500),
     color: /^#[0-9a-f]{6}$/i.test(p.color) ? p.color : '#c9a45c', owner: uid };
+}
+// a drawing on the map (anyone at the table but a guest): a pen stroke, a line or arrow, a box, a circle, or words.
+// layer 'gm': only the GM sees it
+function cleanDrawing(p, uid) {
+  const k = ['pen', 'line', 'arrow', 'rect', 'ellipse', 'text'].includes(p.k) ? p.k : 'pen';
+  const d = { id: p.id && /^[a-z0-9]{1,30}$/i.test(p.id) ? p.id : id('d'), k, color: /^#[0-9a-f]{6}$/i.test(p.color) ? p.color : '#e0b44c',
+    width: num(p.width, 4, 0.5, 60), owner: uid, layer: p.layer === 'gm' ? 'gm' : 'map' };
+  if (k === 'text') Object.assign(d, { x: num(p.x), y: num(p.y), text: str(p.text, 300), size: num(p.size, 28, 6, 400) });
+  else {
+    const pts = (Array.isArray(p.pts) ? p.pts : []).slice(0, k === 'pen' ? 6000 : 4).map(v => Math.round(num(v) * 10) / 10);
+    if (pts.length < 4 || pts.length % 2) throw new Error('Bad drawing');
+    d.pts = pts;
+    if (k === 'rect' || k === 'ellipse') d.fill = !!p.fill;
+  }
+  if (k === 'text' && !d.text.trim()) throw new Error('Nothing to write');
+  return d;
 }
 function cleanFogShape(s) {
   const base = { id: id('f'), mode: s.mode === 'hide' ? 'hide' : 'reveal' };
@@ -1181,6 +1199,41 @@ class Room {
         if (!gm && s.templates[i].owner !== user.id) throw new Error('That isn’t your template');
         const [a] = s.templates.splice(i, 1);
         return { t: 'template.create', scene: s.id, tpl: a, restore: true };
+      }
+      // ── drawings: anyone may draw (but a guest) and rub out their own; the GM any, and drawings only they see ──
+      case 'drawing.add': {
+        if (user.guest) throw new Error('Visitors can’t draw');
+        const s = this.scene(op.scene);
+        const d = op.restore && gm ? op.drawing : op.restore ? Object.assign(cleanDrawing(op.drawing || {}, user.id), { id: str((op.drawing || {}).id, 30) || id('d') }) : cleanDrawing(op.drawing || {}, user.id);
+        if (!gm && d.layer === 'gm') d.layer = 'map';
+        if (s.drawings.some(x => x.id === d.id)) throw new Error('That drawing is there already');
+        if (s.drawings.length >= 1500) throw new Error('That’s a lot of drawing: rub some out first (1500 per scene at most)');
+        s.drawings.push(d); op.drawing = d;
+        return { t: 'drawing.delete', scene: s.id, ids: [d.id] };
+      }
+      case 'drawing.move': {   // { scene, ids, dx, dy }
+        const s = this.scene(op.scene), dx = num(op.dx, 0, -1e5, 1e5), dy = num(op.dy, 0, -1e5, 1e5);
+        const ds = (Array.isArray(op.ids) ? op.ids : []).slice(0, 500).map(i => s.drawings.find(x => x.id === i)).filter(Boolean);
+        if (!ds.length) throw new Error('No such drawing');
+        if (!gm && ds.some(d => d.owner !== user.id)) throw new Error('That isn’t your drawing');
+        for (const d of ds) { if (d.pts) d.pts = d.pts.map((v, i) => Math.round((v + (i % 2 ? dy : dx)) * 10) / 10); else { d.x += dx; d.y += dy; } }
+        return { t: 'drawing.move', scene: s.id, ids: ds.map(d => d.id), dx: -dx, dy: -dy };
+      }
+      case 'drawing.delete': {   // { scene, ids } or { scene, all: true } (the GM: everything; anyone else: all their own)
+        const s = this.scene(op.scene);
+        const mine = d => gm || d.owner === user.id;
+        const gone = op.all ? s.drawings.filter(d => mine(d) && (!op.mineOnly || d.owner === user.id)) : (Array.isArray(op.ids) ? op.ids : []).slice(0, 1500).map(i => s.drawings.find(x => x.id === i)).filter(Boolean);
+        if (!gone.length) throw new Error(op.all ? 'Nothing to rub out' : 'No such drawing');
+        if (gone.some(d => !mine(d))) throw new Error('That isn’t your drawing');
+        const set = new Set(gone);
+        s.drawings = s.drawings.filter(d => !set.has(d));
+        return { t: 'drawing.restore', scene: s.id, drawings: gone };
+      }
+      case 'drawing.restore': {   // (undoing a rub-out)
+        const s = this.scene(op.scene);
+        const ds = (Array.isArray(op.drawings) ? op.drawings : []).slice(0, 1500).map(d => gm ? d : Object.assign(cleanDrawing(d, user.id), { id: str(d.id, 30) })).filter(d => !s.drawings.some(x => x.id === d.id));
+        s.drawings.push(...ds);
+        return { t: 'drawing.delete', scene: s.id, ids: ds.map(d => d.id) };
       }
       // ── walls and doors ──
       case 'wall.add': {      // { scene, walls: [{ a, b, kind, … }] }; restore puts back exactly what was removed
@@ -1758,6 +1811,15 @@ class Room {
               text: str(sp.text, 40000), higher: str(sp.higher, 8000), attack: str(sp.attack, 10), save: str(sp.save, 3), damage: str(sp.damage, 20), dice: str(sp.dice, 40) };
             const p = Sheet5e.addSpell(ch.sheet, work, clean); if (Object.keys(p).length) { merge(p); names.push(clean.name); }
           }
+          // what the new level's picks give: skills, Expertise, languages, tools
+          const SK = Object.keys(Sheet5e.SKILLS), list = (x, n) => (Array.isArray(x) ? x : []).slice(0, 20).map(v => str(v, n)).filter(Boolean);
+          const pr = { skills: list(op.skills, 40).filter(k => SK.includes(k)), expertise: list(op.expertise, 40).filter(k => SK.includes(k)), languages: list(op.languages, 40), tools: list(op.tools, 60) };
+          if (pr.skills.length || pr.expertise.length || pr.languages.length || pr.tools.length) {
+            merge(Sheet5e.addProfs(ch.sheet, work, pr));
+            if (pr.expertise.length) said.push('Expertise: ' + pr.expertise.map(k => k.replace(/_/g, ' ')).join(', '));
+            if (pr.skills.length) said.push('proficient in ' + pr.skills.map(k => k.replace(/_/g, ' ')).join(', '));
+            if (pr.languages.length) said.push('speaks ' + pr.languages.join(', '));
+          }
           if (names.length) said.push('new: ' + names.join(', '));
         } else {
           const key = (SHEETS[ch.sheet] || {}).level || 'level';
@@ -2168,7 +2230,7 @@ class Room {
   sheetItems(ch, item, delta) {
     if (!/^dnd5e/.test(ch.sheet) || !delta || !item) return null;
     const set = delta > 0
-      ? Sheet5e.addItem(ch.sheet, ch.attrs, { name: item.name, qty: delta, weight: item.weight, text: plainText(item.text), weapon: item.weapon && item.weapon.damage ? item.weapon : null, armor: Sheet5e.armorOf(item) })
+      ? Sheet5e.addItem(ch.sheet, ch.attrs, { name: item.name, qty: delta, weight: item.weight, text: plainText(item.text), props: item.props, weapon: item.weapon && item.weapon.damage ? item.weapon : null, armor: Sheet5e.armorOf(item) })
       : Sheet5e.removeItem(ch.sheet, ch.attrs, item, -delta);
     if (!Object.keys(set).length) return null;
     const prev = this.restoreAttrs(ch, set);
@@ -2220,7 +2282,7 @@ class Room {
       else {
         const sc = {};
         let reset = false;
-        if (!sent.scene || sent.scene.id !== s.id) { sent.scene = { id: s.id, meta: '', fog: '', tokens: new Map(), templates: new Map(), walls: new Map(), lights: new Map(), sounds: new Map() }; reset = true; sc.reset = true; }
+        if (!sent.scene || sent.scene.id !== s.id) { sent.scene = { id: s.id, meta: '', fog: '', tokens: new Map(), templates: new Map(), drawings: new Map(), walls: new Map(), lights: new Map(), sounds: new Map() }; reset = true; sc.reset = true; }
         const ss = sent.scene;
         const m = {}; for (const k of SCENE_KEYS) m[k] = s[k];
         if (!isGM(conn.user)) {
@@ -2236,6 +2298,7 @@ class Room {
         const getView = s.vision && !isGM(conn.user) ? () => view || (view = this.viewFor(conn.user, s)) : null;
         for (const [key, list, vis] of [['tokens', s.tokens, t => this.tokenVisible(conn.user, s, t, getView) && this.tokenFor(conn.user, t)],
                                          ['templates', s.templates, a => a],
+                                         ['drawings', s.drawings || [], d => d.layer !== 'gm' || isGM(conn.user) ? d : null],
                                          ['walls', this.wallsFor(conn.user, s), w => w],
                                          ['lights', this.lightsOf(s, isGM(conn.user)), l => l],
                                          ['sounds', s.sounds || [], o => isGM(conn.user) || o.on ? o : null]]) {
@@ -2603,12 +2666,17 @@ function onMessage(conn, raw) {
         const ab = {}; for (const k of AB) ab[k] = Math.round(num(b.abilities && b.abilities[k], 10, 1, 30));
         const level = Math.round(num(b.level, 1, 1, 20)), cls = str(b.cls, 40);
         const skills = {}; for (const k of (Array.isArray(b.skills) ? b.skills : []).slice(0, 18)) if (Sheet5e.SKILLS[k]) skills[k] = 'p';
+        for (const k of (Array.isArray(b.expertise) ? b.expertise : []).slice(0, 18)) if (Sheet5e.SKILLS[k]) skills[k] = 'e';
         for (const k of Object.keys(Sheet5e.SKILLS)) if (!skills[k]) skills[k] = '';
+        // what they're proficient with besides skills, and the languages they speak
+        const pr = b.profs && typeof b.profs === 'object' ? b.profs : null, profs = {};
+        if (pr) for (const k of ['armour', 'weapons', 'tools', 'languages']) if (pr[k]) profs[k] = str(pr[k], 600);
         const hp = Math.round(num(b.hp, 1, 1, 999));
         const features = (Array.isArray(b.features) ? b.features : []).slice(0, 200).map(f => ({ name: str(f && f.name, 120), desc: Sheet5e.plainText(str(f && f.text, 40000)),
           source: f && f.kind === 'race' ? 'race' : f && f.kind === 'class' ? 'class' : 'feat' })).filter(f => f.name);
         const model = { abilities: ab, saves: (Array.isArray(b.saves) ? b.saves : []).filter(x => AB.includes(x)), skills, hp, hpMax: hp, race: str(b.race, 60),
           cls, level, classLevels: { [cls.toLowerCase()]: level }, background: str(b.background, 60), hitDice: level, speed: str(b.speed, 20), features };
+        if (Object.keys(profs).length) model.profs = profs;
         const attrs = Sheet5e.fromModel(sheet, model, {});
         const name = str(b.name, 80).trim() || 'New character';
         attrs.character_name = name;
@@ -2749,7 +2817,8 @@ function onMessage(conn, raw) {
       case 'fx': {     // passing things: pings, rulers, dragging, "look here"
         const fx = { t: 'fx', kind: str(msg.kind, 20), from: user.id, name: user.name, color: user.color, scene: str(msg.scene, 40) };
         if (fx.kind === 'look' && !isGM(user)) throw new Error('Only the GM can move everyone’s view');
-        for (const k of ['x', 'y', 'tokenId', 'zoom']) if (k in msg) fx[k] = k === 'tokenId' ? str(msg[k], 40) : num(msg[k]);
+        for (const k of ['x', 'y', 'tokenId', 'zoom', 'x2', 'y2']) if (k in msg) fx[k] = k === 'tokenId' ? str(msg[k], 40) : num(msg[k]);
+        if ('effect' in msg) fx.effect = str(msg.effect, 30);   // a spell effect played on the map (table/js/fx.js)
         if (Array.isArray(msg.pts)) fx.pts = msg.pts.slice(0, 50).map(p => [num(p[0]), num(p[1])]);
         for (const other of room.conns) {
           if (other === conn) continue;
@@ -3073,7 +3142,7 @@ async function api(req, res, user, p) {
     if (!isGM(user)) return sendJSON(res, 403, { error: 'Only the GM can do that' });
     if (m === 'POST') {
       const b = await bodyJSON(req);
-      if ('publicUrl' in b) config.publicUrl = /^https?:\/\/[^\s]+$/i.test(b.publicUrl || '') ? b.publicUrl.trim() : '';
+      if ('publicUrl' in b) { config.publicUrl = /^https?:\/\/[^\s]+$/i.test(b.publicUrl || '') ? b.publicUrl.trim() : ''; savedPublicUrl = null; }
       if ('localNoLogin' in b) config.localNoLogin = !!b.localNoLogin;
       saveConfig();
     }
@@ -3286,7 +3355,16 @@ process.on('SIGTERM', shutdown);
 if (process.platform === 'win32') { process.on('SIGBREAK', shutdown); process.on('SIGHUP', shutdown); }
 // started by the desktop app (desktop/main.js): asked to stop over the message channel, since Windows sends a child process no
 // signal it could save on
-if (process.send) process.on('message', m => { if (m && m.type === 'shutdown') shutdown(); });
+// (the desktop app: 'shutdown' saves and stops; 'publicUrl' is its link for players from anywhere while it lasts — invite
+// links use it — and '' puts back the address set by hand, if any)
+var savedPublicUrl = null;   // (var: saveConfig may run before this line)
+if (process.send) process.on('message', m => {
+  if (m && m.type === 'shutdown') shutdown();
+  if (m && m.type === 'publicUrl') {
+    if (m.url) { if (savedPublicUrl == null) savedPublicUrl = config.publicUrl || ''; config.publicUrl = /^https:\/\/[^\s]+$/i.test(m.url) ? m.url : config.publicUrl; }
+    else if (savedPublicUrl != null) { config.publicUrl = savedPublicUrl; savedPublicUrl = null; }
+  }
+});
 
 // VTT_HOST=127.0.0.1 when a web server in front (Caddy, nginx) passes requests on: then nothing else can reach the port
 try { library(); } catch (e) { console.log('The sound library: ' + e.message); }   // (and every campaign's sounds into it)

@@ -106,11 +106,11 @@ function applySync(m) {
     else {
       const s = m.scene;
       const reset = s.reset || !st.scene || st.scene.id !== s.id;
-      if (reset) { st.scene = { id: s.id, meta: {}, tokens: new Map(), templates: new Map(), walls: new Map(), lights: new Map(), sounds: new Map(), fog: [] }; st.sel.clear(); }
+      if (reset) { st.scene = { id: s.id, meta: {}, tokens: new Map(), templates: new Map(), drawings: new Map(), walls: new Map(), lights: new Map(), sounds: new Map(), fog: [] }; st.sel.clear(); }
       const sc = st.scene;
       if (s.meta) sc.meta = s.meta;
       if (s.fog) sc.fog = s.fog;
-      for (const key of ['tokens', 'templates', 'walls', 'lights', 'sounds']) if (s[key]) {
+      for (const key of ['tokens', 'templates', 'drawings', 'walls', 'lights', 'sounds']) if (s[key]) {
         for (const item of s[key].up) sc[key].set(item.id, item);
         for (const rid of s[key].rm) { sc[key].delete(rid); if (key === 'tokens') st.sel.delete(rid); }
       }
@@ -120,6 +120,7 @@ function applySync(m) {
         if (s.fog) V.emit('fog');
         if (s.tokens) V.emit('tokens', s.tokens);
         if (s.templates) V.emit('templates', s.templates);
+        if (s.drawings) V.emit('drawings', s.drawings);
         if (s.walls) V.emit('walls', s.walls);
         if (s.lights) V.emit('lights', s.lights);
         if (s.sounds) V.emit('sounds', s.sounds);

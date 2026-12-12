@@ -204,8 +204,11 @@ html:root { --cur-ring: ${A}; --cur-ringhot: ${P}; }`;   /* (the world map's own
   const CHEV = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
   function rail() { document.documentElement.classList.toggle('railclosed', load(RKEY, '') === 'closed'); }
   rail();
+  // (a page shown inside another — the world map as the tabletop's scene — folds and unfolds with it: one set of buttons)
+  let framed = false; try { framed = window.top !== window; } catch (e) { framed = true; }
+  window.addEventListener('storage', e => { if (e.key == null || String(e.key).endsWith(RKEY)) { rail(); setTimeout(() => window.dispatchEvent(new Event('resize')), 260); } });
   function railButtons() {
-    if (document.getElementById('railFold')) return;
+    if (framed || document.getElementById('railFold')) return;
     const bar = document.getElementById('tools') || document.getElementById('hotbar');   // (the tabletop's, or the map's)
     if (!bar) return;
     bar.classList.add('siderail');

@@ -71,7 +71,9 @@ function render() {
         sel('family', 'Any family', uniq(m => m.family || m.group))),
       h('div', { class: 'bscount muted small' }, `${list.length} of ${all.length}`,
         anyF || q ? h('button', { class: 'linkbtn', onclick: () => { Object.assign(filt, { q: '', kind: '', cr: '', habitat: '', size: '', family: '' }); keep(); render(); } }, 'Clear filters') : null,
-        h('span', { class: 'grow' }), h('span', null, 'Drag one onto the map'),
+        h('span', { class: 'grow' }),
+        h('label', { class: 'bsgm' + (gmFirst() ? ' on' : ''), title: 'Creatures dragged onto the map arrive on the GM layer, hidden from players, until you move them to the token layer' },
+          h('input', { type: 'checkbox', checked: gmFirst(), onchange: e => { try { localStorage.setItem('valanar-bestiary-gm', e.target.checked ? '1' : ''); } catch (_) {} render(); } }), 'Bring in on GM layer'),
         V.ib('import', null, { class: 'btn sm', style: 'margin-left:8px', title: 'Bring in more creatures from a file', onclick: () => V.compendiumImport && V.compendiumImport('monsters') }),
         h('button', { class: 'btn sm primary', style: 'margin-left:4px', title: 'A creature of your own: fill in its stat block (or paste one)', onclick: newCreature }, '+ New'))),
     h('div', { class: 'bslist' }, rows.length ? rows : h('p', { class: 'muted small', style: 'margin:10px' }, 'Nothing matches.'),
@@ -242,6 +244,8 @@ async function mapFolderId() {
   if (!(c.charFolders || []).some(x => x.id === MAPFOLDER)) await V.op({ t: 'folders.set', folders: (c.charFolders || []).concat([{ id: MAPFOLDER, name: 'Creatures on the map' }]) }).catch(() => null);
   return MAPFOLDER;
 }
+// creatures brought in on the GM layer first (hidden from players): a toggle on the Monsters tab, kept per browser
+const gmFirst = () => { try { return localStorage.getItem('valanar-bestiary-gm') === '1'; } catch (_) { return false; } };
 async function make(m, how) {
   try {
     const sheet = (state.camp.sheets || {}).dnd5e ? 'dnd5e' : Object.keys(state.camp.sheets || {}).find(k => (state.camp.sheets[k] || {}).mode === '5e') || 'dnd5e';
@@ -266,7 +270,7 @@ async function make(m, how) {
     if (how.at && state.scene) {
       const g = V.grid ? V.grid() : null, sz = TOKEN_SIZE[m.size] || 1;
       const [x, y] = window.Geom && g ? Geom.snap(g, how.at.x, how.at.y, sz) : [how.at.x, how.at.y];
-      const tr = await V.op({ t: 'token.create', scene: state.scene.id, token: { name, sheet: cid, x, y, size: sz, layer: state.layer === 'gm' ? 'gm' : 'tokens', hp: { v: m.hp, max: m.hp } } }).catch(() => null);
+      const tr = await V.op({ t: 'token.create', scene: state.scene.id, token: { name, sheet: cid, x, y, size: sz, layer: state.layer === 'gm' || gmFirst() ? 'gm' : 'tokens', hp: { v: m.hp, max: m.hp } } }).catch(() => null);
       if (tr && tr.op && tr.op.token && V.setSel) V.setSel([tr.op.token.id]);
     } else if (how.at) V.toast('Make a scene first', true);
     if (!onMap) V.toast(`${name} is in the Journal (Monsters).`);

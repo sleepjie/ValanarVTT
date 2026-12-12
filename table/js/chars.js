@@ -541,30 +541,32 @@ let zTop = 30;
 const warm = new Map();   // char id → { fr, ready, queue, t }
 const HIDDEN = 'position:absolute;width:10px;height:10px;left:-9999px;top:0;border:0';
 function touchWarm(cid, w) { clearTimeout(w.t); w.t = setTimeout(() => { w.fr.remove(); warm.delete(cid); }, 10 * 60 * 1000); }
-V.warmSheet = function (cid, ref) {
+// steps: changes to make on the sheet first, in turn (V.runSheetButton)
+V.warmSheet = function (cid, ref, steps) {
   const ch = (state.camp.characters || []).find(x => x.id === cid);
   if (!ch || !ch.canEdit) return;
   let w = warm.get(cid);
-  if (w && document.body.contains(w.fr)) { touchWarm(cid, w); if (ref) { if (w.ready) w.fr.contentWindow.postMessage({ t: 'runButton', ref }, location.origin); else w.queue.push(ref); } return; }
-  const fr = h('iframe', { src: `/table/sheet.html?c=${state.camp.id}&ch=${cid}&embed=1&` + (ref ? 'run=' + encodeURIComponent(ref) : 'warm=1'), style: HIDDEN, 'aria-hidden': 'true', class: 'warmsheet' });
-  w = { fr, ready: false, queue: [] };
+  if (w && document.body.contains(w.fr)) { touchWarm(cid, w); if (ref) { if (w.ready) w.fr.contentWindow.postMessage({ t: 'runButton', ref, steps }, location.origin); else w.queue.push({ ref, steps }); } return; }
+  const fr = h('iframe', { src: `/table/sheet.html?c=${state.camp.id}&ch=${cid}&embed=1&` + (ref && !steps ? 'run=' + encodeURIComponent(ref) : 'warm=1'), style: HIDDEN, 'aria-hidden': 'true', class: 'warmsheet' });
+  w = { fr, ready: false, queue: ref && steps ? [{ ref, steps }] : [] };
   warm.set(cid, w); touchWarm(cid, w);
   document.body.append(fr);
 };
-V.runSheetButton = function (cid, ref) {
+// steps (optional): [{ attr: value }, …] set on the sheet first, each in turn, its workers left to finish before the next
+V.runSheetButton = function (cid, ref, steps) {
   const ch = (state.camp.characters || []).find(x => x.id === cid);
   if (!ch) return V.toast('That character is gone', true);
   if (!ch.canEdit) return V.toast('You can only roll for your own characters', true);
   const p = panels.get(cid), fr = p && p.querySelector('iframe');
-  if (fr && fr.contentWindow) return fr.contentWindow.postMessage({ t: 'runButton', ref }, location.origin);
-  V.warmSheet(cid, ref);
+  if (fr && fr.contentWindow) return fr.contentWindow.postMessage({ t: 'runButton', ref, steps }, location.origin);
+  V.warmSheet(cid, ref, steps);
 };
 window.addEventListener('message', e => {
   if (e.origin !== location.origin || !e.data) return;
   for (const [cid, w] of warm) if (w.fr.contentWindow === e.source) {
     if (e.data.t === 'ranButton') {
       w.fr.style.cssText = HIDDEN;
-      if (!w.ready) { w.ready = true; for (const r of w.queue.splice(0)) w.fr.contentWindow.postMessage({ t: 'runButton', ref: r }, location.origin); }
+      if (!w.ready) { w.ready = true; for (const r of w.queue.splice(0)) w.fr.contentWindow.postMessage({ t: 'runButton', ref: r.ref, steps: r.steps }, location.origin); }
     }
     if (e.data.t === 'runNeedsUI') w.fr.style.cssText = 'position:fixed;left:50%;top:30%;transform:translate(-50%,0);width:440px;height:320px;border:0;z-index:200;border-radius:8px;box-shadow:0 10px 40px rgba(0,0,0,.6);background:transparent';
     void cid;

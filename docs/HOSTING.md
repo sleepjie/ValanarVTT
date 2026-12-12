@@ -8,7 +8,11 @@ to install from npm. Pick whichever of these suits you.
 Run `start.bat` (Windows) or `./start.sh` (macOS, Linux). People on your own network can join with the addresses it
 prints. The computer running it must stay on while people use it.
 
-**For a session with people elsewhere,** run `share.bat` too (it needs Cloudflare's free `cloudflared`:
+**The desktop app** does this for you: on its main menu, set **Players** to **Anywhere** (or, while playing, *Players ›
+Players from anywhere*). It gets the world a public https address from Cloudflare while you play (free, no account,
+nothing to set on your router), and the invite links you make on the tabletop use it. The address changes each time.
+
+**For a session with people elsewhere without the app,** run `share.bat` too (it needs Cloudflare's free `cloudflared`:
 `winget install --id Cloudflare.cloudflared`). It prints a `https://….trycloudflare.com` address; paste it into
 **Table › Players › Where players connect** so invite links use it. The address changes every time.
 

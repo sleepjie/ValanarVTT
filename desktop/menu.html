@@ -68,7 +68,8 @@
     </div>
     <div>
       <h2>Players</h2>
-      <label class="chk"><input type="checkbox" id="share"><span>Let players on my network join from a browser<br><span class="note">On a tablet, a phone or another computer, with no install. Players → Copy the link for players gives the address.</span></span></label>
+      <div class="seg" id="share"></div>
+      <p class="note" id="shareNote"></p>
     </div>
     <div>
       <label class="chk"><input type="checkbox" id="remember"><span>Go straight into this next time<br><span class="note">Skips this menu. The Main menu button in the top bar brings you back.</span></span></label>
@@ -85,11 +86,17 @@
 const D = window.desktop.menu, $ = id => document.getElementById(id);
 const STARTS = [['map', 'Map'], ['wiki', 'Wiki'], ['library', 'Library'], ['table', 'Tabletop'], ['campaigns', 'Campaigns']];
 const RULES = [['5e', 'D&D 5e (SRD)'], ['2d6', '2D6']];
+const SHARE = [['off', 'Just me'], ['lan', 'My network'], ['web', 'Anywhere']];
+const SHARE_NOTE = { off: 'Only this computer can open the world.',
+  lan: 'Players in the same house join from a browser (a tablet, a phone, a laptop), with no install. Players › Copy the link for players gives the address.',
+  web: 'Players anywhere join from a browser, with no install: the app gets your world a public address while you play (from Cloudflare, free). Invite links made on the tabletop use it.' };
 let st = null;
 const when = t => { if (!t) return ''; const d = (Date.now() - t) / 864e5; return d < 1 ? 'today' : d < 2 ? 'yesterday' : d < 30 ? Math.floor(d) + ' days ago' : new Date(t).toLocaleDateString(); };
-function seg(el, list, key) {
-  el.replaceChildren(...list.map(([k, l]) => { const b = document.createElement('button'); b.textContent = l; b.className = st[key] === k ? 'on' : ''; b.onclick = () => { st[key] = k; seg(el, list, key); }; return b; }));
+function seg(el, list, key, then) {
+  el.replaceChildren(...list.map(([k, l]) => { const b = document.createElement('button'); b.textContent = l; b.className = st[key] === k ? 'on' : ''; b.onclick = () => { st[key] = k; seg(el, list, key, then); }; return b; }));
+  if (then) then();
 }
+const shareSeg = () => seg($('share'), SHARE, 'share', () => { $('shareNote').textContent = SHARE_NOTE[st.share] || ''; });
 function worlds() {
   $('worlds').replaceChildren(...st.worlds.map(w => {
     const b = document.createElement('button'); b.className = 'w' + (w.id === st.world ? ' on' : '');
@@ -109,15 +116,16 @@ async function load(pick) {
   if (!st.worlds.some(w => w.id === st.world)) st.world = st.worlds[0] && st.worlds[0].id;
   $('ver').textContent = st.version ? 'version ' + st.version : '';
   worlds(); seg($('start'), STARTS, 'start'); seg($('rules'), RULES, 'rules');
-  $('share').checked = st.share; $('remember').checked = st.remember;
+  if (!SHARE.some(x => x[0] === st.share)) st.share = st.share === true ? 'lan' : 'off';
+  shareSeg(); $('remember').checked = st.remember;
 }
 function play() {
   if (!st.world) return;
   $('play').disabled = true; $('play').textContent = 'Opening…';
-  D.play({ world: st.world, start: st.start, rules: st.rules, share: $('share').checked, remember: $('remember').checked });
+  D.play({ world: st.world, start: st.start, rules: st.rules, share: st.share, remember: $('remember').checked });
 }
 $('play').onclick = play;
-$('wnew').onclick = async () => { const n = $('wname').value.trim(); if (!n) return $('wname').focus(); const id = await D.newWorld(n); $('wname').value = ''; const keep = { start: st.start, rules: st.rules }; await load(id); Object.assign(st, keep); seg($('start'), STARTS, 'start'); seg($('rules'), RULES, 'rules'); };
+$('wnew').onclick = async () => { const n = $('wname').value.trim(); if (!n) return $('wname').focus(); const id = await D.newWorld(n); $('wname').value = ''; const keep = { start: st.start, rules: st.rules, share: st.share }; await load(id); Object.assign(st, keep); seg($('start'), STARTS, 'start'); seg($('rules'), RULES, 'rules'); shareSeg(); };
 $('wname').onkeydown = e => { if (e.key === 'Enter') $('wnew').click(); };
 $('wfolder').onclick = e => { e.preventDefault(); D.openWorlds(); };
 const note = t => { $('wimportNote').hidden = !t; $('wimportNote').textContent = t || ''; };

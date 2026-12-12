@@ -180,7 +180,7 @@ V.quickNPC = async function () {
   // hit points: with a class, its hit die at their level (the most at 1st, then the average or a roll) plus their
   // Constitution each level; without one, the stat line's hit dice with their Constitution
   const hpNow = () => {
-    const a = abil(), cm = mod(a[2]), cls = clsSel.value, lv = Math.max(1, Math.min(20, +lvIn.value || 1)), sg = n => n ? (n > 0 ? '+' : '') + n : '';
+    const a = finalAbil(), cm = mod(a[2]), cls = clsSel.value, lv = Math.max(1, Math.min(20, +lvIn.value || 1)), sg = n => n ? (n > 0 ? '+' : '') + n : '';
     if (cls) {
       const d = HIT_DIE[cls] || 8, expr = `${lv}d${d}${sg(cm * lv)}`;
       if (rolled != null) return { v: rolled, expr, how: 'rolled' };
@@ -191,18 +191,18 @@ V.quickNPC = async function () {
     return { v: Math.max(1, Math.floor(n * (dd + 1) / 2) + cm * n), expr, how: 'avg' };
   };
   const rollHit = () => {
-    const a = abil(), cm = mod(a[2]), cls = clsSel.value, lv = Math.max(1, Math.min(20, +lvIn.value || 1)), r = d => 1 + Math.floor(Math.random() * d);
+    const a = finalAbil(), cm = mod(a[2]), cls = clsSel.value, lv = Math.max(1, Math.min(20, +lvIn.value || 1)), r = d => 1 + Math.floor(Math.random() * d);
     if (cls) { const d = HIT_DIE[cls] || 8; let t = Math.max(1, d + cm); for (let l = 2; l <= lv; l++) t += Math.max(1, r(d) + cm); return t; }
     const m = /^(\d+)d(\d+)/.exec(kinds[kind][2] || '1d8') || [0, 1, 8]; let t = 0; for (let i = 0; i < +m[1]; i++) t += r(+m[2]); return Math.max(1, t + cm * +m[1]);
   };
   let rolled = null, scores = null;   // scores: rolled 3d6+2 (in ABIL order), or null for the stat line's own
   // 5e: the race and class (from the Features: the SRD and the GM's books), the level, their kit and spells
-  if (mode === '5e') await V.loadFeatures().catch(() => null);
+  if (mode === '5e') await Promise.all([V.loadFeatures().catch(() => null), V.loadSpells ? V.loadSpells().catch(() => null) : null]);
   // the rules: 2014 or 2024 (the campaign's, unless picked here); races, classes, subclasses, features and spells all from that edition
   let ed = mode === '5e' && V.edition ? V.edition() : '';
   let feats = [], RACES = [], CLASSES = [];
   const raceSel = h('select', { title: 'Their people: the racial traits go on the sheet', style: 'flex:1', onchange: () => draw() });
-  const clsSel = h('select', { title: 'The class on their sheet (its features at their level go on too)', style: 'flex:1', onchange: () => { subPicked = null; rolled = null; spellsPicked = null; if (scores) scores = arrange(scores.slice().sort((a, b) => b - a)); draw(); } });
+  const clsSel = h('select', { title: 'The class on their sheet (its features at their level go on too)', style: 'flex:1', onchange: () => { subPicked = null; rolled = null; spellsPicked = null; asi = {}; for (const k of Object.keys(picks)) if (/\|(abil|exp)$/.test(k)) delete picks[k]; if (scores) scores = arrange(scores.slice().sort((a, b) => b - a)); draw(); } });
   const useEdition = () => {
     feats = mode === '5e' && V.allFeatures ? V.allFeatures(ed) : [];
     RACES = [...new Set(feats.filter(f => f.kind === 'race').flatMap(f => f.races || []))].sort();
@@ -216,8 +216,9 @@ V.quickNPC = async function () {
   const edSeg = mode === '5e' ? h('div', { class: 'seg npced', title: 'The rules they’re made by: 2014 (the SRD 5.1, PHB 2014, Xanathar’s, Tasha’s…) or 2024 (the 2024 Player’s Handbook and since)' },
     ...['2014', '2024'].map(k => h('button', { class: ed === k ? 'on' : null, onclick: e => {
       ed = k; for (const b of e.currentTarget.parentNode.children) b.classList.toggle('on', b === e.currentTarget);
-      subPicked = null; dropped.clear(); added.length = 0; useEdition(); draw(); } }, k + ' rules'))) : null;
+      subPicked = null; dropped.clear(); added.length = 0; asi = {}; useEdition(); draw(); } }, k + ' rules'))) : null;
   const lvIn = h('input', { type: 'number', min: 1, max: 20, value: 1, style: 'width:64px', title: 'Their level', oninput: () => { rolled = null; spellsPicked = null; draw(); } });
+  const level = () => Math.max(1, Math.min(20, +lvIn.value || 1));
   // the subclass, once they're of a level to have one: the SRD's by default, or any the GM's books add (or none)
   const subsOf = cls => [...new Set(feats.filter(f => f.kind === 'class' && f.cls === cls && f.sub).map(f => f.sub))];
   const subLevel = cls => Math.min(...feats.filter(f => f.kind === 'class' && f.cls === cls && f.sub).map(f => f.level || 99), 99);
@@ -235,62 +236,73 @@ V.quickNPC = async function () {
   // their features: everything their race, class, subclass and level give, each one ticked; untick to leave one off,
   // or add any other feature from the list
   const dropped = new Set(), added = [];
-  const choices = new Map();   // a feature with options → the names picked (some picked for them to start with)
   const featList = h('div', { class: 'npcfeats' });
   const featKey = f => f.id || f.name;
   const baseFeatures = () => {
     if (!V.featuresFor) return [];
     const lv = Math.max(1, Math.min(20, +lvIn.value || 1)), cls = clsSel.value, sub = subSel.hidden ? '' : subSel.value;
+    const key = f => f.id || f.name;
+    if (!subCards.has(cls + '|' + sub)) subCards.clear();
     return V.featuresFor({ class: cls, base_level: lv, race: raceSel.value }, ed)
-      .concat(sub ? feats.filter(f => f.kind === 'class' && f.cls === cls && f.sub === sub && !f.parent && (f.level || 1) <= lv).sort((a, b) => (a.level || 0) - (b.level || 0)) : [])
-      .filter(f => !/^(ability score improvement|epic boon)$/i.test(f.name) && !/ Subclass$/.test(f.name))
-      .filter(f => !(sub && !f.sub && f.cls === cls && sub.toLowerCase().includes('(' + f.name.toLowerCase() + ')')));   // (the "choose an archetype" feature, once one's chosen)
+      .concat(sub ? feats.filter(f => f.kind === 'class' && f.cls === cls && f.sub === sub && !f.parent && (f.level || 1) <= lv && !(f.name === f.sub)).sort((a, b) => (a.level || 0) - (b.level || 0)) : [])
+      .filter(f => !/^(ability score improvements?|epic boon)$/i.test(f.name))
+      // the feature where the subclass is picked: the subclass, once there is one ("Primal Path: Path of the Berserker")
+      .flatMap(f => !V.isSubclassChoice(f, feats) ? [f] : sub ? [subCards.get(key(f)) || subCards.set(key(f), V.subclassCard(f, sub, feats)).get(key(f))] : []);
   };
+  const subCards = new Map();
+  // their Ability Score Improvements (level → +2, +1/+1 or a feat), picked for them to start with
+  let asi = {};
+  const asiLevels = () => clsSel.value ? V.asiLevels(clsSel.value, level()) : [];
+  // the scores: the stat line's (or rolled), with their race's increases (and any it lets them choose), then each improvement
+  const picks = {}, pickGet = k => picks[k], pickSet = (k, v) => { picks[k] = v; };
+  const raceAdd = () => V.raceBonus(raceSel.value, ed, V.picksResult(baseFeatures().filter(f => f.kind === 'race').map(f => ({ f, picks: V.featurePicks(f, level(), ed) })), pickGet).abilities);
+  const scoresAt = upTo => {
+    const a = abil(), r = mode === '5e' ? raceAdd() : {}, v = {};
+    SHORT2.forEach((k, i) => { v[k] = a[i] + (r[k] || 0); });
+    for (const l of asiLevels()) if (upTo == null || l < upTo) V.asiAdd(v, asi[l]);
+    return v;
+  };
+  const finalAbil = () => { if (mode !== '5e') return abil(); const v = scoresAt(); return SHORT2.map(k => v[k]); };
+  const fillAsi = () => V.fillAsi(asi, asiLevels(), clsSel.value, l => scoresAt(l));
   const fname = f => V.featureShortName ? V.featureShortName(f) : f.name;
   const addSel = h('select', { title: 'Give them any other feature: a feat, an option, another class’s feature', onchange: e => {
     const f = feats.find(x => featKey(x) === e.target.value); e.target.value = '';
     if (f && !added.includes(f)) { added.push(f); dropped.delete(featKey(f)); drawFeats(); } } });
+  const proficient = () => [...new Set((SKILLS[clsSel.value] || SKILLS['']).split(' ').concat(V.picksResult(itemsNow(), pickGet).skills))];
+  const ctx = { proficient, get cls() { return clsSel.value; }, likes: [] };
+  const itemsNow = () => { const base = baseFeatures(); return base.concat(added.filter(f => !base.includes(f))).filter(f => !dropped.has(featKey(f))).map(f => ({ f, picks: V.featurePicks(f, level(), ed) })); };
   const drawFeats = () => {
     if (mode !== '5e') return;
     const base = baseFeatures(), all = base.concat(added.filter(f => !base.includes(f)));
-    const lv = Math.max(1, Math.min(20, +lvIn.value || 1));
-    featList.replaceChildren(...(all.length ? all.flatMap(f => {
+    const lv = level();
+    ctx.likes = LIKES[clsSel.value] || [];
+    fillAsi();
+    const asiFeats = V.asiFeats(feats);
+    const asiBox = asiLevels().length ? h('div', { class: 'npcasi' }, h('div', { class: 'muted small' }, 'Ability Score Improvements'),
+      ...asiLevels().map(l => V.asiEditor({ level: l, a: asi[l], feats: asiFeats, compact: true, set: x => { asi[l] = x; rolled = null; draw(); } }))) : null;
+    featList.replaceChildren(asiBox || '', ...(all.length ? all.flatMap(f => {
+      const off = dropped.has(featKey(f));
       const row = h('label', { class: 'npcfeat', title: (f.text || '').slice(0, 400) },
-        h('input', { type: 'checkbox', checked: !dropped.has(featKey(f)) || null, onchange: e => { e.target.checked ? dropped.delete(featKey(f)) : dropped.add(featKey(f)); } }),
+        h('input', { type: 'checkbox', checked: !off || null, onchange: e => { e.target.checked ? dropped.delete(featKey(f)) : dropped.add(featKey(f)); draw(); } }),
         h('span', null, fname(f)), h('small', null, f.kind === 'race' ? 'race' : f.sub ? f.sub.replace(/\s*\(.*\)$/, '') + ' ' + f.level : f.kind === 'class' ? (f.cls + ' ' + (f.level || '')) : f.kind));
-      const ch = V.featureChoices && V.featureChoices(f, lv, ed);
-      if (!ch) return [row];
-      const key = featKey(f);
-      let mine = (choices.get(key) || []).filter(n => ch.options.some(o => o.name === n)).slice(0, ch.count);
-      if (!choices.has(key)) mine = ch.options.slice().sort(() => Math.random() - 0.5).slice(0, ch.count).map(o => o.name);
-      choices.set(key, mine);
-      const opts = h('div', { class: 'npcopts' }, h('span', { class: 'muted small' }, ch.count === 1 ? 'Pick one:' : `Pick ${ch.count}:`),
-        ...ch.options.map(o => h('button', { class: 'npcopt' + (mine.includes(o.name) ? ' on' : ''), title: String(o.text || '').slice(0, 400), onclick: e => {
-          e.preventDefault();
-          let cur = choices.get(key) || [];
-          cur = cur.includes(o.name) ? cur.filter(x => x !== o.name) : cur.concat(o.name);
-          if (cur.length > ch.count) cur = cur.slice(cur.length - ch.count);   // (the oldest pick makes way)
-          choices.set(key, cur); drawFeats();
-        } }, o.name)));
-      return [row, opts];
+      const ps = off ? [] : V.featurePicks(f, lv, ed);
+      if (!ps.length) return [row];
+      // what it asks them to pick (a fighting style, Expertise, a language…): picked for them, to change as you like
+      return [row, V.picksBox({ items: [{ f, picks: ps, title: ' ' }], get: pickGet, set: pickSet, ctx, auto: true, onchange: () => { if (f.kind === 'race' || ps.some(p => p.type === 'skill')) draw(); } })];
     }) : [h('span', { class: 'muted small' }, 'No features: pick a race or a class.')]));
     const have = new Set(all.map(featKey));
     addSel.replaceChildren(h('option', { value: '' }, '+ Add a feature…'),
       ...['feat', 'option', 'class', 'race'].map(k => { const list = feats.filter(f => (f.kind === k || (k === 'option' && f.parent)) && !have.has(featKey(f))).sort((a, b) => fname(a).localeCompare(fname(b)));
         return list.length ? h('optgroup', { label: { feat: 'Feats', option: 'Options (styles, invocations…)', class: 'Class features', race: 'Racial traits' }[k] }, ...list.slice(0, 400).map(f => h('option', { value: featKey(f) }, fname(f) + (f.cls ? ` (${f.cls}${f.level ? ' ' + f.level : ''})` : '')))) : null; }).filter(Boolean));
   };
-  // what goes on the sheet: each feature, and for one with options its picks as cards of their own
-  const chosenFeatures = () => {
-    const base = baseFeatures(), lv = Math.max(1, Math.min(20, +lvIn.value || 1));
-    return base.concat(added.filter(f => !base.includes(f))).filter(f => !dropped.has(featKey(f)))
-      .flatMap(f => { const ch = V.featureChoices && V.featureChoices(f, lv, ed); return ch && V.featureWithChoices ? V.featureWithChoices(f, choices.get(featKey(f)) || [], ch) : [f]; });
-  };
+  // what goes on the sheet: each feature (its picks as cards of their own, or written on it), and what the picks give
+  const sheetPlan = () => V.picksResult(itemsNow(), pickGet);
   const kitBox = h('input', { type: 'checkbox', checked: remembered.kit !== false || null });
   const spellBox = h('input', { type: 'checkbox', checked: remembered.spells !== false || null, onchange: () => drawSpells() });
   // their spells: picked for them (a caster's favourites first), or chosen here from their class's list
   let spellsPicked = null, spellOpen = false;
   const spellArea = h('div', { class: 'npcspells' });
-  const castPlan = () => { const a = abil(), ab = V.CASTING_ABILITY && V.CASTING_ABILITY[clsSel.value]; return V.spellPlanFor ? V.spellPlanFor(clsSel.value, +lvIn.value || 1, ab ? mod(a[SHORT2.indexOf(ab)]) : 0) : null; };
+  const castPlan = () => { const a = finalAbil(), ab = V.CASTING_ABILITY && V.CASTING_ABILITY[clsSel.value]; return V.spellPlanFor ? V.spellPlanFor(clsSel.value, +lvIn.value || 1, ab ? mod(a[SHORT2.indexOf(ab)]) : 0) : null; };
   function drawSpells() {
     if (mode !== '5e') return;
     const plan = castPlan();
@@ -310,12 +322,12 @@ V.quickNPC = async function () {
     const k = kinds[kind];
     if (mode === '5e') { fillSubs(); drawFeats(); }
     if (mode === '2d6') { statLine.textContent = `${k[1]} HP · armour ${k[2]} · attributes about ${k[3]} · ${k[4]}`; return; }
-    const H = hpNow(), hp = H.v, a = abil(), sp = V.spellPlanFor ? V.spellPlanFor(clsSel.value, +lvIn.value || 1, mod(a[ABIL.indexOf(({ int: 'intelligence', wis: 'wisdom', cha: 'charisma' })[V.CASTING_ABILITY[clsSel.value]] || 'charisma')])) : spellPlan(clsSel.value, +lvIn.value || 1);
+    const H = hpNow(), hp = H.v, a = finalAbil(), sp = V.spellPlanFor ? V.spellPlanFor(clsSel.value, +lvIn.value || 1, mod(a[ABIL.indexOf(({ int: 'intelligence', wis: 'wisdom', cha: 'charisma' })[V.CASTING_ABILITY[clsSel.value]] || 'charisma')])) : spellPlan(clsSel.value, +lvIn.value || 1);
     const chip = (lab, v, sub) => h('div', { class: 'npcchip' }, h('span', null, lab), h('b', null, v), sub ? h('small', null, sub) : null);
     statLine.replaceChildren(
       h('div', { class: 'npcchips' }, chip('AC', k[1]), chip('HP', hp, (H.how === 'rolled' ? 'rolled ' : 'avg ') + H.expr), chip('CR', k[3]), chip('Level', +lvIn.value || 1, clsSel.value || 'no class')),
       h('div', { class: 'npcabs' + (scores ? ' rolled' : '') }, ...ABIL.map((ab, i) => h('div', { class: 'npcab' }, h('span', null, ab.slice(0, 3).toUpperCase()), h('b', null, a[i]), h('small', null, (mod(a[i]) >= 0 ? '+' : '') + mod(a[i]))))),
-      h('div', { class: 'npccast muted small' }, scores ? 'Rolled 3d6+2, the best to their class’s abilities. ' : 'The stat line’s own scores. ',
+      h('div', { class: 'npccast muted small' }, (scores ? 'Rolled 3d6+2, the best to their class’s abilities' : 'The stat line’s own scores') + (raceSel.value || asiLevels().length ? `, with ${[raceSel.value ? 'their race’s increases' : '', asiLevels().length ? 'their improvements' : ''].filter(Boolean).join(' and ')}. ` : '. '),
         sp && (sp.top || sp.cantrips) ? `Casts ${sp.cantrips ? sp.cantrips + ' cantrips and ' : ''}${sp.total ? sp.total + ' spells ' : 'spells '}up to level ${sp.top}.` : clsSel.value ? 'No spells at this level.' : ''));
     drawSpells();
   };
@@ -399,11 +411,15 @@ V.quickNPC = async function () {
   // a 5e character: race, class and level, the scores, hit points and the role's AC; the class's and race's features;
   // then their kit (the SRD's cards, into their inventory) and, for a caster, their spells
   async function make5e(nm, k) {
-    const cls = clsSel.value, level = Math.max(1, Math.min(20, +lvIn.value || 1)), race = raceSel.value, a = abil();
+    const cls = clsSel.value, lv = level(), race = raceSel.value, a = finalAbil();
     const hp = hpNow().v, abilities = {}; SHORT2.forEach((x, i) => { abilities[x] = a[i]; });
-    const features = chosenFeatures().map(f => ({ name: fname(f), text: f.text, kind: f.kind }));
+    const P = sheetPlan();
+    const asiFeatCards = asiLevels().map(l => asi[l]).filter(x => x && x.type === 'feat').map(x => feats.find(f => f.id === x.feat)).filter(Boolean);
+    const features = P.cards.map(f => ({ name: f.name.replace(/^Spellcasting: \w+$/, 'Spellcasting'), text: f.text, kind: f.kind })).concat(asiFeatCards.concat(P.feats).map(f => ({ name: f.name, text: f.text, kind: 'feat' })));
     const sub = subSel.hidden ? '' : subSel.value.replace(/\s*\(.*\)$/, '');
-    const r = await V.send({ t: 'createChar5e', char: { name: nm, sheet, level, cls, race, sub, abilities, saves: SAVES[cls] || [], skills: (SKILLS[cls] || SKILLS['']).split(' '), hp, features } });
+    const languages = V.raceLanguages(baseFeatures()).concat(P.languages);
+    const r = await V.send({ t: 'createChar5e', char: { name: nm, sheet, level: lv, cls, race, sub, abilities, saves: SAVES[cls] || [], skills: [...new Set((SKILLS[cls] || SKILLS['']).split(' ').concat(P.skills))],
+      expertise: P.expertise, profs: V.profsFor({ cls, languages, tools: P.tools }), hp, features } });
     const cid = r && r.id; if (!cid) throw new Error('No character made');
     for (let i = 0; i < 40 && !(state.camp.characters || []).some(x => x.id === cid); i++) await new Promise(res => setTimeout(res, 100));
     const extra = { ac: k[1], npc_ac: k[1] }; if (who.value.trim()) extra.personality_traits = who.value.trim();
@@ -421,9 +437,10 @@ V.quickNPC = async function () {
       await Promise.all(ops);
     }
     const plan = spellBox.checked ? castPlan() : null;
-    if (plan && (plan.cantrips || plan.total)) {
-      await V.loadSpells().catch(() => null);
-      const picked = spellsPicked || V.autoSpells(cls, plan, ed, LIKES[cls]);
+    // their class's spells, and any their features gave them (a High Elf's cantrip, Magical Secrets)
+    const picked = plan && (plan.cantrips || plan.total) ? (spellsPicked || V.autoSpells(cls, plan, ed, LIKES[cls])).slice() : [];
+    for (const sp of P.spells) if (!picked.some(x => x.name === sp.name)) picked.push(sp);
+    if (picked.length) {
       for (const sp of picked) await V.op({ t: 'spell.learn', char: cid, spell: sp }).catch(() => null);   // (in turn: each goes in the next free row)
     }
     return cid;

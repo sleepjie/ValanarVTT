@@ -1736,6 +1736,11 @@
                                 <span class="sheet-equippedlabel" data-i18n="use-as-resource-u">USE AS A RESOURCE</span>
                                 <input class="sheet-equipped" type="checkbox" name="attr_hasattack" value="1">
                                 <span class="sheet-equippedlabel" data-i18n="has-attack-u">HAS AN ATTACK</span>
+                                <input class="sheet-equipped" type="checkbox" name="attr_twohanded" value="1" title="Wielded in two hands: its attack rolls the two-handed damage">
+                                <span class="sheet-equippedlabel" title="Wielded in two hands: its attack rolls the two-handed damage">TWO-HANDED</span>
+                                <span class="sheet-label" title="The damage roll when wielded in two hands (versatile weapons)">2H DMG:</span>
+                                <input class="sheet-subfield sheet-dmg2h" type="text" name="attr_damage2h" placeholder="1d10" style="width:60px">
+                                <input type="hidden" name="attr_damage1h">
                                 <span class="sheet-label" data-i18n="prop:-u">PROP:</span>
                                 <input class="sheet-subfield" type="text" name="attr_itemproperties">
                                 <span class="sheet-label" data-i18n="mods:-u">MODS:</span>
@@ -17277,6 +17282,34 @@
 
 // (Valanar VTT) once per character: attacks roll their damage with them, and the cards name whose they are, the
 // same as the Community sheet's (the setting stays the player's to change back on the Settings page)
+// wielded in two hands (an inventory row's tickbox): its attack rolls the two-handed damage, and the one-handed again
+// when it's unticked. A versatile weapon's "Alternate Damage" fills the two-handed box the first time.
+on("change:repeating_inventory:twohanded change:repeating_inventory:damage2h", function(ev) {
+    var rid = (/^repeating_inventory_(-[^_]+)_/i.exec(ev.sourceAttribute || "") || [])[1];
+    if (!rid) return;
+    var P = "repeating_inventory_" + rid + "_";
+    getAttrs([P + "twohanded", P + "damage2h", P + "damage1h", P + "itemattackid", P + "itemmodifiers"], function(v) {
+        var aid = v[P + "itemattackid"], on2 = v[P + "twohanded"] === "1", mods = v[P + "itemmodifiers"] || "";
+        var alt = (/Alternate Damage:\s*([^,]+)/i.exec(mods) || [])[1], base = (/(?:^|,)\s*Damage:\s*([^,]+)/i.exec(mods) || [])[1];
+        var d2 = (v[P + "damage2h"] || "").trim();
+        var up = {};
+        if (on2 && !d2 && alt) { d2 = alt.trim(); up[P + "damage2h"] = d2; }
+        if (!aid) { if (Object.keys(up).length) setAttrs(up, { silent: true }); return; }
+        var A = "repeating_attack_" + aid + "_dmgbase", C = "repeating_attack_" + aid + "_dmgcustcrit";
+        getAttrs([A, C], function(w) {
+            var cur = w[A] || "", crit = (w[C] || "").trim();
+            if (on2) {
+                if (ev.sourceAttribute && /twohanded$/.test(ev.sourceAttribute)) up[P + "damage1h"] = (base || cur).trim();
+                if (d2) { up[A] = d2; if (crit && crit === cur.trim()) up[C] = d2; }   // (a critical hit's dice go with it, when they were the weapon's own)
+            } else if (ev.sourceAttribute && /twohanded$/.test(ev.sourceAttribute)) {
+                up[A] = (base || v[P + "damage1h"] || cur).trim();   // (the item's own damage first: what was kept may be stale)
+                if (crit && crit === cur.trim()) up[C] = up[A];
+            }
+            // (the attack's rolls are rebuilt: the sheet's own rebuild skips changes made by workers)
+            setAttrs(up, {}, function() { if (up[A] != null) update_attacks(aid); });
+        });
+    });
+});
 on("sheet:opened", function() {
     getAttrs(["vtt_rolls_v1"], function(v) {
         if (v.vtt_rolls_v1) return;

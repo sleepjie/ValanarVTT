@@ -12,6 +12,7 @@ const fs = require('fs');
 const net = require('net');
 const http = require('http');
 const os = require('os');
+const tunnel = require('./tunnel');
 
 // the site: next to this folder while developing; in the app's resources once installed
 const SITE = app.isPackaged ? path.join(process.resourcesPath, 'site') : path.resolve(__dirname, '..');
@@ -100,6 +101,10 @@ function portFor(id) {
 // where a world opens: the menu's choice to a page of the site
 const START = { map: '', wiki: '#/wiki', library: '#/library', table: 'table/', campaigns: 'table/?list' };
 
+// who can join: 'off' (this computer), 'lan' (the same network), 'web' (anywhere: a public link, tunnel.js)
+// (settings.share was true/false before 'web')
+const shareMode = () => settings.share === true || settings.share === 'lan' ? 'lan' : settings.share === 'web' ? 'web' : 'off';
+
 // ───── the server
 // a port: the one used last time if it's free (so links people were sent keep working), else any free one
 function freePort(want) {
@@ -123,11 +128,11 @@ async function startServer() {
   port = await freePort(portFor(current));
   if (port !== settings.ports[current]) { settings.ports[current] = port; saveSettings(); }
   logStream = fs.createWriteStream(path.join(LOGS, 'server.log'), { flags: 'a' });
-  logStream.write(`\n──── ${new Date().toISOString()} · port ${port} · ${settings.share ? 'shared on the network' : 'this computer only'}\n`);
+  logStream.write(`\n──── ${new Date().toISOString()} · port ${port} · ${{ lan: 'shared on the network', web: 'players from anywhere', off: 'this computer only' }[shareMode()]}\n`);
   // Electron's own Node runs the server (no separate Node install needed)
   server = fork(path.join(SITE, 'server', 'server.js'), [], {
     cwd: SITE, stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
-    env: Object.assign({}, process.env, { ELECTRON_RUN_AS_NODE: '1', VTT_DATA: DATA, VTT_PORT: String(port), VTT_HOST: settings.share ? '0.0.0.0' : '127.0.0.1', VTT_DESKTOP: '1', VTT_PACKS: PACKS })
+    env: Object.assign({}, process.env, { ELECTRON_RUN_AS_NODE: '1', VTT_DATA: DATA, VTT_PORT: String(port), VTT_HOST: shareMode() === 'lan' ? '0.0.0.0' : '127.0.0.1', VTT_DESKTOP: '1', VTT_PACKS: PACKS })
   });
   server.stdout.pipe(logStream, { end: false }); server.stderr.pipe(logStream, { end: false });
   server.on('exit', code => {
@@ -138,8 +143,58 @@ async function startServer() {
   });
   await waitUp(port, 60000);
 }
+// ───── players from anywhere: the public link (tunnel.js), started once the server's up, stopped with it
+let link = null;          // { url, stop } while it runs
+let linking = false;
+async function startLink(quiet) {
+  if (link || linking || !server) return link;
+  linking = true; buildMenu();
+  try {
+    let [exe, dest] = tunnel.locate(app.isPackaged ? process.resourcesPath : null, USER);
+    if (!exe) {
+      if (!tunnel.canDownload()) throw new Error('This needs Cloudflare’s free cloudflared program, which isn’t made for this computer: install it from Cloudflare, then try again.');
+      const { response } = await dialog.showMessageBox(win, { type: 'question', title: 'Players from anywhere', buttons: ['Download it', 'Not now'], defaultId: 0, cancelId: 1,
+        message: 'This needs Cloudflare’s free cloudflared program (about 60 MB, once).',
+        detail: 'It gives your world a public address while you play, with no account or router settings. Download it from Cloudflare’s GitHub page now?' });
+      if (response !== 0) throw Object.assign(new Error('cancelled'), { quiet: true });
+      exe = await tunnel.download(dest, f => { if (win) win.setProgressBar(f); });
+      if (win) win.setProgressBar(-1);
+    }
+    const logT = fs.createWriteStream(path.join(LOGS, 'link.log'), { flags: 'a' });
+    logT.write(`\n──── ${new Date().toISOString()} · port ${port}\n`);
+    const p = port;
+    link = await tunnel.start({ exe, port: p, log: t => logT.write(t), onExit: () => {
+      const was = link; link = null; buildMenu();
+      if (was && server && port === p && !quitting) dialog.showMessageBox(win, { type: 'warning', title: 'The link for players stopped', message: 'The link for players stopped working.', detail: 'Players will lose their connection. Start a new link (players will need the new address)?', buttons: ['Start a new link', 'Not now'] })
+        .then(({ response }) => { if (response === 0) startLink(); });
+    } });
+    if (server) server.send({ type: 'publicUrl', url: link.url });
+    buildMenu();
+    if (!quiet) showLink();
+    return link;
+  } catch (e) {
+    if (win) win.setProgressBar(-1);
+    if (!e.quiet) dialog.showMessageBox(win, { type: 'error', title: 'Players from anywhere', message: 'The link for players couldn’t be started.', detail: (e.message || String(e)) + '\n\nThe details are in link.log in ' + LOGS });
+    settings.share = 'off'; saveSettings();
+    return null;
+  } finally { linking = false; buildMenu(); }
+}
+function stopLink() {
+  if (!link) return;
+  const l = link; link = null; l.stop();
+  if (server) try { server.send({ type: 'publicUrl', url: '' }); } catch (e) { /* gone */ }
+  buildMenu();
+}
+function showLink() {
+  if (!link) return;
+  dialog.showMessageBox(win, { type: 'info', title: 'Players can join from anywhere', message: 'Your world is online while you play.',
+    detail: `Its address for this session:\n${link.url}\n\nTo bring players in, make them invite links on the tabletop (the Players tab in a campaign): the links use this address. It changes each time you start the app, so send new ones next session.\n\nNobody arriving this way is let in as you: they need an invite link or an account.`,
+    buttons: ['Copy the address', 'OK'], defaultId: 0 }).then(({ response }) => { if (response === 0) clipboard.writeText(link ? link.url : ''); });
+}
+
 // stopped with a save: asked over the message channel (Windows gives a child process no signal to save on), then made to
 function stopServer() {
+  stopLink();
   return new Promise(res => {
     if (!server) return res();
     const s = server, t = setTimeout(() => { try { s.kill(); } catch (e) { /* gone */ } }, 8000);
@@ -149,16 +204,27 @@ function stopServer() {
 }
 async function restart() {
   quitting = true; await stopServer(); quitting = false;
-  try { await startServer(); if (win) win.loadURL(siteURL()); } catch (e) { fail(e); }
+  try { await startServer(); if (win) win.loadURL(siteURL()); if (shareMode() === 'web') startLink(); } catch (e) { fail(e); }
+}
+// who can join, changed from the menu: the server again for the network (it listens wider), the link on or off
+async function setShare(mode) {
+  const was = shareMode();
+  settings.share = mode; saveSettings(); buildMenu();
+  if (!current) return;
+  if ((was === 'lan') !== (mode === 'lan')) { await restart(); if (mode === 'lan') lanDialog(); return; }
+  if (mode === 'web') startLink(); else stopLink();
+}
+function lanDialog() {
+  dialog.showMessageBox(win, { type: 'info', title: 'Players can join', message: 'Players on your network can now join.', detail: lanLink() ? 'Send them this link: ' + lanLink() + '\n\nWindows may ask whether to let the app through its firewall: allow it on private networks.' : 'This computer has no network address at the moment.' });
 }
 // a world, from the menu: its server started, the window on the page chosen
 async function play(o) {
   if (server) { quitting = true; await stopServer(); quitting = false; }
   current = o.world; DATA = path.join(WORLDS, current);
   settings.world = current; settings.start = START[o.start] != null ? o.start : 'map'; settings.rules = o.rules === '2d6' ? '2d6' : '5e';
-  settings.share = !!o.share; settings.skipMenu = !!o.remember; saveSettings(); buildMenu();
+  settings.share = ['lan', 'web'].includes(o.share) ? o.share : o.share === true ? 'lan' : 'off'; settings.skipMenu = !!o.remember; saveSettings(); buildMenu();
   if (win) win.loadFile(path.join(__dirname, 'starting.html'));
-  try { await startServer(); if (win) win.loadURL(siteURL() + START[settings.start]); } catch (e) { fail(e); }
+  try { await startServer(); if (win) win.loadURL(siteURL() + START[settings.start]); if (shareMode() === 'web') startLink(); } catch (e) { fail(e); }
 }
 // back to the menu: the world saved and its server stopped
 async function toMenu() {
@@ -198,7 +264,7 @@ function fail(e) {
 
 // ───── the menu (Alt shows it)
 function buildMenu() {
-  const share = !!settings.share;
+  const mode = shareMode();
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     { label: 'File', submenu: [
       { label: 'Main menu', accelerator: 'CmdOrCtrl+Shift+M', click: () => toMenu() },
@@ -208,11 +274,12 @@ function buildMenu() {
       { type: 'separator' },
       { role: 'quit' }] },
     { label: 'Players', submenu: [
-      { label: 'Let players on my network join', type: 'checkbox', checked: share, enabled: !!current, click: async item => {
-        settings.share = item.checked; saveSettings(); buildMenu(); await restart();
-        if (item.checked) dialog.showMessageBox(win, { type: 'info', title: 'Players can join', message: 'Players on your network can now join.', detail: lanLink() ? 'Send them this link: ' + lanLink() + '\n\nWindows may ask whether to let the app through its firewall: allow it on private networks.' : 'This computer has no network address at the moment.' });
-      } },
-      { label: 'Copy the link for players', enabled: share && !!current, click: () => { const l = lanLink(); if (l) clipboard.writeText(l); } }] },
+      { label: 'Just me (this computer)', type: 'radio', checked: mode === 'off', enabled: !!current, click: () => setShare('off') },
+      { label: 'Players on my network', type: 'radio', checked: mode === 'lan', enabled: !!current, click: () => setShare('lan') },
+      { label: linking ? 'Players from anywhere (starting…)' : 'Players from anywhere (online)', type: 'radio', checked: mode === 'web', enabled: !!current && !linking, click: () => setShare('web') },
+      { type: 'separator' },
+      { label: 'Copy the link for players', enabled: !!current && (mode === 'lan' || !!link), click: () => { const l = mode === 'web' ? link && link.url : lanLink(); if (l) clipboard.writeText(l); } },
+      { label: 'Show the address…', enabled: !!link, click: () => showLink() }] },
     { label: 'View', submenu: [{ role: 'reload' }, { role: 'togglefullscreen' }, { type: 'separator' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'toggleDevTools' }] },
     { label: 'Help', submenu: [
       { label: 'The source code (GitHub)', click: () => shell.openExternal('https://github.com/sleepjie/ValanarVTT') },
@@ -224,7 +291,7 @@ const lanLink = () => { const a = lanAddress(); return a ? `http://${a}:${port}/
 // ───── start and stop
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
 // the menu page's questions and answers (preload.js)
-ipcMain.handle('menu:get', () => ({ worlds: listWorlds(), world: settings.world, start: settings.start || 'map', rules: settings.rules || '5e', share: !!settings.share, remember: !!settings.skipMenu, version: app.getVersion() }));
+ipcMain.handle('menu:get', () => ({ worlds: listWorlds(), world: settings.world, start: settings.start || 'map', rules: settings.rules || '5e', share: shareMode(), remember: !!settings.skipMenu, version: app.getVersion() }));
 ipcMain.handle('menu:play', (e, o) => { play(o); });
 ipcMain.handle('menu:new', (e, name) => newWorld(name));
 ipcMain.handle('menu:folder', (e, id) => { const d = path.join(WORLDS, slug(id) === id ? id : ''); if (id && fs.existsSync(d)) shell.openPath(d); });

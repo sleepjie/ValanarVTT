@@ -326,9 +326,21 @@ V.featuresFor = function (a, ed) {
   // one Darkvision, even when the race and the subrace both give it: the more particular one's (the Variant Human's
   // Ability Score Increase is instead of the human's)
   const spec = f => Math.max(0, ...(f.races || []).filter(r => raceHas(race, r)).map(r => r.length));
-  const names = new Set(), keep = new Set();
-  for (const f of out.filter(f => f.kind === 'race').sort((x, y) => spec(y) - spec(x))) { const n = f.name.toLowerCase(); if (!names.has(n)) { names.add(n); keep.add(f); } }
-  return out.filter(f => f.kind !== 'race' || keep.has(f));
+  // A subrace's Ability Score Increase is as well as its race's (a Hill Dwarf: +2 Con and +1 Wis), unless it says it
+  // replaces it (the Variant Human's); the two are named for whose they are
+  const names = new Set(), keep = new Set(), renamed = new Map();
+  let asi = 0, replaced = false;
+  for (const f of out.filter(f => f.kind === 'race').sort((x, y) => spec(y) - spec(x))) {
+    const n = f.name.toLowerCase();
+    if (/^ability score increase$/.test(n)) {
+      if (replaced) continue;
+      if (/\breplace/i.test(f.text || '')) replaced = true;
+      keep.add(f); asi++; continue;
+    }
+    if (!names.has(n)) { names.add(n); keep.add(f); }
+  }
+  if (asi > 1) for (const f of keep) if (/^ability score increase$/i.test(f.name)) { const r = (f.races || []).filter(x => raceHas(race, x)).sort((a, b) => b.length - a.length)[0]; if (r) renamed.set(f, Object.assign({}, f, { name: `${f.name} (${r})` })); }
+  return out.filter(f => f.kind !== 'race' || keep.has(f)).map(f => renamed.get(f) || f);
 };
 V.raceHas = (race, r) => raceHas(String(race || '').toLowerCase(), r);
 
@@ -392,7 +404,7 @@ V.featureChoices = function (f, lv, ed) {
     if (!count) count = /fighting style|hunter's prey|defensive tactics|multiattack|superior hunter|pact boon|draconic ancestry|circle of the land|circle spells|totem|aspect of the beast|dragon ancestor/i.test(f.name) ? 1 : 0;
     if (!count) return null;
     const intro = String(f.text || '').split(/\n/)[0];
-    return { count: Math.min(count, kids.length), intro, options: kids.map(x => ({ id: x.id, name: x.name.replace(/^[^:]+:\s*/, ''), text: x.text, card: x })) };
+    return { count: Math.min(count, kids.length), intro, options: kids.map(x => ({ id: x.id, name: x.name.replace(/^[^:]+:\s*/, '').replace(/^(.+?) \((.+)\)$/, (m0, a, b) => a.toLowerCase() === f.name.toLowerCase() ? b : m0), text: x.text, card: x })) };   // ("Draconic Ancestry (Black)": Black)
   }
   if (!count) return null;
   const read = readOptions(f, all.filter(x => x.cls === f.cls && x !== f));

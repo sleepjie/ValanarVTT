@@ -3748,3 +3748,7 @@ button[type=roll].sheet-feature-show::before { margin: 0 !important; }
 /* the sheet's title (in place of Roll20's logo) */
 .sheet-vtt-title { font: 700 20px/1.1 Georgia, "Times New Roman", serif; color: #8b1e1e; padding-top: 6px; }
 .sheet-vtt-title span { display: block; font: italic 13px/1.4 Georgia, serif; color: #6b5a48; }
+/* (Valanar) a melee weapon wielded in two hands: a tickbox and its two-handed damage, under the weapon's name */
+.sheet-twoh { display: flex; align-items: center; gap: 3px; font-size: 10px; opacity: .85; margin-top: 2px; }
+.sheet-twoh input[type=checkbox] { width: 12px; height: 12px; margin: 0; }
+.sheet-twoh input[type=text] { width: 48px !important; font-size: 10px; padding: 0 2px; height: 16px; }

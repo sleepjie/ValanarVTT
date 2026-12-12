@@ -1,13 +1,14 @@
 {
   "name": "valanar-vtt-desktop",
   "productName": "Valanar VTT",
-  "version": "0.93.0",
+  "version": "0.94.0",
   "description": "The desktop app: the world atlas, wiki and virtual tabletop, with its server built in",
   "license": "AGPL-3.0-only",
   "private": true,
   "main": "main.js",
   "scripts": {
     "start": "electron .",
+    "predist": "node get-cloudflared.js",
     "dist": "electron-builder --win --x64",
     "dist:dir": "electron-builder --win --x64 --dir"
   },
@@ -27,9 +28,15 @@
       "preload.js",
       "starting.html",
       "menu.html",
+      "tunnel.js",
       "package.json"
     ],
     "extraResources": [
+      {
+        "from": "bin",
+        "to": "bin",
+        "filter": ["cloudflared.exe", "cloudflared-LICENSE"]
+      },
       {
         "from": "..",
         "to": "site",

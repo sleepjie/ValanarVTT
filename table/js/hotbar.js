@@ -40,19 +40,48 @@ function rows(a, re) {
   return [...out.values()];
 }
 const dmgDice = s => (/^\s*([0-9d+\-\s]+)/i.exec(String(s || '')) || [])[1];
+// a versatile weapon's damage in two hands: what its row says, else its card's "Versatile (1d10)" (a longsword, a spear…)
+const VERS = /versatile\s*\((\d+d\d+)\)/i;
+function versOf(name, extra) {
+  const m = VERS.exec(extra || ''); if (m) return m[1];
+  const all = V.allItems ? V.allItems() : [], n = String(name || '').toLowerCase().replace(/\s*[+]\d\b|\b[+]\d\s*/g, '').replace(/,.*$/, '').trim();
+  const it = all.find(i => i.name.toLowerCase() === n) || all.find(i => i.kind === 'weapon' && n.includes(i.name.toLowerCase()));
+  const mm = it && VERS.exec([].concat(it.props || []).join(' ') + ' ' + (it.text || ''));
+  return mm ? mm[1] : '';
+}
+// in two hands: the 1H dice swapped for the 2H ("1d8+1" → "1d10+1")
+const twoHanded = (one, dice) => String(one || '').replace(/^\s*\d+d\d+/, dice) || dice;
 function attacksOf(ch, a) {
   const out = [];
   if (ch.sheet === 'dnd5e') {      // the community sheet: six melee and six ranged slots
     for (const kind of ['melee', 'ranged']) for (let i = 1; i <= 6; i++) {
       const n = clean(a[kind + 'weaponname' + i]); if (!n) continue;
-      out.push({ name: n, kind, hit: a[kind + 'tohit' + i], dmg: [a[kind + 'dmg' + i], a[kind + 'dmgtype' + i]].filter(Boolean).join(' '),
-        ref: (kind === 'melee' ? 'MeleeAttack' : 'RangedAttack') + i });
+      const at = { name: n, kind, hit: a[kind + 'tohit' + i], dmg: [a[kind + 'dmg' + i], a[kind + 'dmgtype' + i]].filter(Boolean).join(' '),
+        ref: (kind === 'melee' ? 'MeleeAttack' : 'RangedAttack') + i };
+      if (kind === 'melee') {   // its tickbox for two hands, and the damage there
+        const on2 = a['meleetwohand' + i] === '1', one = on2 ? (a['meleedmg1h' + i] || '') : (a[kind + 'dmg' + i] || ''), own = clean(a['meleedmg2h' + i]), v = own || versOf(n);
+        if (v) at.two = { grip: 'meleetwohand' + i, field: 'meleedmg2h' + i, fill: own ? null : twoHanded(one, v), dmg: own || twoHanded(one, v), on: on2, one, cur: a[kind + 'dmg' + i] };
+      }
+      out.push(at);
     }
   }
-  if (!out.length) for (const r of rows(a, /^attack$/i)) {   // the legacy sheet's attacks (and imported ones)
-    const n = clean(r.atkname); if (!n) continue;
-    out.push({ name: n, kind: /range|bow|sling|dart|javelin|crossbow|blowgun/i.test(n + ' ' + (r.atkrange || '')) ? 'ranged' : 'melee', hit: r.atkbonus, dmg: clean(r.atkdmgtype),
-      ref: ch.sheet === 'dnd5e_legacy' ? `repeating_attack_${r.id}_attack` : null, row: r });
+  if (!out.length) {   // the legacy sheet's attacks (and imported ones)
+    const inv = ch.sheet === 'dnd5e_legacy' ? rows(a, /^inventory$/i) : [];
+    for (const r of rows(a, /^attack$/i)) {
+      const n = clean(r.atkname); if (!n) continue;
+      const at = { name: n, kind: /range|bow|sling|dart|javelin|crossbow|blowgun/i.test(n + ' ' + (r.atkrange || '')) ? 'ranged' : 'melee', hit: r.atkbonus, dmg: clean(r.atkdmgtype),
+        ref: ch.sheet === 'dnd5e_legacy' ? `repeating_attack_${r.id}_attack` : null, row: r };
+      // the inventory row it belongs to: its tickbox for two hands, and its two-handed damage
+      // (an item and attack that don't know each other yet, by name: linked on the sheet before its first two-handed roll)
+      const linked = inv.find(x => String(x.itemattackid || '').toLowerCase() === r.id.toLowerCase());
+      const it = linked || (!r.itemid && inv.find(x => !x.itemattackid && clean(x.itemname).toLowerCase() === n.toLowerCase()));
+      if (it && at.kind === 'melee') {
+        const alt = ((/Alternate Damage:\s*([^,]+)/i.exec(it.itemmodifiers || '') || [])[1] || '').trim(), own = clean(it.damage2h), v = own || alt || versOf(n, it.itemproperties || '');
+        if (v) at.two = { grip: `repeating_inventory_${it.id}_twohanded`, field: `repeating_inventory_${it.id}_damage2h`, fill: own ? null : v, dmg: v, on: it.twohanded === '1',
+          cur: r.dmgbase, one: [it.twohanded === '1' ? it.damage1h || r.dmgbase : r.dmgbase, r.dmgtype].filter(Boolean).join(' '), link: linked ? null : { [`repeating_inventory_${it.id}_itemattackid`]: r.id } };
+      }
+      out.push(at);
+    }
   }
   return out;
 }
@@ -146,7 +175,15 @@ function iconFor(f) {
 
 // ───────── doing things ─────────
 const speakAs = () => ($('#speakAs') && $('#speakAs').value) || undefined;
-function rollAttack(ch, at) {
+// grip: '1' or '2' for a versatile weapon (the sheet's two-handed tickbox set first, its damage filled in if it has none)
+function rollAttack(ch, at, grip) {
+  if (at.ref && at.two && grip) {
+    // (ticked already but the attack still has its one-handed dice — just linked, or set by hand: off and on again)
+    const dice = x => (/\d+d\d+/.exec(String(x || '')) || [''])[0];
+    const stale = grip === '2' && (at.two.link || (at.two.on && dice(at.two.cur) !== dice(at.two.dmg)));
+    const steps = [at.two.link || null].concat(grip === '2' ? [at.two.fill ? { [at.two.field]: at.two.fill } : null, stale ? { [at.two.grip]: '0' } : null, { [at.two.grip]: '1' }] : [{ [at.two.grip]: '0' }]).filter(Boolean);
+    return V.runSheetButton(ch.id, at.ref, steps);
+  }
   if (at.ref) return V.runSheetButton(ch.id, at.ref);
   // no button for it on this sheet: roll it straight (to hit, then damage)
   const hit = String(at.hit || '+0').replace(/\s/g, ''), as = ch.name;
@@ -197,6 +234,7 @@ function warmUp(c) {   // its sheet's attributes, its features and spells; and a
   want(c.char);
   if (V.loadFeatures) V.loadFeatures().then(() => drawAll()).catch(() => {});
   if (V.loadSpells) V.loadSpells().catch(() => {});
+  if (V.loadItems) V.loadItems().then(() => drawAll()).catch(() => {});   // (which weapons are versatile)
 }
 function update() {
   const B = live(), t = target();
@@ -277,9 +315,15 @@ function draw(B) {
   const parts = [pin, who];
   if (is5e) {
     const atks = attacksOf(ch, a);
-    if (atks.length) parts.push(h('div', { class: 'hbgrp' }, ...atks.slice(0, 6).map(at =>
-      btn('atk', at.kind === 'ranged' ? 'bow-arrow' : 'sword-brandish', at.name, `${at.name}${at.hit ? ' · ' + (/^[+-]/.test(at.hit) ? at.hit : '+' + at.hit) + ' to hit' : ''}${at.dmg ? ' · ' + at.dmg : ''}\nClick to roll`, () => rollAttack(ch, at),
-        { oncontextmenu: e => { e.preventDefault(); V.openSheet(ch.id); } }))));
+    // a versatile weapon (a longsword) has two: in one hand, and in two (the sheet's tickbox is set to match before it rolls)
+    const hitTxt = at => at.hit ? ' · ' + (/^[+-]/.test(at.hit) ? at.hit : '+' + at.hit) + ' to hit' : '';
+    if (atks.length) parts.push(h('div', { class: 'hbgrp' }, ...atks.slice(0, 6).flatMap(at => at.two ? [
+      btn('atk', 'sword-brandish', at.name, `${at.name}, in one hand${hitTxt(at)} · ${clean(at.two.one || at.dmg) || 'its one-handed damage'}\nClick to roll`, () => rollAttack(ch, at, '1'),
+        { oncontextmenu: e => { e.preventDefault(); V.openSheet(ch.id); } }),
+      (b => { b.append(h('span', { class: 'hb2h' }, '2H')); return b; })(btn('atk two', 'broadsword', at.name, `${at.name}, in two hands${hitTxt(at)} · ${at.two.dmg}\nClick to roll (its two-handed tickbox on the sheet is ticked to match)`, () => rollAttack(ch, at, '2'),
+        { oncontextmenu: e => { e.preventDefault(); V.openSheet(ch.id); } }))] : [
+      btn('atk', at.kind === 'ranged' ? 'bow-arrow' : 'sword-brandish', at.name, `${at.name}${hitTxt(at)}${at.dmg ? ' · ' + at.dmg : ''}\nClick to roll`, () => rollAttack(ch, at),
+        { oncontextmenu: e => { e.preventDefault(); V.openSheet(ch.id); } })])));
     const npc = npcActionsOf(ch, a);
     if (npc.length) parts.push(h('div', { class: 'hbgrp' }, ...npc.slice(0, 12).map(x =>
       btn('atk', x.multi ? 'crossed-swords' : x.ranged ? 'bow-arrow' : x.attack ? 'sword-brandish' : x.save ? 'magic-swirl' : 'star-swirl', x.name,
@@ -298,7 +342,8 @@ function draw(B) {
   bag.addEventListener('mouseenter', () => showBag(bag, ch));
   bag.addEventListener('mouseleave', () => hideBag(false));
   const init = btn('init', 'dice-twenty-faces-twenty', 'Initiative', 'Roll initiative (into the turn order)', () => rollInit(ch, tok));
-  parts.push(h('div', { class: 'hbgrp' }, init, bag), grip);
+  const saves = is5e ? btn('tray saves' + (B.tray && B.tray.kind === 'saves' ? ' on' : ''), 'checked-shield', 'Saves', 'Saving throws: pick the ability', () => openTray(B, 'saves')) : null;
+  parts.push(h('div', { class: 'hbgrp' }, init, saves, bag), grip);
   bar.replaceChildren(...parts);
   // the keys, as in an MMO: 1 to 9 for the slots from the left (0 still fits the map to the screen); the bar along the bottom only
   if (!B.pinned) [...bar.querySelectorAll('.hb')].slice(0, 9).forEach((b, i) => { const k = String(i + 1); b.dataset.key = k; b.prepend(h('span', { class: 'hbk' }, k)); });
@@ -393,6 +438,14 @@ function fillTray(B) {
       cards.push(c);
     }
     tray.el.replaceChildren(head('Features', 'Click to show in the chat · right-click to read'), h('div', { class: 'hbcards' }, ...cards));
+  } else if (tray.kind === 'saves') {
+    // the sheet's own saving throw buttons (its proficiency and bonuses), NPC or not
+    const npc = +a.is_npc, legacy = /legacy/.test(ch.sheet || '');
+    const AB = [['Strength', 'str'], ['Dexterity', 'dex'], ['Constitution', 'con'], ['Intelligence', 'int'], ['Wisdom', 'wis'], ['Charisma', 'cha']];
+    const ref = ([L, s3]) => legacy ? (npc ? `npc_${s3}_save` : `${L.toLowerCase()}_save`) : (npc ? `NPC_${L}_Save` : `${L}_Save`);
+    const bonus = ([L, s3]) => { const v = npc ? (a[`npc_${s3}_save`] ?? a[`npc_${s3}_save_base`]) : (a[`${L.toLowerCase()}_save_bonus`] ?? a[`${L.toLowerCase()}_save`]); return v != null && String(v).trim() !== '' && isFinite(+v) ? (+v >= 0 ? '+' : '') + (+v) : ''; };
+    tray.el.replaceChildren(head('Saving throws', 'Click to roll from the sheet'),
+      h('div', { class: 'hbsaves' }, ...AB.map(x => h('button', { class: 'btn', onclick: () => { V.runSheetButton(ch.id, ref(x)); closeTray(B); } }, h('b', null, x[1].toUpperCase()), ' ', x[0], bonus(x) ? h('span', { class: 'muted' }, ' ' + bonus(x)) : null))));
   } else {
     for (const f of V.STANDARD_ACTIONS || []) {
       const c = V.featureCardEl(f, { mini: true, onclick: () => V.featureToChat(f, { as: ch.name }) });

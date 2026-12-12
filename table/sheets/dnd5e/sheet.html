@@ -10362,7 +10362,7 @@
 					<input type="checkbox" value="@{PB}" name="attr_pbmelee1" checked="checked">
 				</div>
 				<div class="sheet-col-1-6">
-					<input type="text" name="attr_meleeweaponname1">
+					<input type="text" name="attr_meleeweaponname1"><span class="sheet-twoh" title="Wielded in two hands: the attack rolls the two-handed damage"><input type="checkbox" value="1" name="attr_meleetwohand1">2H <input type="text" name="attr_meleedmg2h1" placeholder="1d10" title="The damage roll in two hands"></span><input type="hidden" name="attr_meleedmg1h1">
 				</div>
 				<div class="sheet-col-1-12">
 					<select name="attr_meleeattackstat1">
@@ -10474,7 +10474,7 @@
 					<input type="checkbox" value="@{PB}" name="attr_pbmelee2" checked="checked">
 				</div>
 				<div class="sheet-col-1-6">
-					<input type="text" name="attr_meleeweaponname2">
+					<input type="text" name="attr_meleeweaponname2"><span class="sheet-twoh" title="Wielded in two hands: the attack rolls the two-handed damage"><input type="checkbox" value="1" name="attr_meleetwohand2">2H <input type="text" name="attr_meleedmg2h2" placeholder="1d10" title="The damage roll in two hands"></span><input type="hidden" name="attr_meleedmg1h2">
 				</div>
 				<div class="sheet-col-1-12">
 					<select name="attr_meleeattackstat2">
@@ -10586,7 +10586,7 @@
 					<input type="checkbox" value="@{PB}" name="attr_pbmelee3" checked="checked">
 				</div>
 				<div class="sheet-col-1-6">
-					<input type="text" name="attr_meleeweaponname3">
+					<input type="text" name="attr_meleeweaponname3"><span class="sheet-twoh" title="Wielded in two hands: the attack rolls the two-handed damage"><input type="checkbox" value="1" name="attr_meleetwohand3">2H <input type="text" name="attr_meleedmg2h3" placeholder="1d10" title="The damage roll in two hands"></span><input type="hidden" name="attr_meleedmg1h3">
 				</div>
 				<div class="sheet-col-1-12">
 					<select name="attr_meleeattackstat3">
@@ -10698,7 +10698,7 @@
 					<input type="checkbox" value="@{PB}" name="attr_pbmelee4" checked="checked">
 				</div>
 				<div class="sheet-col-1-6">
-					<input type="text" name="attr_meleeweaponname4">
+					<input type="text" name="attr_meleeweaponname4"><span class="sheet-twoh" title="Wielded in two hands: the attack rolls the two-handed damage"><input type="checkbox" value="1" name="attr_meleetwohand4">2H <input type="text" name="attr_meleedmg2h4" placeholder="1d10" title="The damage roll in two hands"></span><input type="hidden" name="attr_meleedmg1h4">
 				</div>
 				<div class="sheet-col-1-12">
 					<select name="attr_meleeattackstat4">
@@ -10810,7 +10810,7 @@
 					<input type="checkbox" value="@{PB}" name="attr_pbmelee5" checked="checked">
 				</div>
 				<div class="sheet-col-1-6">
-					<input type="text" name="attr_meleeweaponname5">
+					<input type="text" name="attr_meleeweaponname5"><span class="sheet-twoh" title="Wielded in two hands: the attack rolls the two-handed damage"><input type="checkbox" value="1" name="attr_meleetwohand5">2H <input type="text" name="attr_meleedmg2h5" placeholder="1d10" title="The damage roll in two hands"></span><input type="hidden" name="attr_meleedmg1h5">
 				</div>
 				<div class="sheet-col-1-12">
 					<select name="attr_meleeattackstat5">
@@ -10922,7 +10922,7 @@
 					<input type="checkbox" value="@{PB}" name="attr_pbmelee6" checked="checked">
 				</div>
 				<div class="sheet-col-1-6">
-					<input type="text" name="attr_meleeweaponname6">
+					<input type="text" name="attr_meleeweaponname6"><span class="sheet-twoh" title="Wielded in two hands: the attack rolls the two-handed damage"><input type="checkbox" value="1" name="attr_meleetwohand6">2H <input type="text" name="attr_meleedmg2h6" placeholder="1d10" title="The damage roll in two hands"></span><input type="hidden" name="attr_meleedmg1h6">
 				</div>
 				<div class="sheet-col-1-12">
 					<select name="attr_meleeattackstat6">
@@ -18746,6 +18746,21 @@
         setAttrs(update, {silent: true});
     };
 
+    // a melee weapon wielded in two hands (its 2H tickbox): its damage becomes the two-handed roll, and back again
+    [1, 2, 3, 4, 5, 6].forEach(function(i) {
+        on("change:meleetwohand" + i + " change:meleedmg2h" + i, function(ev) {
+            getAttrs(["meleetwohand" + i, "meleedmg2h" + i, "meleedmg1h" + i, "meleedmg" + i, "meleecritdmg" + i], function(v) {
+                var on2 = v["meleetwohand" + i] === "1", d2 = (v["meleedmg2h" + i] || "").trim(), up = {};
+                var toggled = /twohand/.test(ev.sourceAttribute || "");
+                // (a critical hit's dice go with it, when they were the weapon's own)
+                var dice = function(x) { return ((x || "").match(/^\s*\d+d\d+/) || [""])[0].trim(); };
+                var crit = v["meleecritdmg" + i] || "", now = v["meleedmg" + i] || "";
+                if (on2) { if (toggled) up["meleedmg1h" + i] = now; if (d2) { up["meleedmg" + i] = d2; if (dice(crit) && dice(crit) === dice(toggled ? now : v["meleedmg1h" + i])) up["meleecritdmg" + i] = crit.replace(dice(crit), dice(d2)); } }
+                else if (toggled && v["meleedmg1h" + i]) { up["meleedmg" + i] = v["meleedmg1h" + i]; if (dice(crit) && dice(crit) === dice(now)) up["meleecritdmg" + i] = crit.replace(dice(crit), dice(v["meleedmg1h" + i])); }
+                setAttrs(up);
+            });
+        });
+    });
   </script>
 </div>
 <rolltemplate class="sheet-rolltemplate-5eDefault">

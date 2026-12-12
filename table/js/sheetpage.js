@@ -66,8 +66,19 @@
       parent.postMessage({ t: 'sheetPoppedOut', ch: chid }, location.origin);
     };
   }
+  // a roll with the sheet set a certain way first (a versatile weapon in two hands: its tickbox, then its attack): each
+  // step's changes go in as if typed, the sheet's workers do their work, then the button is pressed
+  const settle = async () => { let last = '', same = 0; for (let i = 0; i < 25 && same < 2; i++) { await new Promise(r => setTimeout(r, 120)); const now = JSON.stringify(RS.attrs()); same = now === last ? same + 1 : 0; last = now; } };
+  async function runWith(ref, steps) {
+    for (const st of steps || []) {
+      const diff = Object.entries(st || {}).filter(([k, v]) => String(RS.attrs()[k.toLowerCase()] ?? '') !== String(v));
+      if (!diff.length) continue;
+      RS.setAttrs(Object.fromEntries(diff)); await settle();
+    }
+    return RS.runButton(ref);
+  }
   window.addEventListener('message', e => {
-    if (e.origin === location.origin && e.data && e.data.t === 'runButton' && built) RS.runButton(e.data.ref);
+    if (e.origin === location.origin && e.data && e.data.t === 'runButton' && built) { if (e.data.steps) runWith(e.data.ref, e.data.steps); else RS.runButton(e.data.ref); }
     if (e.origin === location.origin && e.data && e.data.t === 'night') applyTone();
     if (e.origin === location.origin && e.data && e.data.t === 'toggleTone') toggleTone();
   });

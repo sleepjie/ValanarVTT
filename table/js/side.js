@@ -61,10 +61,13 @@ function msgEl(m) {
     h('div', { class: 'who' }, m.from, tag ? h('span', { class: 'tag' }, tag) : null),
     m.kind === 'roll' ? (m.roll2 ? pairEl(m.roll, m.roll2) : m.three ? threeEl(m.roll) : rollEl(m.roll)) : h('div', { class: 'txt' }, m.text));
 }
-function scrollChat(force) {
-  const near = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
-  if (force || near) log.scrollTop = log.scrollHeight;
-}
+// new messages bring the chat to the bottom; it stays there as pictures and cards in them finish loading. Scrolled up
+// to read back, it's left where it is until you come back down.
+let chatPinned = true;
+function scrollChat() { chatPinned = true; log.scrollTop = log.scrollHeight; }
+log.addEventListener('scroll', () => { chatPinned = log.scrollHeight - log.scrollTop - log.clientHeight < 40; }, { passive: true });
+log.addEventListener('load', () => { if (chatPinned) log.scrollTop = log.scrollHeight; }, true);
+if (window.ResizeObserver) new ResizeObserver(() => { if (chatPinned) log.scrollTop = log.scrollHeight; }).observe(log);
 // a message with a delete button (the GM can delete any message, everyone else their own)
 const BIN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13.5h9l1-13.5"/></svg>';
 // the speaker's picture: their character's portrait, or the picture of the token they spoke as
@@ -103,7 +106,7 @@ on('chat', m => {
   if (m.reset) log.replaceChildren();
   for (const msg of m.msgs) log.append(msgBox(msg));
   while (log.children.length > 400) log.firstChild.remove();
-  scrollChat(m.reset || (m.msgs[0] && m.msgs[0].uid === state.me.id));
+  scrollChat();
   if (!m.reset && !$('#tab-chat').classList.contains('on')) $('#side .tabs [data-tab=chat]').style.color = '#c9a45c';
 });
 $('#side .tabs [data-tab=chat]').addEventListener('click', e => { e.currentTarget.style.color = ''; });
@@ -553,6 +556,8 @@ function fillTokenPanel(p, id) {
     t.prop ? null : h('div', { class: 'conds' }, ...V.CONDITIONS.map(([name, , col, ic]) => h('button', { class: (t.conditions || []).includes(name) ? 'on' : null, style: `--cc:${col}`, disabled: !mine,
       onclick: () => { const c = new Set(t.conditions || []); c.has(name) ? c.delete(name) : c.add(name); set({ conditions: [...c] }); } }, ic ? V.condSvg(ic) : null, name))),
     mine && V.tokenPanelLight ? V.tokenPanelLight(t, set) : null,
+    gm && V.FX_LIVE ? h('div', null, h('label', null, 'Animated effect'), h('select', { style: 'width:100%', title: 'Flames, smoke or a glow on it, moving with it (the effects tool, X, puts down fires of its own too)', onchange: e => set({ fx: e.target.value || null }) },
+      h('option', { value: '' }, 'None'), ...Object.entries(V.FX_LIVE).map(([k, d]) => h('option', { value: k, selected: t.fx === k || null }, d.name)))) : null,
     gm ? h('div', null,
       t.prop || t.item ? null : h('label', null, 'Controlled by'),
       t.prop || t.item ? null : h('div', { class: 'owners' }, ...state.camp.members.filter(m => m.role !== 'gm').map(m => h('label', { class: 'inline' },

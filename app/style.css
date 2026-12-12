@@ -1979,40 +1979,6 @@ body.drift-on:not(.drift-cursor) #map, body.drift-on:not(.drift-cursor) .leaflet
 .reachsum { border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; margin: 8px 0; background: color-mix(in srgb, var(--hi) 40%, transparent); }
 .reachsum ul { margin: 6px 0 4px 18px; padding: 0; }
 
-/* ───────── Postcards (app/postcard.js) ───────── */
-.pcroot { position: absolute; inset: 0; z-index: 1000; pointer-events: none; opacity: 0; transition: opacity .25s; }
-.pcroot.on { opacity: 1; }
-.pcframe { position: absolute; box-shadow: 0 0 0 300vmax rgba(10,8,6,.55); outline: 1.5px solid rgba(255,248,230,.8); pointer-events: none; }
-.pcframe .c { position: absolute; width: 24px; height: 24px; border: 3px solid #f6ecd6; filter: drop-shadow(0 1px 2px rgba(0,0,0,.6)); }
-.pcframe .tl { left: -7px; top: -7px; border-right: 0; border-bottom: 0; }
-.pcframe .tr { right: -7px; top: -7px; border-left: 0; border-bottom: 0; }
-.pcframe .bl { left: -7px; bottom: -7px; border-right: 0; border-top: 0; }
-.pcframe .br { right: -7px; bottom: -7px; border-left: 0; border-top: 0; }
-.pcframe .pchint { position: absolute; left: 50%; top: -34px; transform: translateX(-50%); padding: 3px 12px; border-radius: 12px; background: color-mix(in srgb, color-mix(in srgb, var(--k1) 19.5%, var(--k0)) 80%, transparent); color: #f3ecdc; font: italic 12.5px var(--serif); white-space: nowrap; }
-.pcctl { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); width: min(880px, calc(100% - 32px)); pointer-events: auto; padding: 10px 12px; border-radius: 8px;
-  background: color-mix(in srgb, color-mix(in srgb, var(--k1) 19.5%, var(--k0)) 95%, transparent); color: var(--fg); border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent); box-shadow: 0 10px 30px rgba(0,0,0,.5); display: grid; gap: 8px; }
-.pcrow { display: flex; align-items: center; gap: 8px; }
-.pcttl { font: 700 15px var(--serif); color: var(--gold); margin-right: 4px; white-space: nowrap; }
-.pcstyles { margin: 0; border-color: color-mix(in srgb, var(--gold) 35%, transparent); }
-.pcstyles button { height: 28px; padding: 0 12px; background: transparent; color: var(--fg); font-size: 12.5px; }
-.pcstyles button + button { border-left-color: color-mix(in srgb, var(--gold) 35%, transparent); }
-.pcstyles button.on { background: var(--gold); color: #1d1a16; }
-.pcrow .sp { flex: 1; }
-.pcrow .x { background: none; border: 0; color: var(--fg); font-size: 22px; line-height: 1; cursor: pointer; padding: 0 4px; }
-.pcrow input { flex: 1; min-width: 0; height: 32px; padding: 0 10px; border-radius: 4px; border: 1px solid color-mix(in srgb, var(--fg) 25%, transparent); background: color-mix(in srgb, var(--hi) 6%, transparent); color: #f3ecdc; }
-.pcrow input:focus { outline: none; border-color: var(--gold); }
-.pcctl .btn.primary, .pcbar .btn.primary { background: var(--gold); color: #1d1a16; border-color: var(--gold); }
-.pcctl .pcgo { flex: none; height: 32px; }
-.pcctl .pcgo:disabled { opacity: .7; cursor: progress; }
-body.postcard-on .leaflet-control-container, body.postcard-on #skyBtn, body.postcard-on .ambtitle, body.postcard-on #agepill { visibility: hidden; }
-.pcview { position: fixed; inset: 0; z-index: 3000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 24px; background: rgba(8,6,4,.84); opacity: 0; transition: opacity .25s; }
-.pcview.on { opacity: 1; }
-.pcshot { display: flex; justify-content: center; max-width: 100%; }
-.pcshot img { max-width: min(100%, 1400px); max-height: calc(100vh - 130px); object-fit: contain; box-shadow: 0 24px 70px rgba(0,0,0,.65); transform: rotate(-1deg); animation: pcdrop .55s cubic-bezier(.2,.9,.3,1.15); }
-@keyframes pcdrop { from { transform: translateY(40px) rotate(4deg) scale(.92); opacity: 0; } to { transform: rotate(-1deg); opacity: 1; } }
-.pcbar { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
-.pcbar .btn { background: color-mix(in srgb, var(--hi) 8%, transparent); color: #f3ecdc; border-color: color-mix(in srgb, var(--fg) 30%, transparent); }
-.pcbar .btn:hover { border-color: var(--gold); }
 
 /* ───────── pointing something out (app/presence.js) ───────── */
 .peerping i { position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; border-radius: 50%; border: 3px solid var(--c); box-shadow: 0 0 0 1px rgba(20,16,10,.6), inset 0 0 0 1px rgba(20,16,10,.6); animation: peerping 1.5s ease-out 2 both; }
@@ -2554,3 +2520,33 @@ label.pkpick { flex-direction: row; }
 .worldspop button:hover { background: color-mix(in srgb, var(--gold) 14%, transparent); }
 .worldspop button.on { color: var(--gold); }
 .worldspop button i { font-style: normal; font-size: 11px; opacity: .7; }
+
+/* the world map's cursor: always a plain ring (over the map, its markers, labels and routes, dragging or not);
+   typing in a box on it still gets the text cursor */
+#map, #map *, #map.leaflet-grab, #map.leaflet-dragging, body.placing #map, body.editing #map, body.placing .leaflet-interactive, body.editing .mk-wrap {
+  cursor: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'><circle cx='12' cy='12' r='7' fill='none' stroke='%23000' stroke-opacity='.5' stroke-width='3.5'/><circle cx='12' cy='12' r='7' fill='none' stroke='%23f3e6c4' stroke-width='1.6'/></svg>") 12 12, default !important;
+}
+#map input, #map textarea, #map [contenteditable="true"] { cursor: text !important; }
+#map button, #map select, #map a, .leaflet-control * { cursor: pointer !important; }
+
+/* the tool bar's "More" menu (rail.js): the occasional tools, each with its name and what it does */
+#hotbar #moreToggle.lit:not(.on) { color: var(--gold); }
+#hotbar .railfoot { margin-top: auto; display: flex; flex-direction: column; align-items: center; gap: 4px; padding-top: 6px; border-top: 1px solid var(--chrome-line); }
+#hotbar .railfoot:empty { display: none; }
+#hotbar > .sep { display: none; }   /* (the foot has its own line) */
+#hotbar #railFold { margin-top: 4px !important; }
+#railMore { position: fixed; z-index: 2100; width: 290px; padding: 6px; border-radius: 8px; border: 1px solid var(--chrome-line);
+  background: color-mix(in srgb, var(--k1) 19.5%, var(--k0)); box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+#railMore[hidden] { display: none; }
+#railMore .rmhead { padding: 4px 8px 6px; font: 600 11px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: color-mix(in srgb, var(--fg) 55%, transparent); }
+#railMore .rmlist { display: flex; flex-direction: column; gap: 2px; }
+#railMore button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 7px 8px; border: 1px solid transparent; border-radius: 6px; background: none; text-align: left;
+  color: color-mix(in srgb, var(--fg) 80%, transparent); cursor: pointer; font: inherit; }
+#railMore button[hidden] { display: none; }
+#railMore button:hover { color: #fff; background: color-mix(in srgb, var(--hi) 7%, transparent); }
+#railMore button.on, #railMore button.fxon { color: var(--fg); background: color-mix(in srgb, var(--gold) 16%, transparent); border-color: color-mix(in srgb, var(--gold) 45%, transparent); }
+#railMore button.on > svg, #railMore button.fxon > svg { color: var(--gold); }
+#railMore button > svg { flex: none; width: 22px; height: 22px; }
+#railMore .rmtext { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+#railMore .rmtext b { font: 600 13.5px/1.2 var(--sans); }
+#railMore .rmtext small { font: 12px/1.3 var(--sans); opacity: .65; }

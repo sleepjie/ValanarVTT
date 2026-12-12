@@ -31,6 +31,7 @@ V.initStage = function () {
   L.tok = new PIXI.Container(); L.tok.sortableChildren = true;
   L.scen = new PIXI.Container(); L.scen.sortableChildren = true;   // scenery (the map layer, props): under the darkness, so it's lit like the floor
   L.tint = new PIXI.Graphics(); L.tint.blendMode = PIXI.BLEND_MODES.MULTIPLY; L.tint.visible = false;   // the colour of the light: the time of day and the weather (clock.js)
+  L.drawn = new PIXI.Container();     // drawings on the map (draw.js): over the floor and the dark, under the tokens
   L.gmover = new PIXI.Container();   // the GM's notes on the map (room numbers): only on the GM's screen
   L.dark = new PIXI.Graphics();
   L.fog = new PIXI.Sprite(PIXI.Texture.EMPTY);
@@ -49,8 +50,8 @@ V.initStage = function () {
   L.lightIcons = new PIXI.Container();
   L.soundIcons = new PIXI.Container();
   // tokens sit above fog and darkness: the server only sends players tokens they're allowed to see
-  world.addChild(L.bg, L.grey, L.greyMask, L.lightCol, L.cells, L.tpl, L.grid, L.scen, L.tint, L.dark, L.fog, L.vis, L.gmover, L.tok, L.walls, L.doors, L.lightIcons, L.soundIcons, L.over);
-  for (const l of [L.bg, L.grey, L.greyMask, L.lightCol, L.cells, L.grid, L.dark, L.fog, L.vis, L.walls, L.tpl, L.over, L.tint]) l.eventMode = 'none';
+  world.addChild(L.bg, L.grey, L.greyMask, L.lightCol, L.cells, L.tpl, L.grid, L.scen, L.tint, L.dark, L.fog, L.vis, L.drawn, L.gmover, L.tok, L.walls, L.doors, L.lightIcons, L.soundIcons, L.over);
+  for (const l of [L.bg, L.grey, L.greyMask, L.lightCol, L.cells, L.grid, L.dark, L.fog, L.vis, L.walls, L.tpl, L.over, L.tint, L.drawn]) l.eventMode = 'none';
   L.gmover.eventMode = 'passive';   // (its room numbers can be clicked)
 
   app.stage.eventMode = 'static';
@@ -194,7 +195,7 @@ V.renderScene = function () {
   const s = state.scene;
   world.visible = !!s;
   if (!s) return;
-  renderBg(); renderGrid(); renderTemplates(); renderTokens(); renderFog(); renderDark();
+  renderBg(); renderGrid(); renderTemplates(); renderTokens(); renderFog(); renderDark(); if (V.renderDrawings) V.renderDrawings();
   const cam = V.store.get(camKey(), null);
   if (cam && cam.s) { world.scale.set(cam.s); world.position.set(cam.x, cam.y); clampView(); onZoom(); } else V.fit();
 };
@@ -531,6 +532,10 @@ function drawProp(t, n) {
     tex.baseTexture.scaleMode = t.pixel ? PIXI.SCALE_MODES.NEAREST : PIXI.SCALE_MODES.LINEAR;
     const sp = new PIXI.Sprite(tex); sp.anchor.set(0.5); sp.width = W; sp.height = H; if (t.flip) sp.scale.x *= -1;
     n.addChild(sp);
+  } else if (t.fx && !t.img) {   // an effect with no picture (a campfire put down with the effects tool): only its flames show
+    const g = new PIXI.Graphics().beginFill(0x000000, 0.001).drawEllipse(0, 0, W / 2, H / 2).endFill();
+    if (gm && (sel || state.tool === 'effects' || state.tool === 'art')) g.lineStyle(Math.max(1, 1.5 / S()), 0xc9a45c, 0.5).drawEllipse(0, 0, W / 2, H / 2);
+    n.addChild(g);
   } else {
     const g = new PIXI.Graphics().lineStyle(Math.max(1, 2 / S()), 0xc9a45c, 0.7).beginFill(hexNum(t.color), 0.35).drawRect(-W / 2, -H / 2, W, H).endFill();
     n.addChild(g);
@@ -1180,7 +1185,7 @@ document.addEventListener('keydown', e => {
     if (ops.length) V.op(ops.length === 1 ? ops[0] : { t: 'batch', ops });
     return;
   }
-  const tool = { v: 'select', r: 'ruler', t: 'template', f: 'fog', w: 'walls', b: 'lights', n: 'sounds', a: 'art', p: 'plan' }[k];
+  const tool = { v: 'select', r: 'ruler', t: 'template', f: 'fog', w: 'walls', b: 'lights', n: 'sounds', a: 'art', p: 'plan', x: 'effects', d: 'draw' }[k];
   if (tool && (!['fog', 'walls', 'lights', 'sounds', 'art', 'plan'].includes(tool) || V.isGM()) && !((tool === 'art' || tool === 'plan') && V.inWorldScene && V.inWorldScene())) { V.setTool(tool); return; }
   if (k === 'j' && V.inWorldScene && V.inWorldScene()) { V.setTool('journey'); return; }
   if (k === 'l' && V.isGM()) { V.toggleLayer(); return; }

@@ -103,6 +103,13 @@ body.worldscene #layerDock, body.worldview #layerDock { display: none !important
 #subtools button:hover { color: #fff; background: var(--chrome-2); }
 #subtools button.on { color: var(--ink); background: var(--gold); }
 #subtools .sep { width: 1px; background: var(--chrome-line); margin: 3px 4px; }
+/* the drawing tool's colours, thicknesses and words (draw.js) */
+#subtools .drawsw { width: 22px; height: 22px; padding: 0; margin: 4px 1px; border-radius: 50%; background: var(--sw); border: 2px solid rgba(255,255,255,0.18); }
+#subtools .drawsw:hover { background: var(--sw); border-color: rgba(255,255,255,0.55); }
+#subtools .drawsw.on { background: var(--sw); border-color: #fff; box-shadow: 0 0 0 2px var(--gold); }
+#subtools .drawpick { width: 26px; height: 26px; margin: 2px; padding: 0; border: 0; background: none; cursor: pointer; }
+#subtools .drawwd { display: inline-block; width: 18px; height: var(--wd); border-radius: 4px; background: currentColor; vertical-align: middle; }
+#subtools .drawtext { height: 30px; width: 220px; padding: 0 8px; font-size: 13px; }
 #hud { position: absolute; left: calc(var(--rail) + 12px); bottom: 10px; z-index: 4; pointer-events: none; font-size: 12px; color: var(--text-soft);
   background: color-mix(in srgb, color-mix(in srgb, var(--k1) 19.5%, var(--k0)) 80%, transparent); border: 1px solid var(--chrome-line); border-radius: 4px; padding: 4px 9px; }
 #hud:empty { display: none; }
@@ -1256,6 +1263,9 @@ body.palopen #mapSelBar, body.artopen #mapSelBar { left: 588px; }
 .bsfilters .bsf.on { border-color: var(--gold); color: var(--fg-hi); }
 .bscount { display: flex; gap: 10px; align-items: center; margin-top: 6px; }
 .bscount .grow { flex: 1; }
+.bsgm { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; white-space: nowrap; color: var(--muted, #9a927f); }
+.bsgm.on { color: #c9a45c; }
+.bsgm input { margin: 0; accent-color: #c9a45c; }
 .linkbtn { background: none; border: 0; padding: 0; color: var(--gold); cursor: pointer; font: inherit; text-decoration: underline; }
 .bslist { padding: 4px 6px 12px; }
 .bsrow { display: flex; align-items: center; gap: 9px; padding: 5px 8px; border-radius: 6px; cursor: pointer; border: 1px solid transparent; }
@@ -1534,7 +1544,7 @@ body.dragging .hotbar { user-select: none; }
 .npcdlg .npcopt { height: 22px; padding: 0 8px; border-radius: 11px; border: 1px solid var(--chrome-line); background: var(--chrome-3, rgba(255,255,255,.04)); color: var(--text-soft); font: 12px var(--sans); cursor: pointer; }
 .npcdlg .npcopt:hover { color: var(--text); border-color: color-mix(in srgb, var(--gold) 60%, transparent); }
 .npcdlg .npcopt.on { color: #1b150d; background: var(--gold); border-color: var(--gold-light); }
-.npcdlg .npcfeats { max-height: 220px; }
+.npcdlg .npcfeats { max-height: 340px; }
 .npcdlg .npcspells { margin-top: 8px; }
 .cc .cc-choices { margin-bottom: 14px; }
 .cc .cc-choice { margin: 6px 0 10px; }
@@ -1542,6 +1552,26 @@ body.dragging .hotbar { user-select: none; }
 .cc .npcopt { height: 24px; padding: 0 9px; border-radius: 12px; border: 1px solid var(--chrome-line); background: var(--chrome-3, rgba(255,255,255,.04)); color: var(--text-soft); font: 12px var(--sans); cursor: pointer; }
 .cc .npcopt:hover { color: var(--text); border-color: color-mix(in srgb, var(--gold) 60%, transparent); }
 .cc .npcopt.on { color: #1b150d; background: var(--gold); border-color: var(--gold-light); }
+/* what a feature asks to be picked (picks.js): the creator, the Quick NPC, the level-up wizard */
+.pk { display: flex; flex-direction: column; gap: 10px; }
+.pkh { display: flex; align-items: baseline; gap: 8px; margin-bottom: 4px; font-size: 13px; }
+.pkl { color: var(--text-soft); font-size: 12px; }
+.pkn { margin-left: auto; font-size: 11.5px; color: var(--text-soft); white-space: nowrap; }
+.pkn.need { color: var(--gold); }
+.pkopts { display: flex; flex-wrap: wrap; gap: 4px; }
+.pk .npcopt { height: 24px; padding: 0 9px; border-radius: 12px; border: 1px solid var(--chrome-line); background: var(--chrome-3, rgba(255,255,255,.04)); color: var(--text-soft); font: 12px var(--sans); cursor: pointer; }
+.pk .npcopt:hover { color: var(--text); border-color: color-mix(in srgb, var(--gold) 60%, transparent); }
+.pk .npcopt.on { color: #1b150d; background: var(--gold); border-color: var(--gold-light); }
+.pk .npcopt.off { opacity: .45; }
+.pk .pksel { min-width: 200px; max-width: 100%; }
+.npcdlg .pk { gap: 6px; padding: 2px 6px 6px 30px; }
+.npcdlg .pk .npcopt { height: 22px; padding: 0 8px; border-radius: 11px; }
+.npcdlg .pkh { margin-bottom: 2px; font-size: 12px; }
+.npcdlg .pkh b { font-weight: 600; }
+.npcasi { display: flex; flex-direction: column; gap: 4px; margin: 4px 0 8px; }
+.npcasi .cc-asi { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0; border: 0; font-size: 12.5px; }
+.npcasi .cc-asi select { height: 26px; font-size: 12.5px; padding: 0 6px; }
+.npcasi .cc-asil { min-width: 56px; font-family: var(--sans); font-weight: 600; font-size: 12.5px; }
 .cc .cc-hp { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 
 #mapSelBar button.primary { background: color-mix(in srgb, var(--gold) 30%, transparent); }
@@ -1737,3 +1767,6 @@ body.dragging .hotbar { user-select: none; }
 /* the sheet's title bar: level up and skill tree */
 .sheetpanel .ph .lvbtn { display: inline-flex; align-items: center; justify-content: center; }
 .sheetpanel .ph .lvbtn .phic { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.hb .hb2h { position: absolute; top: 3px; right: 3px; padding: 0 3px; border-radius: 3px; background: var(--gold); color: #1b150d; font: 700 calc(9px * var(--hbk, 1)) / 1.35 var(--sans); letter-spacing: .02em; pointer-events: none; }
+.hbsaves { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 8px; }
+.hbsaves .btn { justify-content: flex-start; gap: 4px; }

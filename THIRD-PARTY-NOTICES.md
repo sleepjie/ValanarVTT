@@ -6,8 +6,8 @@ works, each under its own licence; their licence files sit beside them.
 | What | Where | Licence |
 |---|---|---|
 | [Leaflet](https://leafletjs.com) 1.9.4 (the world map) | `leaflet/` | BSD 2-Clause, `leaflet/LICENSE` |
+| [cloudflared](https://github.com/cloudflare/cloudflared) (the desktop app's "players from anywhere" link; comes with the app, not in this repository) | `bin/cloudflared.exe` in the installed app | Apache-2.0, `bin/cloudflared-LICENSE` |
 | [marked](https://github.com/markedjs/marked) 12 (Markdown) | `lib/marked.min.js` | MIT, `lib/marked-LICENSE` |
-| [html-to-image](https://github.com/bubkoo/html-to-image) 1.11.11 (the map's postcards) | `lib/html-to-image.js` | MIT, `lib/html-to-image-LICENSE` |
 | [PixiJS](https://pixijs.com) 7 (the table's battle map) | `table/vendor/pixi.min.js` | MIT, `table/vendor/pixi-LICENSE` |
 | [Underscore.js](https://underscorejs.org) (character sheet workers) | `table/vendor/underscore-min.js` | MIT, `table/vendor/underscore-LICENSE` |
 | [ws](https://github.com/websockets/ws) 8 (live connections) | `server/node_modules/ws` | MIT, `server/node_modules/ws/LICENSE` |
