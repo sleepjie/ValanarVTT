@@ -245,6 +245,7 @@ function createWindow() {
   const b = settings.bounds || { width: 1440, height: 900 };
   win = new BrowserWindow(Object.assign({}, b, {
     minWidth: 960, minHeight: 600, show: false, backgroundColor: '#0e0d0c', title: 'Valanar VTT', autoHideMenuBar: true,
+    icon: path.join(__dirname, 'build', 'icon.png'),   // (the window's and the taskbar's)
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, backgroundThrottling: false }
   }));
   if (settings.maximized) win.maximize();

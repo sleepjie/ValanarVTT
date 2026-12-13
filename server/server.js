@@ -2871,7 +2871,7 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; cha
   '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.svg': 'image/svg+xml',
   '.ico': 'image/x-icon', '.md': 'text/markdown; charset=utf-8', '.txt': 'text/plain; charset=utf-8', '.woff2': 'font/woff2', '.woff': 'font/woff',
   '.mp3': 'audio/mpeg', '.flac': 'audio/flac', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.m4a': 'audio/mp4', '.webm': 'video/webm', '.mp4': 'video/mp4', '.pdf': 'application/pdf' };
-const OPEN_PATHS = [/^\/table\/login\.html$/, /^\/table\/(login\.js|style\.css)$/, /^\/table\/shared\//, /^\/api\/(login|logout|invite\/|join|me)/, /^\/join\//, /^\/favicon\.ico$/];
+const OPEN_PATHS = [/^\/table\/login\.html$/, /^\/table\/(login\.js|style\.css)$/, /^\/table\/shared\//, /^\/api\/(login|logout|invite\/|join|me)/, /^\/join\//, /^\/favicon\.ico$/, /^\/table\/favicon\.png$/];
 
 // ───────── sending: text goes out gzipped when the browser takes it; generated files carry an ETag so a browser that
 // already has them gets a 304 instead of the whole thing again ─────────
@@ -3300,7 +3300,7 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(302, { Location: '/table/login.html?next=' + encodeURIComponent(req.url) }); return res.end();
     }
     if (p === '/') { res.writeHead(302, { Location: '/index.html' }); return res.end(); }
-    if (p === '/favicon.ico') { res.writeHead(204); return res.end(); }
+    if (p === '/favicon.ico') return serveFile(req, res, path.join(ROOT, 'table', 'favicon.png'));   // (the table's icon, for every page)
     if (p.startsWith('/join/')) return serveFile(req, res, path.join(ROOT, 'table', 'login.html'));
     if (p === '/table' || p === '/table/') return serveFile(req, res, path.join(ROOT, 'table', 'index.html'));
     // private folders

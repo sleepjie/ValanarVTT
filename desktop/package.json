@@ -29,6 +29,7 @@
       "starting.html",
       "menu.html",
       "tunnel.js",
+      "build/icon.png",
       "package.json"
     ],
     "extraResources": [
@@ -66,6 +67,7 @@
       }
     ],
     "win": {
+      "icon": "build/icon.ico",
       "target": [
         "nsis"
       ],
