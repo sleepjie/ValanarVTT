@@ -189,7 +189,7 @@ function rollAttack(ch, at, grip) {
   }
   if (at.ref) return V.runSheetButton(ch.id, at.ref);
   // no button for it on this sheet: roll it straight (to hit, then damage)
-  const hit = String(at.hit || '+0').replace(/\s/g, ''), as = ch.name;
+  const hit = String(at.hit || '+0').replace(/\s/g, ''), as = 'c:' + ch.id;   // (the character speaks: speaker() wants 'c:' and its id)
   V.send({ t: 'roll', formula: '1d20' + (/^[+-]/.test(hit) ? hit : '+' + hit), label: `${at.name} (to hit)`, as })
     .then(() => { const d = dmgDice(at.dmg); if (d) return V.send({ t: 'roll', formula: d.trim(), label: `${at.name} (${(String(at.dmg).replace(d, '').trim() || 'damage')})`, as }); })
     .catch(e => V.toast(e.message, true));
@@ -203,7 +203,7 @@ function spellCard(sp) { return srdSpell(sp.name) || { name: sp.name, level: sp.
 function castSpell(ch, sp) { V.runSheetButton(ch.id, sp.ref); }
 function useFeature(ch, f, lv) {
   if (f.ref) return V.runSheetButton(ch.id, f.ref);
-  V.featureToChat(f, { level: f.lv || lv, as: ch.name });
+  V.featureToChat(f, { level: f.lv || lv, as: 'c:' + ch.id });
 }
 
 // ───────── the bars ─────────
@@ -243,7 +243,7 @@ function update() {
   const B = live(), t = target();
   // a token with a pinned bar of its own doesn't need the one along the bottom too
   const pinned = t && [...bars.values()].some(x => x.pinned && x.cur && x.cur.token === t.token);
-  if (!t || pinned) { if (B.cur) { B.cur = null; closeTray(B); B.el.hidden = true; } document.body.classList.toggle('hbon', false); }
+  if (!t || pinned) { if (B.cur) { B.cur = null; closeTray(B); B.el.hidden = true; } document.body.classList.toggle('hbon', false); document.body.classList.remove('hbtight'); }
   else {
     const changed = !B.cur || B.cur.char !== t.char || B.cur.token !== t.token;
     B.cur = t;
@@ -264,6 +264,19 @@ function restorePins() {
   }
   for (const B of bars.values()) if (B.pinned && state.scene.tokens.get(B.cur.token)) draw(B);
 }
+// the bar sits mid-map; where that would cover the GM's layer switch (bottom left, a narrow screen), it moves right to
+// clear it, and if there isn't room for that, the switch moves up over it
+function clearDock(B) {
+  const bar = B.el, dock = document.getElementById('layerDock');
+  bar.style.left = ''; document.body.classList.remove('hbtight');
+  if (B.pinned || bar.hidden || !dock || !dock.offsetParent) return;
+  const r = bar.getBoundingClientRect(), d = dock.getBoundingClientRect(), side = document.getElementById('side'), right = side && side.offsetParent ? side.getBoundingClientRect().left : innerWidth;
+  if (r.left >= d.right + 10 || r.top >= d.bottom || r.bottom <= d.top) return;
+  const shift = d.right + 12 - r.left;
+  if (r.right + shift <= right - 10) bar.style.left = (parseFloat(getComputedStyle(bar).left) + shift) + 'px';
+  else document.body.classList.add('hbtight');
+}
+addEventListener('resize', () => { for (const B of bars.values()) if (!B.pinned && B.cur && !B.el.hidden) clearDock(B); });
 function drawAll() { for (const B of bars.values()) if (B.cur && !B.el.hidden) draw(B); }
 on('sel', update);
 on('conn', () => { attrs.clear(); asked.clear(); const B = live(); if (B.cur) { B.cur = null; } pinsFor = null; update(); });
@@ -298,7 +311,8 @@ function draw(B) {
   if (!ch || (B.pinned && !tok)) { bar.hidden = true; return; }
   const a = attrs.get(ch.id);
   bar.hidden = false; if (!B.pinned) document.body.classList.add('hbon');
-  bar.style.setProperty('--hbk', B.k);
+  bar.style.setProperty('--hbk', B.k); if (!B.pinned) document.body.style.setProperty('--hbk', B.k);   // (the hint over the map keeps above it)
+  if (!B.pinned) requestAnimationFrame(() => clearDock(B));
   if (B.pinned) { bar.style.left = (B.x ?? 120) + 'px'; bar.style.top = (B.y ?? 120) + 'px'; }
   const hp = tok && tok.hp && tok.hp.max ? tok.hp : null, ac = acOf(a);
   const who = h('div', { class: 'hbwho', title: 'Open the sheet', onclick: () => V.openSheet(ch.id) },
@@ -331,7 +345,7 @@ function draw(B) {
     if (npc.length) parts.push(h('div', { class: 'hbgrp' }, ...npc.slice(0, 12).map(x =>
       btn('atk', x.multi ? 'crossed-swords' : x.ranged ? 'bow-arrow' : x.attack ? 'sword-brandish' : x.save ? 'magic-swirl' : 'star-swirl', x.name,
         `${x.name}${x.type && x.type !== 'Action' ? ' (' + x.type + ')' : ''}\n${x.text}\n\n${x.ref ? 'Click to use it (from the sheet)' : 'Click to show it in the chat'} · right-click for the sheet`,
-        () => x.ref ? V.runSheetButton(ch.id, x.ref) : V.featureToChat({ id: 'npc:multi', kind: 'custom', name: x.name, text: x.text, cls: ch.name }, { as: ch.name }),
+        () => x.ref ? V.runSheetButton(ch.id, x.ref) : V.featureToChat({ id: 'npc:multi', kind: 'custom', name: x.name, text: x.text, cls: ch.name }, { as: 'c:' + ch.id }),
         { oncontextmenu: e => { e.preventDefault(); V.openSheet(ch.id); } }))));
     const sps = spellsOf(ch, a), feats = featuresOf(ch, a);
     const grp = [];
@@ -359,7 +373,7 @@ function pinLive(B) {
   const r = B.el.getBoundingClientRect(), box = ($('#app') || document.body).getBoundingClientRect();
   const P = barFor(B.cur.token);
   Object.assign(P, { cur: Object.assign({}, B.cur), k: B.k, x: Math.round(r.left - box.left), y: Math.round(Math.max(60, r.top - box.top - 90)) });
-  closeTray(B); B.cur = null; B.el.hidden = true; document.body.classList.remove('hbon');
+  closeTray(B); B.cur = null; B.el.hidden = true; document.body.classList.remove('hbon', 'hbtight');
   savePins(); draw(P);
   V.toast('Pinned: drag it by its name to move it');
 }
@@ -382,7 +396,7 @@ function wireMove(B) {
 function sizeBar(B, e) {
   e.preventDefault(); e.stopPropagation();
   const r = B.el.getBoundingClientRect(), k0 = B.k, w0 = r.width / k0, x0 = e.clientX, y0 = e.clientY;
-  const move = ev => { const d = ((ev.clientX - x0) - (ev.clientY - y0)) / 2; B.k = Math.round(V.clamp(k0 * (w0 * k0 + d) / (w0 * k0), 0.6, 1.8) * 100) / 100; B.el.style.setProperty('--hbk', B.k); if (B.tray) placeTray(B); };
+  const move = ev => { const d = ((ev.clientX - x0) - (ev.clientY - y0)) / 2; B.k = Math.round(V.clamp(k0 * (w0 * k0 + d) / (w0 * k0), 0.6, 1.8) * 100) / 100; B.el.style.setProperty('--hbk', B.k); if (!B.pinned) document.body.style.setProperty('--hbk', B.k); if (B.tray) placeTray(B); };
   const up = () => { document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); document.body.classList.remove('dragging'); if (B.pinned) savePins(); else V.store.set('vtt-hb-scale', B.k); };
   document.body.classList.add('dragging');
   document.addEventListener('pointermove', move); document.addEventListener('pointerup', up);
@@ -437,7 +451,7 @@ function fillTray(B) {
       if (g !== last) { last = g; cards.push(h('div', { class: 'hbsep' }, g)); }
       const c = V.featureCardEl(f, { mini: true, level: f.lv || lv, onclick: () => useFeature(ch, f, lv) });
       c.title = `${f.name}\nClick to show it in the chat · right-click to read it`;
-      c.addEventListener('contextmenu', e => { e.preventDefault(); V.showFeatureCard(f, { level: f.lv || lv, as: ch.name }); });
+      c.addEventListener('contextmenu', e => { e.preventDefault(); V.showFeatureCard(f, { level: f.lv || lv, as: 'c:' + ch.id }); });
       cards.push(c);
     }
     tray.el.replaceChildren(head('Features', 'Click to show in the chat · right-click to read'), h('div', { class: 'hbcards' }, ...cards));
@@ -453,8 +467,8 @@ function fillTray(B) {
       h('div', { class: 'hbsaves' }, ...AB.map(x => h('button', { class: 'btn', onclick: () => { V.runSheetButton(ch.id, ref(x)); closeTray(B); } }, h('b', null, x[1].toUpperCase()), ' ', x[0], bonus(x) ? h('span', { class: 'muted' }, ' ' + bonus(x)) : null))));
   } else {
     for (const f of V.STANDARD_ACTIONS || []) {
-      const c = V.featureCardEl(f, { mini: true, onclick: () => V.featureToChat(f, { as: ch.name }) });
-      c.addEventListener('contextmenu', e => { e.preventDefault(); V.showFeatureCard(f, { as: ch.name }); });
+      const c = V.featureCardEl(f, { mini: true, onclick: () => V.featureToChat(f, { as: 'c:' + ch.id }) });
+      c.addEventListener('contextmenu', e => { e.preventDefault(); V.showFeatureCard(f, { as: 'c:' + ch.id }); });
       cards.push(c);
     }
     tray.el.replaceChildren(head('Actions', 'Anyone can, on their turn · click to show in the chat'), h('div', { class: 'hbcards' }, ...cards));

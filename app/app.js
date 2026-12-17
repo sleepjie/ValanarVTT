@@ -3578,6 +3578,7 @@ for (const b of document.querySelectorAll('#views button')) b.addEventListener('
   else if (b.dataset.view === 'calendar') location.hash = '#/calendar';
   else if (b.dataset.view === 'library') location.hash = '#/library';
   else if (b.dataset.view === 'observatory') location.hash = '#/observatory';
+  else if (b.dataset.view === 'heraldry') { if (ARMSHOP) ARMSHOP.open(); }   // (the workshop opens over whatever page is showing)
   else if (b.dataset.page) { const p = findPage(b.dataset.page); location.hash = p ? wikiHref(p.path) : '#/wiki'; }
   else {
     location.hash = '#/wiki';
@@ -4472,6 +4473,7 @@ if (window.ValanarMapChat && PRESENCE) window.ValanarMapChat(PLAY, PRESENCE);
 if (window.ValanarPostcard && !SCENE) POSTCARD = window.ValanarPostcard(PLAY);
 if (window.ValanarArmies && !SCENE) { ARMY = window.ValanarArmies(Object.assign({}, PLAY, { change, toPixel, rulerOn: () => rulerOn, rulerAdd, rulerStart, redrawRuler })); ARMY.sync(); }
 if (window.ValanarArmsShop && HERALD && CAN_EDIT && !SCENE) ARMSHOP = window.ValanarArmsShop(Object.assign({}, PLAY, { armsOf, setArms }));
+{ const hb = document.querySelector('#views [data-view=heraldry]'); if (hb) hb.style.display = ARMSHOP ? '' : 'none'; }   // (the top bar's Heraldry, for those who can change arms)
 { const b = $('#postcardToggle'); if (b) { if (!POSTCARD) b.remove(); else { b.hidden = false; b.addEventListener('click', () => { if (POSTCARD.active()) POSTCARD.close(); else { if (placing) stopPlacing(); POSTCARD.open(); } }); } } }
 for (const [id, panel] of [['reachToggle', 'reach'], ['talesToggle', 'tales']]) { const b = $('#' + id); if (b) { if ((panel === 'reach' && !REACH) || (panel === 'tales' && !TALES)) { b.remove(); continue; } b.hidden = false; b.addEventListener('click', () => { if (placing) stopPlacing(); if (panelMode === 'political') cancelDraw(); openPanel(panel); }); } }
 // ───────────────────────── filters ─────────────────────────

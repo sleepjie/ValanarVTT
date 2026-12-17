@@ -39,10 +39,10 @@ const FEATS = [
   ['crate', 'Crate', 1, 1, 'Furniture'], ['wardrobe', 'Wardrobe', 2, 1, 'Furniture'], ['desk', 'Desk', 2, 1, 'Furniture'], ['anvil', 'Anvil', 1, 1, 'Furniture'],
   ['cauldron', 'Cauldron', 1, 1, 'Furniture'], ['plant', 'Plant', 1, 1, 'Furniture'], ['cage', 'Cage', 1, 1, 'Furniture'], ['weaponrack', 'Weapon rack', 2, 1, 'Furniture'],
   ['torch', 'Wall torch', 1, 1, 'Dressing'], ['candles', 'Candles', 1, 1, 'Dressing'], ['bones', 'Bones', 1, 1, 'Dressing'], ['cobweb', 'Cobweb', 1, 1, 'Dressing'],
-  ['sack', 'Sacks', 1, 1, 'Dressing'], ['blood', 'Bloodstain', 1, 1, 'Dressing'], ['banner', 'Banner', 1, 1, 'Dressing'], ['shelf', 'Shelf', 2, 1, 'Dressing'],
+  ['sack', 'Sacks', 1, 1, 'Dressing'], ['blood', 'Bloodstain', 1, 1, 'Dressing'], ['bloodpool', 'Pool of blood', 2, 2, 'Dressing'], ['bloodsplat', 'Blood spatter', 1, 1, 'Dressing'], ['bloodtrail', 'Blood trail', 1, 3, 'Dressing'], ['bloodsmear', 'Dragged blood', 1, 2, 'Dressing'], ['bloodprints', 'Bloody footprints', 1, 3, 'Dressing'], ['banner', 'Banner', 1, 1, 'Dressing'], ['shelf', 'Shelf', 2, 1, 'Dressing'],
   ['lamp', 'Lantern', 1, 1, 'Dressing'],
   ['boulder', 'Boulder', 1, 1, 'Outdoors'], ['tree', 'Tree', 2, 2, 'Outdoors'], ['bush', 'Bush', 1, 1, 'Outdoors'], ['log', 'Fallen log', 2, 1, 'Outdoors'],
-  ['tent', 'Tent', 2, 2, 'Outdoors'], ['campfire', 'Campfire', 1, 1, 'Outdoors'], ['cart', 'Cart', 2, 3, 'Outdoors'], ['haybale', 'Hay bale', 1, 1, 'Outdoors'],
+  ['tent', 'Tent', 2, 2, 'Outdoors'], ['campfire', 'Campfire', 1, 1, 'Outdoors'], ['cart', 'Cart', 2, 3, 'Outdoors'], ['wagon', 'Covered wagon', 2, 4, 'Outdoors'], ['haybale', 'Hay bale', 1, 1, 'Outdoors'],
   ['pine', 'Pine', 2, 2, 'Outdoors'], ['stump', 'Stump', 1, 1, 'Outdoors'], ['reeds', 'Reeds', 1, 1, 'Outdoors'], ['flowers', 'Flowers', 1, 1, 'Outdoors'],
   ['fence', 'Fence', 1, 1, 'Outdoors'], ['parapet', 'Low wall', 1, 1, 'Outdoors'], ['signpost', 'Signpost', 1, 1, 'Outdoors'], ['streetlamp', 'Street lamp', 1, 1, 'Outdoors'],
   ['stall', 'Market stall', 2, 2, 'Outdoors'], ['woodpile', 'Woodpile', 2, 1, 'Outdoors'], ['grave', 'Grave', 1, 2, 'Outdoors'], ['roof', 'Roof (a building seen from above)', 3, 3, 'Outdoors']
@@ -139,8 +139,8 @@ function normalize(p) {
   const seen = new Set();
   const doors = (Array.isArray(p.doors) ? p.doors : []).slice(0, 3000).map(d => ({ x: clampN(d && d.x, 0, cols, 0), y: clampN(d && d.y, 0, rows, 0), s: d && d.s === 'w' ? 'w' : 'n', k: DOORS.includes(d && d.k) ? d.k : 'door' }))
     .filter(d => { const key = d.x + ',' + d.y + d.s; if (seen.has(key)) return false; seen.add(key); return inside(d.x, d.y) || (d.s === 'n' ? d.y === rows && d.x < cols : d.x === cols && d.y < rows); });
-  const feats = (Array.isArray(p.feats) ? p.feats : []).slice(0, 3000).filter(f => f && FEAT_KEYS.includes(f.k)).map(f => ({ k: f.k, x: clampN(f.x, 0, cols - 1, 0), y: clampN(f.y, 0, rows - 1, 0),
-    w: clampN(f.w, 1, 60, 1), h: clampN(f.h, 1, 60, 1), r: clampN(f.r, 0, 3, 0) }));
+  const feats = (Array.isArray(p.feats) ? p.feats : []).slice(0, 3000).filter(f => f && FEAT_KEYS.includes(f.k)).map(f => Object.assign({ k: f.k, x: clampN(f.x, 0, cols - 1, 0), y: clampN(f.y, 0, rows - 1, 0),
+    w: clampN(f.w, 1, 60, 1), h: clampN(f.h, 1, 60, 1), r: clampN(f.r, 0, 3, 0) }, f.s && f.s !== 1 ? { s: Math.round(clampN(f.s, 0.25, 4, 1) * 100) / 100 } : null));   // s: drawn bigger or smaller about its middle (its squares stay)
   const labels = (Array.isArray(p.labels) ? p.labels : []).slice(0, 400).map(l => {
     const o = { n: String(l && l.n || '').slice(0, 6), x: Math.max(0, Math.min(cols, +l.x || 0)), y: Math.max(0, Math.min(rows, +l.y || 0)) };
     if (l && l.t) o.t = String(l.t).slice(0, 80);          // the room's name
@@ -410,7 +410,7 @@ const SIGNS = ['', '', '', ' A tripwire crosses the doorway.', ' The floor here 
 // room's doorways (and to its middle), and nothing goes in a doorway or outside the room: corridors stay empty.
 const FEAT_DEF = Object.fromEntries(FEATS.map(f => [f[0], f]));
 const HUNG = new Set(['torch', 'lamp', 'banner', 'cobweb']);            // on the wall: in nobody's way
-const DECAL = new Set(['bones', 'blood', 'rug', 'trapdoor', 'flowers']);          // on the floor: walked over
+const DECAL = new Set(['bones', 'blood', 'bloodpool', 'bloodsplat', 'bloodtrail', 'bloodsmear', 'bloodprints', 'rug', 'trapdoor', 'flowers']);          // on the floor: walked over
 const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];                          // north, east, south, west (a piece turned r has its back to DIRS[r])
 function furnisher(w, R) {
   const cols = w.cols, rows = w.rows;
@@ -1256,7 +1256,7 @@ function genOutdoor(opts) {
       const side = cells((v, x, y) => green(v) && offRoad(x, y, wd / 2 + 0.2) && !offRoad(x, y, wd / 2 + 1.3));
       for (const [x, y] of R.shuffle(side.slice())) if (put('signpost', x, y, 0)) { label(x, y, 0); break; }
       for (const [x, y] of R.shuffle(side.slice())) if (put('log', x, y, R.int(0, 3), v => green(v))) { label(x, y, 1); break; }
-      if (R.chance(0.35)) for (const [x, y] of R.shuffle(cells((v, x, y) => (v === MAT.dirt || green(v)) && offRoad(x, y, 0.6) && !offRoad(x, y, wd / 2 + 2)))) if (put('cart', x, y, across ? 1 : 0, v => v === MAT.dirt || green(v))) { label(x, y, 2); break; }
+      if (R.chance(0.35)) for (const [x, y] of R.shuffle(cells((v, x, y) => (v === MAT.dirt || green(v)) && offRoad(x, y, 0.6) && !offRoad(x, y, wd / 2 + 2)))) if (put((x + y) % 2 ? 'wagon' : 'cart', x, y, across ? 1 : 0, v => v === MAT.dirt || green(v))) { label(x, y, 2); break; }   // (a covered wagon or a cart, without another roll: the same seed, the same road)
     }
     woods(v => green(v), thick, 0.25);
     scatter('bush', Math.round(cols * rows / 40), (v, x, y) => green(v) && offRoad(x, y, wd / 2 + 0.3));

@@ -72,7 +72,7 @@ let view = null;
 const closeView = () => { if (view) { view.remove(); view = null; } };
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && view) closeView(); });
 const charOf = id => (state.camp.characters || []).find(c => c.id === id);
-const casters = () => (state.camp.characters || []).filter(c => c.canEdit && /^dnd5e/.test(c.sheet || 'dnd5e'));
+const casters = () => (state.camp.characters || []).filter(c => c.canEdit && !c.archived && /^dnd5e/.test(c.sheet || 'dnd5e'));
 V.learnSpell = function (cid, sp) {
   const ch = charOf(cid); if (!ch || !sp) return;
   return V.op({ t: 'spell.learn', char: cid, spell: sp }).then(() => V.toast(`${sp.name} → ${ch.name}’s spells`)).catch(() => {});

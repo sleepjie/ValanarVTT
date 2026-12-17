@@ -76,6 +76,7 @@
         h('button', { class: 'btn primary', onclick: () => { flush(); editing = false; draft = null; render(); } }, 'Done'),
         h('button', { class: 'btn', onclick: show }, 'Show to everyone now'),
         h('span', { class: 'spacer' }),
+        h('button', { class: 'btn', title: ho.archived ? 'Back into the journal' : 'Off the journal list, kept whole: the Archived shelf at the bottom brings it back', onclick: () => { flush(); save({ archived: !ho.archived }); } }, ho.archived ? 'Restore' : 'Archive'),
         h('button', { class: 'btn danger', onclick: () => { if (confirm(`Delete “${ho.name}”? Ctrl+Z on the table brings it back.`)) V.send({ t: 'op', op: { t: 'handout.delete', id: hid } }); } }, 'Delete'))));
   }
   function flush() { if (saveTimer) { clearTimeout(saveTimer); saveTimer = 0; const d = {}; const ho = handout(); if (ho) for (const k of ['name', 'text', 'gmNotes']) if (draft && draft[k] !== ho[k]) d[k] = draft[k]; if (Object.keys(d).length) save(d); } }

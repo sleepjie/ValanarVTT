@@ -131,7 +131,7 @@ function renderSpeakAs() {
   const toks = (state.scene ? V.tokensSorted().filter(t => gm ? t.layer === 'tokens' || t.layer === 'gm' : V.canControl(t)) : [])
     .filter(t => t.name && !seen.has(t.name) && seen.add(t.name));
   const byName = (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true });
-  const chars = ((state.camp && state.camp.characters) || []).filter(ch => ch.name && (gm || (ch.owners || []).includes(state.me.id))).sort(byName);
+  const chars = ((state.camp && state.camp.characters) || []).filter(ch => ch.name && !ch.archived && (gm || (ch.owners || []).includes(state.me.id))).sort(byName);
   const kids = [h('option', { value: '' }, `As ${state.me.name}`)];
   if (toks.length) kids.push(h('optgroup', { label: 'Tokens on this scene' }, ...toks.map(t => h('option', { value: t.id }, `As ${t.name}`))));
   if (chars.length) kids.push(h('optgroup', { label: gm ? 'Characters' : 'Your characters' }, ...chars.map(ch => h('option', { value: 'c:' + ch.id }, `As ${ch.name}`))));
@@ -258,9 +258,12 @@ const saveFolds = () => V.store.set(FOLD_KEY(), [...openFolds]);
 const SICON = { view: '<path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   move: '<circle cx="9" cy="7.5" r="3"/><path d="M3.5 20c0-3.3 2.5-5.5 5.5-5.5s5.5 2.2 5.5 5.5"/><path d="M15 12h6M18.5 9l3 3-3 3"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2.5 12h3M18.5 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>',
-  trash: '<path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13.5h9l1-13.5"/>' };
+  trash: '<path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13.5h9l1-13.5"/>',
+  archive: '<rect x="3" y="4" width="18" height="4.5" rx="1"/><path d="M5 8.5V20h14V8.5M10 12.5h4"/>',
+  restore: '<path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.5h4.5"/>' };
 const sic = (k, cls, title, onclick) => { const b = h('button', { class: 'sact' + (cls ? ' ' + cls : ''), title, 'aria-label': title, onclick }); b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${SICON[k]}</svg>`; return b; };
 function sceneFolders(c, viewing) {
+  c = Object.assign({}, c, { scenes: c.scenes.filter(s => !s.archived) });   // the archived ones sit on their own shelf, below
   if (!openFolds || openFolds.camp !== c.id) { openFolds = new Set(V.store.get(FOLD_KEY(), [])); openFolds.camp = c.id; }
   const used = [...new Set(c.scenes.map(s => s.folder).filter(Boolean))];
   const extra = V.store.get(EMPTY_KEY(), []).filter(n => !used.includes(n));
@@ -290,6 +293,7 @@ function sceneFolders(c, viewing) {
         sc.id !== c.playerScene ? sic('move', null, 'Move the players here', () => V.op({ t: 'campaign.update', patch: { playerScene: sc.id } })) : null,
         sic('gear', null, 'Settings', () => sc.kind === 'world' ? worldSceneDialog(sc.id) : V.openWizard(sc.id)),
         Object.assign(sel, { title: sc.folder ? `In the folder “${sc.folder}”: move it` : 'Put it in a folder' }),
+        sc.id !== c.playerScene ? sic('archive', null, 'Archive it: off the list, kept whole (the Archived shelf at the bottom brings it back)', () => V.op({ t: 'scene.update', id: sc.id, patch: { archived: true } }).catch(e => V.toast(e.message, true))) : null,
         sic('trash', 'danger', 'Delete (Ctrl+Z undoes it)', () => { if (confirm(`Delete "${sc.name}"? Undo brings it back.`)) V.op({ t: 'scene.delete', id: sc.id }); })));
   };
   // the folders' colours (right-click a folder), kept with the campaign by name: a renamed folder keeps its colour
@@ -327,19 +331,39 @@ function sceneFolders(c, viewing) {
   return out;
 }
 
+// Scenes put away: folded shut at the bottom of the list, each one a click from coming back
+let archOpen = false;
+function archivedScenes(c, viewing) {
+  const list = c.scenes.filter(s => s.archived);
+  if (!list.length) return null;
+  const row = sc => h('div', { class: 'srow scn arch' + (sc.id === viewing ? ' viewing' : '') },
+    sc.kind === 'world' ? h('div', { class: 'th world', style: `background-image:url("/tiles/0/0/0.webp"),url("/tiles/0/0/0.png")` }) : h('div', { class: 'th', style: sc.thumb ? `background-image:url("${sc.thumb}")` : '' }),
+    h('div', { class: 'nm', title: 'Double-click to look at it', ondblclick: () => V.viewScene(sc.id) }, h('b', { title: sc.name }, sc.name), sc.folder ? h('span', { class: 'badge' }, sc.folder) : null),
+    h('div', { class: 'acts' },
+      sc.id !== viewing ? sic('view', 'go', 'Look at it (only you)', () => V.viewScene(sc.id)) : null,
+      sic('restore', null, 'Bring it back to the list' + (sc.folder ? ` (into “${sc.folder}”)` : ''), () => V.op({ t: 'scene.update', id: sc.id, patch: { archived: false } }).catch(e => V.toast(e.message, true))),
+      sic('trash', 'danger', 'Delete (Ctrl+Z undoes it)', () => { if (confirm(`Delete "${sc.name}"? Undo brings it back.`)) V.op({ t: 'scene.delete', id: sc.id }); })));
+  return h('div', { class: 'sfolder archshelf' + (archOpen ? ' open' : '') },
+    h('div', { class: 'sfhead', onclick: () => { archOpen = !archOpen; renderScenes(); }, title: 'Scenes you’ve put away. Nobody sees them in the lists; they’re kept whole.' },
+      h('span', { class: 'tw' }, VUI.chev(archOpen)), (() => { const i = h('span', { class: 'archic' }); i.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${SICON.archive}</svg>`; return i; })(),
+      h('b', { class: 'fn' }, 'Archived'), h('span', { class: 'muted small' }, ` ${list.length}`)),
+    archOpen ? h('div', { class: 'sfbody' }, ...list.map(row)) : null);
+}
 function renderScenes() {
   const box = $('#tab-scenes'), c = state.camp;
   if (!c || !V.isGM()) return;
   const viewing = state.scene && state.scene.id;
+  const live = c.scenes.filter(s => !s.archived).length;
   box.replaceChildren(
     h('div', { class: 'scntop' }, V.ib('scene', 'New scene', { class: 'btn primary', title: 'A new scene: a picture, a map you make in the map forge, or the world map', onclick: () => V.openWizard(null) }),
       V.ib('globe', 'World map', { class: 'btn', title: 'The world map as a scene, with its own fog of war: the main map, or a version of it for this campaign’s time', onclick: () => worldSceneDialog(null) }),
       V.ib('import', null, { class: 'btn', title: 'Bring in scenes and characters from Foundry VTT', onclick: () => V.openFoundryImport() })),
-    h('h3', { class: 'scnhead' }, `Scenes · ${c.scenes.length}`, V.ib('folderplus', null, { class: 'btn sm', title: 'A new folder to sort scenes into (drag scenes onto it)', onclick: () => {
+    h('h3', { class: 'scnhead' }, `Scenes · ${live}`, V.ib('folderplus', null, { class: 'btn sm', title: 'A new folder to sort scenes into (drag scenes onto it)', onclick: () => {
       const n = (prompt('Name the folder') || '').trim(); if (!n) return;
       const extra = V.store.get(EMPTY_KEY(), []); if (!extra.includes(n)) extra.push(n); V.store.set(EMPTY_KEY(), extra); openFolds.add(n); saveFolds(); renderScenes();
     } })),
     ...sceneFolders(c, viewing),
+    archivedScenes(c, viewing),
     h('h3', null, 'Campaign'),
     h('div', { class: 'campgrid' },
       h('span', null, 'Name'),
@@ -423,9 +447,10 @@ function renderSceneSel() {
   box.hidden = !c || !V.isGM() || !c.scenes.length;
   if (box.hidden) return;
   const opt = s => h('option', { value: s.id }, (s.id === c.playerScene ? '● ' : '') + s.name);
-  const fnames = [...new Set(c.scenes.map(s => s.folder).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  const shown = c.scenes.filter(s => !s.archived || (state.scene && s.id === state.scene.id));   // archived: not offered (unless you're looking at one)
+  const fnames = [...new Set(shown.map(s => s.folder).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
   const sel = h('select', { title: 'The scene you’re looking at (the players only see theirs)', onchange: e => V.viewScene(e.target.value) },
-    ...fnames.map(n => h('optgroup', { label: n }, ...c.scenes.filter(s => s.folder === n).map(opt))), ...c.scenes.filter(s => !s.folder).map(opt));
+    ...fnames.map(n => h('optgroup', { label: n }, ...shown.filter(s => s.folder === n).map(opt))), ...shown.filter(s => !s.folder).map(opt));
   sel.value = state.scene ? state.scene.id : '';
   box.replaceChildren(sel, state.scene && state.scene.id !== c.playerScene
     ? V.ib('usersgo', 'Bring players here', { class: 'chip sm', title: 'Move the players to the scene you’re viewing', onclick: () => V.op({ t: 'campaign.update', patch: { playerScene: state.scene.id } }) })

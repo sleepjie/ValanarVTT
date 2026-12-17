@@ -327,6 +327,7 @@ function cleanSceneMeta(p) {
   const out = {};
   if ('name' in p) out.name = str(p.name, 80) || 'Scene';
   if ('folder' in p) out.folder = str(p.folder, 60).trim() || null;   // the GM's folder for it in the scenes tab (a name; none: loose)
+  if ('archived' in p) out.archived = p.archived ? true : null;   // put away: out of the lists, kept whole (the Archived shelf brings it back)
   if ('image' in p) out.image = p.image ? { url: str(p.image.url, 300), w: num(p.image.w, 0, 0, 1e5), h: num(p.image.h, 0, 0, 1e5) } : null;
   if ('grid' in p) out.grid = cleanGrid(p.grid);
   if ('darkness' in p) out.darkness = num(p.darkness, 0, 0, 1);
@@ -985,6 +986,7 @@ function cleanHandout(p, c) {
   if ('text' in p) out.text = str(p.text, 60000);
   if ('gmNotes' in p) out.gmNotes = str(p.gmNotes, 30000);
   if ('shared' in p) out.shared = !!p.shared;
+  if ('archived' in p) out.archived = p.archived ? true : null;
   if ('viewers' in p) out.viewers = (Array.isArray(p.viewers) ? p.viewers : []).map(x => str(x, 40)).filter(userById).slice(0, 50);
   if ('folder' in p) out.folder = c.charFolders.some(f => f.id === p.folder) ? p.folder : null;
   return out;
@@ -999,7 +1001,7 @@ function cleanItem(p) {
   const it = { id: str(p.id, 80) || id('i'), name: str(p.name, 120) || 'Item', kind: ITEM_KINDS.includes(p.kind) ? p.kind : 'other',
     type: str(p.type, 120), rarity: RARITIES.includes(p.rarity) ? p.rarity : 'mundane' };
   if (p.attune) it.attune = p.attune === true ? true : str(p.attune, 80) || true;
-  for (const [k, n] of [['cost', 40], ['icon', 30], ['gi', 60], ['img', 300], ['ac', 40], ['notes', 4000]]) if (p[k]) it[k] = str(p[k], n);
+  for (const [k, n] of [['cost', 40], ['icon', 30], ['gi', 60], ['img', 300], ['ac', 40], ['notes', 4000], ['base', 80], ['source', 40]]) if (p[k]) it[k] = str(p[k], n);
   if (p.text) it.text = str(p.text, 30000);
   // a game-icons.net picture from outside the table's own bundle (the card editor's full set): its outline travels with the card
   if (Array.isArray(p.giPaths) && p.giPaths.length) { const ps = p.giPaths.slice(0, 16).map(d => String(d || '').slice(0, 40000)).filter(d => /^[MmLlHhVvCcSsQqTtAaZz0-9 .,eE+-]+$/.test(d)); if (ps.length) it.giPaths = ps; }
@@ -1110,6 +1112,7 @@ class Room {
       case 'scene.update': {
         needGM();
         const s = this.scene(op.id), p = cleanSceneMeta(op.patch || {}), prev = {};
+        if (p.archived && c.playerScene === s.id && !op.restore) throw new Error('The players are on this scene: move them somewhere else first');
         // a plan edited from an older version than the scene's (someone else changed it meanwhile): the two put together
         if (p.plan && op.base && s.plan && !op.restore) { const base = Plan.normalize(op.base); if (JSON.stringify(base) !== JSON.stringify(s.plan)) p.plan = Plan.merge(base, s.plan, p.plan); }
         if (p.clock && !op.restore) { const k = roomTime(this, true); p.darkness = Cal.darkness(k.cal, k.t); }   // following the clock: dark as it is outside now
@@ -1386,7 +1389,7 @@ class Room {
         const mine = ch.owners.includes(user.id);
         if (!gm && !mine) throw new Error('That isn’t your character');
         const p = op.patch || {}, prev = {};
-        for (const k of ['name', 'avatar', 'token', 'owners', 'shared', 'sheet', 'folder']) if (k in p) {
+        for (const k of ['name', 'avatar', 'token', 'owners', 'shared', 'sheet', 'folder', 'archived']) if (k in p) {
           if (!gm && (k === 'owners' || k === 'shared' || k === 'folder')) continue;
           // owners may switch between sheets of the same game (the two 5e sheets)
           if (!gm && k === 'sheet' && !(SHEETS[p.sheet] && SHEETS[ch.sheet] && SHEETS[p.sheet].mode === SHEETS[ch.sheet].mode)) continue;
@@ -1402,6 +1405,7 @@ class Room {
             for (const sc of c.scenes) for (const t of sc.tokens) if (t.sheet === ch.id && (!t.owners.length || sameSet(t.owners, before))) t.owners = now_.slice();
           }
           if (k === 'shared') ch.shared = !!p.shared;
+          if (k === 'archived') { if (p.archived) ch.archived = true; else delete ch.archived; }   // its owner or the GM puts it away (or back)
           if (k === 'sheet' && SHEETS[p.sheet] && p.sheet !== ch.sheet) {
             // carry the character across: the new sheet gets the old one's numbers, names and lists
             if (!op.restore && /^dnd5e/.test(ch.sheet) && /^dnd5e/.test(p.sheet)) {
@@ -2154,15 +2158,15 @@ class Room {
       shops: gm ? (c.shops || []) : (c.shops || []).filter(sh => sh.open).map(sh => ({ id: sh.id, name: sh.name, keeper: sh.keeper, kind: sh.kind, wealth: sh.wealth, buys: sh.buys, open: true, stock: sh.stock })),
       shopLists: gm ? (c.shopLists || []) : undefined, trees: c.trees || [], lightPresets: c.lightPresets || null, played: user.guest ? undefined : playedMs(user.id), playedAll: gm ? Object.fromEntries(members.map(m => [m.id, playedMs(m.id)])) : undefined,
       sceneFolderColors: gm ? (c.sceneFolderColors || {}) : undefined,
-      scenes: gm ? c.scenes.map(s => ({ id: s.id, name: s.name, folder: s.folder || null, kind: s.kind || 'battle', thumb: s.thumb || (s.image && s.image.url) || null, hasThumb: !!s.thumb, atlas: s.atlas || null, place: s.place || null,
+      scenes: gm ? c.scenes.map(s => ({ id: s.id, name: s.name, folder: s.folder || null, archived: !!s.archived || undefined, kind: s.kind || 'battle', thumb: s.thumb || (s.image && s.image.url) || null, hasThumb: !!s.thumb, atlas: s.atlas || null, place: s.place || null,
         atlasName: s.atlas ? ((site.getAtlas(s.atlas) || {}).name || 'A missing version') : undefined })) : [],
       characters: c.characters.filter(ch => this.canViewChar(user, ch)).map(ch => ({ id: ch.id, name: ch.name, sheet: ch.sheet, avatar: ch.avatar, token: ch.token || null,
-        owners: ch.owners, shared: ch.shared, edition: ch.edition || undefined, folder: ch.folder || null, canEdit: this.canEditChar(user, ch), items: ch.items || [], summary: charSummary(ch),
+        owners: ch.owners, shared: ch.shared, edition: ch.edition || undefined, folder: ch.folder || null, archived: !!ch.archived || undefined, canEdit: this.canEditChar(user, ch), items: ch.items || [], summary: charSummary(ch),
         coins: /^dnd5e/.test(ch.sheet || '') ? Object.fromEntries(['cp', 'sp', 'ep', 'gp', 'pp'].map(k => [k, Math.max(0, Math.floor(num(ch.attrs[k], 0, 0, 1e9)))])) : null,
         trees: ch.trees || null, levels: charLevels(ch) })),
       items: gm ? c.items : [],
       handouts: c.handouts.filter(ho => this.canViewHandout(user, ho)).map(ho => gm ? ho
-        : { id: ho.id, name: ho.name, folder: ho.folder, img: ho.img, text: ho.text }),
+        : { id: ho.id, name: ho.name, folder: ho.folder, img: ho.img, text: ho.text, archived: ho.archived || undefined }),
       charFolders: (() => {   // a player sees the folders with something of theirs in, and the folders those sit inside
         if (gm) return c.charFolders;
         const keep = new Set(c.charFolders.filter(f => c.characters.some(ch => ch.folder === f.id && this.canViewChar(user, ch))

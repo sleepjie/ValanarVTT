@@ -472,16 +472,11 @@ function drawToken(t) {
   // down: no hit points left (or marked dead): a skull over it, the token itself left as it is
   const conds = t.conditions || [];
   const down = conds.includes('Dead') || !!t.down || !!(t.hp && t.hp.max > 0 && t.hp.v <= 0);
-  if (down) {
-    const sk = new PIXI.Container(), k = Math.max(top, bottom, half, r);
-    sk.addChild(new PIXI.Graphics().beginFill(0x000000, 0.42).drawCircle(0, 0, Math.min(k, r * 1.05)).endFill());
-    const tx = iconTex('death-skull');
-    if (tx) { const sp = new PIXI.Sprite(tx); sp.anchor.set(0.5); sp.width = sp.height = d * 0.66; sp.tint = 0xf3ecdf; sp.alpha = 0.95; sk.addChild(sp); }
-    n.addChild(sk);
-  }
+  // (down: a skull badge first among the conditions, the token itself a little dimmed)
+  if (down) body.alpha = 0.75;
   // conditions: small badges with pictures around the top-right
-  conds.filter(c => c !== 'Dead').slice(0, 8).forEach((cname, i) => {
-    const c = V.condOf(cname);
+  (down ? ['\u0000down'] : []).concat(conds.filter(c => c !== 'Dead')).slice(0, 8).forEach((cname, i) => {
+    const c = cname === '\u0000down' ? ['Dead', '☠', '#3a1414', 'death-skull'] : V.condOf(cname);
     const br = Math.max(6, d * 0.14), a = -Math.PI / 2 + 0.55 + i * 0.5;
     const bx = Math.cos(a) * r, by = Math.sin(a) * r;
     const b = new PIXI.Graphics().lineStyle(Math.max(1, br * 0.14), 0x000000, 0.85).beginFill(hexNum(c[2])).drawCircle(bx, by, br).endFill();
@@ -495,12 +490,20 @@ function drawToken(t) {
       tl.anchor.set(0.5); tl.position.set(bx, by); tl.resolution = 3; n.addChild(tl);
     }
   });
+  // picked on its own: a knob above it to turn it by (15° steps; Alt: freely)
+  n._knob = null;
+  if (tokKnobOn(t)) {
+    const bh = Math.max(3, d * 0.07), kx = 0, ky = -top - (bars.length ? bh * 1.4 * bars.length + 2 : 0) - 22 / S(), k = HANDLE(), lw = Math.max(1.5, 2 / S());
+    const kn = new PIXI.Graphics().lineStyle(lw, selCol, 0.9).moveTo(0, -top).lineTo(kx, ky + k).lineStyle(lw, 0x1a1a1a, 1).beginFill(selCol).drawCircle(kx, ky, k).endFill();
+    n.addChild(kn); n._knob = [kx, ky];
+  }
   // the GM layer shows faintly; only the active layer can be clicked
   const active = V.isGM() ? t.layer === state.layer : (t.layer || 'tokens') === 'tokens';   // players work on the token layer only
   n.alpha = layerAlpha(t);
   n.eventMode = active ? 'static' : 'none';
   n.cursor = V.canControl(t) ? 'grab' : 'pointer';
   n.hitArea = ringOn || !ready ? new PIXI.Circle(0, 0, r) : new PIXI.Rectangle(-Math.max(half, r * 0.5), -Math.max(top, r * 0.5), Math.max(half, r * 0.5) * 2, Math.max(top, r * 0.5) + Math.max(bottom, r * 0.5));
+  if (n._knob) { const ha = n.hitArea, base = ha.contains.bind(ha), [kx, ky] = n._knob, k = HANDLE() * 1.6; ha.contains = (x, y) => base(x, y) || Math.hypot(x - kx, y - ky) < k; }
   if (state.init.entries.length) {
     const cur = state.init.entries[state.init.turn];
     if (cur && cur.tokenId === t.id) {
@@ -572,7 +575,13 @@ function drawProp(t, n) {
   n.hitArea = ha;
 }
 // where a prop's grabbed handle is, if any: 'size' (bottom-right corner) or 'rot' (the knob above it)
+// a creature's: only 'rot', the knob above it (tokKnobOn)
+const tokKnobOn = t => !t.prop && !t.item && state.sel.size === 1 && state.sel.has(t.id) && state.tool === 'select' && V.canControl(t);
 function propHandleAt(t, global) {
+  if (t && !t.prop) {
+    const n = nodes.get(t.id); if (!n || !n._knob || !tokKnobOn(t)) return null;
+    const lp = n.toLocal(global); return Math.hypot(lp.x - n._knob[0], lp.y - n._knob[1]) < HANDLE() * 1.6 ? 'rot' : null;
+  }
   if (!t || !t.prop || !propHandles(t)) return null;
   const n = nodes.get(t.id); if (!n) return null;
   const lp = n.toLocal(global), [W, H] = propDims(t), k = HANDLE() * 1.6, [kx, ky] = propKnob(t);
@@ -1192,7 +1201,20 @@ document.addEventListener('keydown', e => {
   if (k === '0') { V.fit(); return; }
   if (k === 'e' && state.sel.size === 1) { V.openTokenPanel([...state.sel][0]); }
   if ((e.key === '[' || e.key === ']') && V.isGM() && state.sel.size) V.scaleTokens(e.key === ']' ? 1 : -1, e.shiftKey);
+  if ((e.key === ',' || e.key === '.' || e.key === '<' || e.key === '>') && state.sel.size) V.turnTokens((e.key === '.' || e.key === '>') ? 1 : -1, e.shiftKey);
 });
+// turn the picked tokens a step (45°; Shift: 15°) each way: , and . on the keyboard, or the token menu's turn buttons
+const turning = new Map(); let turnN = 0;
+V.turnTokens = function (dir, fine, ids) {
+  if (!state.scene) return;
+  const ts = (ids ? ids.map(id => state.scene.tokens.get(id)).filter(Boolean) : V.selectedTokens()).filter(V.canControl);
+  const step = fine ? 15 : 45;
+  // (from where the last press left it, if the table hasn't caught up yet: quick presses each count)
+  const ops = ts.map(t => { let a = Math.round(((turning.has(t.id) ? turning.get(t.id) : t.rot || 0) + dir * step) / step) * step; a = ((a + 180) % 360 + 360) % 360 - 180; turning.set(t.id, a); return { t: 'token.update', scene: state.scene.id, id: t.id, patch: { rot: a } }; });
+  if (!ops.length) return;
+  const n = ++turnN;
+  V.op(ops.length === 1 ? ops[0] : { t: 'batch', ops }).catch(e => V.toast(e.message, true)).finally(() => { if (n === turnN) turning.clear(); });
+};
 // the GM's Ctrl+C / Ctrl+V: the tokens picked, copied, and pasted where the pointer is (as they were placed together)
 let tokClip = null;
 function tokenClip(k) {

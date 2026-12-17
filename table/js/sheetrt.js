@@ -150,6 +150,7 @@ RS.build = function (html, css, tr) {
   RS.translate(root);
   for (const s of root.querySelectorAll('script, iframe, object, embed')) s.remove();
   for (const el of root.querySelectorAll('*')) for (const a of [...el.attributes]) if (/^on/i.test(a.name)) el.removeAttribute(a.name);
+  slotClearers(root);
   // repeating sections: keep the template, add a list and its buttons
   for (const fs of root.querySelectorAll('fieldset')) {
     const cls = [...fs.classList].find(c => /^repeating_/i.test(c));
@@ -258,7 +259,20 @@ RS.render = function () {
     else if (el.value !== v) el.value = v;
     if (!canEdit && !isFormula(name)) el.disabled = true;
   }
+  publishCalc();
 };
+// Totals a sheet works out for itself (the Community sheet's AC, from its armour rows) are kept with the character too,
+// so the hotbar, tokens and tracker show the same number the sheet does
+const PUBLISH = ['ac'];
+function publishCalc() {
+  if (!canEdit || !char) return;
+  for (const n of PUBLISH) {
+    if (!isFormula(n)) continue;
+    const v = String(calcValue(n, null));
+    if (v === '' || !isFinite(+v) || attrs[n] === v) continue;
+    attrs[n] = v; pendingSave.set[n] = v; pendingSave.remove.delete(n); scheduleSave();
+  }
+}
 
 // ───────────────────────── editing ─────────────────────────
 
@@ -321,6 +335,40 @@ function removeRow(sec, id) {
   attrs['_reporder_repeating_' + sec] = ids.join(','); pendingSave.set['_reporder_repeating_' + sec] = ids.join(',');
   scheduleSave(); RS.render();
   emit(`remove:repeating_${sec}`, { sourceAttribute: `repeating_${sec}_${id}`, removedInfo: removed, triggerName: `remove:repeating_${sec}` });
+}
+// Sheets with fixed numbered slots (the Community 5e sheet's weapons, armour and inventory): a ✕ on each row empties
+// that row back to its defaults, instead of clearing every box by hand
+// undo/redo for emptied rows: Ctrl+Z / Ctrl+Y (or Ctrl+Shift+Z) on the sheet, outside a text box
+const slotUndo = [], slotRedo = [];
+function applySlot(vals, restore) {   // restore: put these values back; else take them away (back to the defaults)
+  const names = Object.keys(vals), prevs = names.map(n => [n, rawValue(n)]);
+  for (const n of names) { if (restore) { attrs[n] = vals[n]; pendingSave.set[n] = vals[n]; pendingSave.remove.delete(n); } else { delete attrs[n]; delete pendingSave.set[n]; pendingSave.remove.add(n); } }
+  scheduleSave(); RS.render();
+  for (const [n, prev] of prevs) { const now = rawValue(n); if (String(prev ?? '') !== String(now ?? '')) fire(n, prev, now, 'player'); }
+}
+document.addEventListener('keydown', e => {
+  if (!(e.ctrlKey || e.metaKey) || !canEdit) return;
+  const a = document.activeElement; if (a && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && !/^(checkbox|radio|button)$/i.test(a.type)))) return;   // a text box's own undo
+  const k = e.key.toLowerCase();
+  if (k === 'z' && !e.shiftKey && slotUndo.length) { e.preventDefault(); const v = slotUndo.pop(); applySlot(v, true); slotRedo.push(v); }
+  else if ((k === 'y' || (k === 'z' && e.shiftKey)) && slotRedo.length) { e.preventDefault(); const v = slotRedo.pop(); applySlot(v, false); slotUndo.push(v); }
+});
+const SLOT_ANCHORS = /^attr_(meleeweaponname|rangedweaponname|armourtype|inventoryname)(\d+)$/i;
+function slotClearers(root) {
+  for (const el of root.querySelectorAll('[name^="attr_"]')) {
+    const m = (el.getAttribute('name') || '').match(SLOT_ANCHORS); if (!m || el.closest('fieldset')) continue;
+    const row = el.closest('.sheet-row'); if (!row || row.querySelector('.slotclear')) continue;
+    const b = h('button', { class: 'slotclear', type: 'button', title: 'Remove this item (empties the row)' }, '✕');
+    b.addEventListener('click', () => {
+      if (!canEdit) return;
+      const names = [...new Set([...row.querySelectorAll('[name^="attr_"]')].filter(x => /^(INPUT|SELECT|TEXTAREA)$/.test(x.tagName)).map(fieldName).filter(n => !isFormula(n)))];
+      const before = {}; for (const n of names) if (attrs[n] != null) before[n] = attrs[n];
+      if (!Object.keys(before).length) return;
+      applySlot(before, null); slotUndo.push(before); slotRedo.length = 0;
+      V.toast && V.toast('Emptied. Ctrl+Z puts it back.');
+    });
+    row.style.position = 'relative'; row.append(b);
+  }
 }
 function moveRowUp(sec, id) {
   const ids = sectionIds(sec), i = ids.indexOf(id);

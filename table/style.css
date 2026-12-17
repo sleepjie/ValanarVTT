@@ -913,7 +913,7 @@ body.worldscene.side-closed #subtools { max-width: calc(100% - 250px); }
 .hbcards .icard.mini { --w: 112px; }
 .hbcards .hbsep { flex: 0 0 100%; font: 700 11px var(--sans); text-transform: uppercase; letter-spacing: .06em; color: var(--text-soft); margin: 2px 0 -4px; }
 .hbcards .hbsep:first-child { margin-top: 0; }
-body.hbon #hud { bottom: 72px; }
+body.hbon #hud { bottom: calc(10px + 124px * var(--hbk, 1)); }   /* above the action bar (and the name over it), not under it */
 .icard.feature.mini .cyt { display: none; }
 .icard.feature.mini .cty { justify-content: flex-end; min-height: 1.5em; }
 .icard.feature.mini .cty:not(:has(.fuse)) { display: none; }
@@ -1772,3 +1772,23 @@ body.dragging .hotbar { user-select: none; }
 .hb .hb2h { position: absolute; top: 3px; right: 3px; padding: 0 3px; border-radius: 3px; background: var(--gold); color: #1b150d; font: 700 calc(9px * var(--hbk, 1)) / 1.35 var(--sans); letter-spacing: .02em; pointer-events: none; }
 .hbsaves { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 8px; }
 .hbsaves .btn { justify-content: flex-start; gap: 4px; }
+
+/* ───────── the Archived shelves (scenes; the journal's characters and handouts) ───────── */
+.archshelf { margin-top: 10px; border-top: 1px solid color-mix(in srgb, var(--hi) 10%, transparent); padding-top: 6px; }
+.archshelf .sfhead, .archshelf .cfh { color: var(--text-soft); }
+.archic { display: inline-flex; color: var(--text-soft); }
+.archic svg { width: 16px; height: 16px; }
+.srow.arch .th, .crow2.arch .av { filter: grayscale(.7) brightness(.8); }
+.srow.arch .nm b, .crow2.arch .nm b { color: var(--text-soft); }
+.archshelf .sfbody { padding-left: 8px; }
+#tab-scenes .srow.scn:not(.arch) .acts { flex-wrap: wrap; max-width: 92px; justify-content: flex-end; }   /* three to a line: the names keep their room */
+/* a row's name and summary give way to its buttons (they shorten, with …, rather than run under them) */
+.crow2 .nmwrap > * { max-width: 100%; }
+.crow2 .csum { align-self: stretch; }
+.crow2 > .btn, .crow2 > .bagbtn, .crow2 > button:not(.nm) { flex: none; }
+body.hbtight.is-gm #layerDock { bottom: calc(14px + 124px * var(--hbk, 1)); }   /* no room beside the action bar: the layer switch goes over it */
+body.hbtight.is-gm #hud { bottom: calc(56px + 124px * var(--hbk, 1)); }
+/* a narrow screen: the campaign's name gives way before the scene picker does (it keeps enough to read) */
+#topbar .crumb { flex: 0 1 auto; min-width: 70px; }
+#topbar #sceneSel select { min-width: 150px; }
+@media (max-width: 1500px) { #topbar #sceneSel .chip { font-size: 0; gap: 0; padding: 0 8px; } #topbar #sceneSel .chip svg { margin: 0; } }

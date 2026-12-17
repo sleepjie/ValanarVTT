@@ -222,6 +222,23 @@ V.tokenPanelProp = function (t, set) {
     t.container ? containerBox(t, set) : null,
     h('label', { class: 'inline' }, h('input', { type: 'checkbox', onchange: () => set({ prop: false, w: null, h: null, blocks: false }) }), 'Make it a creature token again'));
 };
+// the GM's roll controls, on the container's settings and in its window: a table (its own, or any) and Roll; Empty
+// clears it out. Both go through the table's undo (Ctrl+Z / Ctrl+Y).
+function rollRow(t) {
+  const c = t.container || {}, items = c.items || [];
+  const pick = h('select', { title: 'Which loot table to roll', style: 'flex:1;min-width:0' });
+  const fill = () => {
+    const own = state.camp.lootTables || [];
+    pick.replaceChildren(
+      own.length ? h('optgroup', { label: 'Your loot tables' }, ...own.map(x => h('option', { value: x.id, selected: c.table === x.id || null }, x.name))) : null,
+      h('optgroup', { label: 'Presets' }, ...(presets || []).map(x => h('option', { value: x.id, selected: c.table === x.id || null }, x.name))));
+  };
+  fill(); if (!presets) V.lootPresets().then(fill).catch(() => {});
+  const roll = () => { if (!pick.value) return V.toast('Pick a loot table to roll', true); V.op({ t: 'container.roll', scene: state.scene.id, id: t.id, table: pick.value }).catch(e => V.toast(e.message, true)); };
+  return h('div', { class: 'row', style: 'margin-top:6px;gap:6px' }, pick,
+    h('button', { class: 'btn sm primary', title: 'Roll the table and add what it gives (Ctrl+Z undoes it)', onclick: roll }, '🎲 Roll'),
+    items.length ? h('button', { class: 'btn sm', title: 'Take everything out (Ctrl+Z undoes it)', onclick: () => V.op({ t: 'token.update', scene: state.scene.id, id: t.id, patch: { container: Object.assign(clone(c), { items: [], rolled: false }) } }) }, 'Empty') : null);
+}
 function containerBox(t, set) {
   const c = t.container, items = c.items || [];
   const put = patch => set({ container: Object.assign(clone(c), patch) });
@@ -250,10 +267,8 @@ function containerBox(t, set) {
     items.length ? rows : h('p', { class: 'muted small', style: 'margin:2px 0 6px' }, c.table && !c.rolled ? 'Nothing yet: it rolls its loot table when someone first opens it.' : 'Empty.'),
     itemPicker(it => add(it, 1), 'Put an item in… (or drop a card here)'),
     h('label', null, 'Loot table'), sel,
-    c.table ? h('div', { class: 'row', style: 'margin-top:6px' },
-      h('span', { class: 'muted small grow' }, c.rolled ? 'Rolled.' : 'Rolls when first opened.'),
-      h('button', { class: 'btn sm', title: 'Roll the table now and add what it gives', onclick: () => V.op({ t: 'container.roll', scene: state.scene.id, id: t.id }) }, 'Roll now'),
-      items.length ? h('button', { class: 'btn sm', title: 'Empty it, then roll again', onclick: () => V.op({ t: 'batch', ops: [{ t: 'token.update', scene: state.scene.id, id: t.id, patch: { container: Object.assign(clone(c), { items: [], rolled: false }) } }, { t: 'container.roll', scene: state.scene.id, id: t.id }] }) }, 'Re-roll') : null) : null,
+    c.table ? h('p', { class: 'muted small', style: 'margin:4px 0 0' }, c.rolled ? 'Rolled.' : 'Rolls when first opened.') : null,
+    rollRow(t),
     h('label', { class: 'inline' }, h('input', { type: 'checkbox', checked: !!c.locked, onchange: e => put({ locked: e.target.checked }) }), 'Locked (players can’t open it until you unlock it)'),
     h('div', { class: 'row', style: 'margin-top:6px' },
       h('button', { class: 'btn sm', onclick: () => V.openContainer(t.id) }, 'Look inside'),
@@ -302,7 +317,8 @@ async function fillBox(p, id) {
   p.replaceChildren(head, h('div', { class: 'pb' },
     r.items.length ? hand : h('p', { class: 'muted', style: 'padding:10px' }, 'Empty.'),
     all ? h('div', { class: 'row', style: 'padding:0 4px 8px' }, h('div', { class: 'grow' }), all) : null,
-    !chars.length && r.items.length ? h('p', { class: 'muted small', style: 'padding:0 6px 8px' }, 'You have no character here to take things.') : null));
+    !chars.length && r.items.length && !V.isGM() ? h('p', { class: 'muted small', style: 'padding:0 6px 8px' }, 'You have no character here to take things.') : null,
+    V.isGM() && t.container ? h('div', { style: 'padding:0 6px 8px' }, rollRow(state.scene.tokens.get(id) || t)) : null));
 }
 on('tokens', d => {
   for (const id of d.rm || []) closeBox(id);

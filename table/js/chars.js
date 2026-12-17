@@ -209,8 +209,9 @@ function renderChars() {
   const gm = V.isGM();
   const byName = (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true });
   // (creatures dragged onto the map from the Bestiary: their sheets open from their tokens, not listed here)
-  const list = (c.characters || []).filter(ch => ch.folder !== 'onmap').slice().sort(byName);
-  const hos = (c.handouts || []).slice().sort(byName);
+  const allCh = (c.characters || []).filter(ch => ch.folder !== 'onmap').slice().sort(byName), allHo = (c.handouts || []).slice().sort(byName);
+  const list = allCh.filter(ch => !ch.archived), hos = allHo.filter(ho => !ho.archived);   // archived: on their own shelf at the bottom
+  const archCh = allCh.filter(ch => ch.archived), archHo = allHo.filter(ho => ho.archived);
   const folders = (c.charFolders || []).filter(f => f.id !== 'onmap');
   const sheets = Object.entries(c.sheets || {});
   const defSheet = (sheets.find(([, v]) => v.mode === c.mode) || sheets[0] || ['dnd5e'])[0];
@@ -232,7 +233,8 @@ function renderChars() {
     h('span', { class: 'av hav', style: ho.img ? `background-image:url("${ho.img}")` : '' }, ho.img ? '' : '📜'),
     h('button', { class: 'nm', title: 'Open the handout', onclick: () => V.openHandout(ho.id) }, h('b', null, ho.name),
       h('span', { class: 'muted small' }, 'Handout' + (gm ? ' · ' + (viewers(ho) ? 'seen by ' + viewers(ho) : 'GM only') : ''))),
-    gm ? h('button', { class: 'btn sm', title: 'Show it to everyone now', onclick: () => V.send({ t: 'showHandout', id: ho.id }).then(() => V.toast('Shown to everyone')) }, '👁') : null);
+    gm ? h('button', { class: 'btn sm', title: 'Show it to everyone now', onclick: () => V.send({ t: 'showHandout', id: ho.id }).then(() => V.toast('Shown to everyone')) }, '👁') : null,
+    gm ? (() => { const b = h('button', { class: 'btn sm', title: 'Archive it: off the list, kept whole (the Archived shelf at the bottom brings it back)', onclick: () => V.archiveHandout(ho.id, true) }); b.innerHTML = ARCH_SVG; b.style.cssText = 'padding:2px 5px;display:inline-flex'; b.firstChild.style.cssText = 'width:15px;height:15px'; return b; })() : null);
   // a drop zone that files dragged characters into a folder (null = no folder)
   const dropInto = (el, fid) => {
     if (!gm) return el;
@@ -293,16 +295,40 @@ function renderChars() {
       gm ? h('button', { class: 'btn wide', onclick: newFolder, title: 'A new folder' }, jIcon('folder'), 'Folder') : null,
       gm && sheets.length > 1 ? h('label', { class: 'jsheet' }, h('span', null, 'New characters get'), h('select', { id: 'newSheet', title: 'Sheet for new characters' }, ...sheets.map(([k, v]) => h('option', { value: k, selected: k === defSheet || null }, v.name)))) : null),
     h('h3', null, `Journal · ${list.length} character${list.length === 1 ? '' : 's'}` + (hos.length ? `, ${hos.length} handout${hos.length === 1 ? '' : 's'}` : '')),
-    list.length || folders.length || hos.length ? null : V.emptyState({ icon: 'hood', title: gm ? 'No characters yet' : 'No characters of yours yet',
+    list.length || folders.length || hos.length || archCh.length || archHo.length ? null : V.emptyState({ icon: 'hood', title: gm ? 'No characters yet' : 'No characters of yours yet',
       text: gm ? 'Make one with the buttons above, then give it to a player in its settings. Quick NPC makes a statted one in a few clicks.' : 'Make one with the buttons above, or ask the GM to give you one.' }),
     ...subOf(null).map(folderEl),
     dropInto(h('div', { class: 'cloose' }, ...loose.map(row), ...looseH.map(hrow), gm && folders.length ? h('p', { class: 'muted small droptip' }, 'Drag a character or folder here to take it out of its folder.') : null), null),
     gm && list.length ? h('p', { class: 'muted small', style: 'margin-top:10px' }, 'Drag a character onto the map to place a token linked to its sheet.') : null,
+    archCh.length || archHo.length ? archShelf(archCh, archHo, gm) : null,
     otherCampaigns(),
     !V.isGuest() ? h('div', { class: 'jimport' }, h('span', { class: 'muted small' }, 'Bring in from'),
       V.openDDBImport ? V.ib('import', 'D&D Beyond', { class: 'btn sm', title: 'A character from D&D Beyond, by its link', onclick: () => V.openDDBImport() }) : null,
       gm && V.openRoll20Import ? V.ib('import', 'Roll20', { class: 'btn sm', title: 'Characters, handouts and pages exported from Roll20', onclick: () => V.openRoll20Import() }) : null,
       gm ? V.ib('import', 'Foundry', { class: 'btn sm', title: 'Scenes and characters from Foundry VTT', onclick: () => V.openFoundryImport() }) : null) : null);
+}
+// Characters and handouts put away: folded shut under the journal, each a click from coming back.
+// (A character's owner can archive it too: a player's old characters out of their way.)
+let archOpen = false;
+const ARCH_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="4.5" rx="1"/><path d="M5 8.5V20h14V8.5M10 12.5h4"/></svg>';
+V.archiveChar = (cid, on) => V.op({ t: 'char.update', id: cid, patch: { archived: !!on } }).catch(e => V.toast(e.message, true));
+V.archiveHandout = (hid, on) => V.op({ t: 'handout.update', id: hid, patch: { archived: !!on } }).catch(e => V.toast(e.message, true));
+function archShelf(chs, hos, gm) {
+  const icon = () => { const i = h('span', { class: 'archic' }); i.innerHTML = ARCH_SVG; return i; };
+  const back = (title, fn) => h('button', { class: 'btn sm', title, onclick: fn }, 'Restore');
+  const crow = ch => h('div', { class: 'crow2 arch' }, V.faceEl(ch),
+    h('button', { class: 'nm', title: 'Open the sheet', onclick: () => V.openSheet(ch.id) }, h('b', null, ch.name), h('span', { class: 'csum' }, ch.summary || '')),
+    ch.canEdit ? back('Back into the journal' + (ch.folder ? ', in its folder' : ''), () => V.archiveChar(ch.id, false)) : null);
+  const hrow = ho => h('div', { class: 'crow2 hrow arch' },
+    h('span', { class: 'av hav', style: ho.img ? `background-image:url("${ho.img}")` : '' }, ho.img ? '' : '📜'),
+    h('button', { class: 'nm', title: 'Open the handout', onclick: () => V.openHandout(ho.id) }, h('b', null, ho.name), h('span', { class: 'muted small' }, 'Handout')),
+    gm ? back('Back into the journal' + (ho.folder ? ', in its folder' : ''), () => V.archiveHandout(ho.id, false)) : null);
+  const n = chs.length + hos.length;
+  return h('div', { class: 'cfold archshelf' + (archOpen ? ' open' : '') },
+    h('div', { class: 'cfh', title: 'Put away: out of the lists, kept whole' },
+      h('button', { class: 'nm', onclick: () => { archOpen = !archOpen; renderChars(); } },
+        h('span', { class: 'tw' }, VUI.chev(archOpen)), icon(), h('b', null, 'Archived'), h('span', { class: 'muted small' }, ` ${n}`))),
+    archOpen ? h('div', { class: 'cfb' }, ...chs.map(crow), ...hos.map(hrow)) : null);
 }
 async function newHandout() {
   const r = await V.op({ t: 'handout.create', handout: { name: 'New handout' } }).catch(() => null);
@@ -449,6 +475,7 @@ function charSettings(cid) {
         h('label', { class: 'inline', style: 'margin-top:10px' }, h('input', { type: 'checkbox', checked: ch.shared, onchange: e => set({ shared: e.target.checked }) }), 'Everyone can view this sheet (read only)')] : null),
     h('div', { class: 'df' },
       h('button', { class: 'btn danger', onclick: () => { if (confirm(`Delete ${ch.name}? Ctrl+Z on the table brings them back.`)) { V.op({ t: 'char.delete', id: cid }); close(); } } }, 'Delete'),
+      h('button', { class: 'btn', title: ch.archived ? 'Back into the journal' : 'Off the journal list, kept whole: the Archived shelf at the bottom brings them back', onclick: () => { V.archiveChar(cid, !ch.archived); close(); } }, ch.archived ? 'Restore' : 'Archive'),
       h('div', { class: 'grow' }),
       h('button', { class: 'btn primary', onclick: close }, 'Done'))));
   modal.hidden = false;

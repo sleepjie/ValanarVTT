@@ -136,7 +136,7 @@ function nodeEl(t, n, o, [cx, cy]) {
 
 // ───────── the campaign's trees (the GM's list) ─────────
 // the characters of yours that can use a tree (the GM: the players' characters that can)
-const mineFor = t => ((state.camp && state.camp.characters) || []).filter(ch => ch.canEdit && (!V.isGM() || (ch.owners || []).length) && !/\bCR\b/.test(ch.summary || '')
+const mineFor = t => ((state.camp && state.camp.characters) || []).filter(ch => ch.canEdit && !ch.archived && (!V.isGM() || (ch.owners || []).length) && !/\bCR\b/.test(ch.summary || '')
   && V.treesFor(ch).includes(t)).slice(0, 4);
 V.openTrees = function () {
   const gm = V.isGM();

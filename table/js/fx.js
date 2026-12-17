@@ -173,9 +173,11 @@ function layers() {
   if (liveLayer && liveLayer.parent) return true;
   liveLayer = new PIXI.Container(); liveLayer.eventMode = 'none';
   shotLayer = new PIXI.Container(); shotLayer.eventMode = 'none';
-  const w = S.world, i = w.children.indexOf(S.L.tok);
-  w.addChildAt(liveLayer, i < 0 ? w.children.length : i);   // flames on scenery: above the darkness (they glow), under creatures
-  S.L.over.addChild(shotLayer);
+  // flames on scenery: above the darkness (they glow), but under the fog and the line-of-sight mask, so nobody sees
+  // a fire burning where their tokens can't see
+  const w = S.world, i = w.children.indexOf(S.L.fog);
+  w.addChildAt(liveLayer, i < 0 ? w.children.indexOf(S.L.tok) : i);
+  w.addChildAt(shotLayer, w.children.indexOf(liveLayer) + 1);   // spells too: a fireball where you can't see stays unseen
   S.app.ticker.add(tick);
   return true;
 }

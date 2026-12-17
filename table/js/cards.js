@@ -36,7 +36,15 @@ V.loadItems = (force) => (!force && srdP) || (srdP = Promise.all([
 }).catch(e => { srdP = null; throw e; }));
 V.importedItems = () => extra;
 // every card (ed: the rules whose cards; none: the campaign's, both editions' in 'both'); this campaign's own first
-const allItems = ed => { const l = (state.camp && state.camp.items || []).concat(merged); return V.edFilter ? V.edFilter(l, ed) : l; };
+// (a card of the campaign's own with the same name as a book's or the SRD's takes its place: the GM's edit of it, say,
+// with a new picture, is the one the lists show, under the book's folder)
+const allItems = ed => {
+  const own = state.camp && state.camp.items || [], edOf = i => (V.editionOf && V.editionOf(i)) || '';
+  const names = new Set(own.map(i => String(i.name || '').toLowerCase() + '|' + edOf(i)));   // (a card with no rules: either rules' twin)
+  const l = own.concat(merged.filter(i => { const n = String(i.name || '').toLowerCase(); return !names.has(n + '|' + edOf(i)) && !names.has(n + '|'); }));
+  return V.edFilter ? V.edFilter(l, ed) : l;
+};
+const bookNamed = it => merged.some(i => i.name.toLowerCase() === String(it.name || '').toLowerCase());
 // by id, still finding an SRD card that one brought in has replaced (an inventory may hold it), and either rules' card
 V.itemById = id => allItems('both').find(i => i.id === id) || (srd && srd.items.find(i => i.id === id)) || (srd52 && srd52.items.find(i => i.id === id)) || null;
 const srdCredit = it => /^srd52:/.test(String(it.id || '')) ? (srd52 || {}).credit : /^srd:/.test(String(it.id || '')) ? (srd || {}).credit : '';
@@ -104,8 +112,8 @@ function flavour(it) {
 let view = null;
 const closeView = () => { if (view) { view.remove(); view = null; } };
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && view) closeView(); });
-const myChars = () => (state.camp.characters || []).filter(c => c.canEdit);
-const charsHere = () => (state.camp.characters || []);
+const myChars = () => (state.camp.characters || []).filter(c => c.canEdit && !c.archived);
+const charsHere = () => (state.camp.characters || []).filter(c => !c.archived);
 V.allItems = ed => allItems(ed); V.myChars = () => myChars(); V.pickMenu = (l, c, f) => pickMenu(l, c, f);
 // from: { token } an item lying on the map · { char, uid } in someone's inventory · {} the compendium or chat
 V.showItemCard = function (it, from) {
@@ -287,7 +295,7 @@ function renderItems() {
     count.textContent = `${list.length} card${list.length === 1 ? '' : 's'}`;
     const tops = new Map();
     for (const it of list) {
-      const [a, b] = folderOf(it, ownIds.has(it.id));
+      const [a, b] = folderOf(it, ownIds.has(it.id) && !bookNamed(it));
       if (!tops.has(a)) tops.set(a, new Map());
       const subs = tops.get(a); if (!subs.has(b)) subs.set(b, []); subs.get(b).push(it);
     }
@@ -423,8 +431,8 @@ V.editItem = function (src) {
     delete item.propsText;
     try {
       if (own) await V.op({ t: 'item.update', id: item.id, patch: item });
-      else { delete item.id; await V.op({ t: 'item.create', item }); }
-      close(); filt.open.Homebrew = true; V.showTab('items');
+      else { if (src && src.id) item.base = src.id; delete item.id; await V.op({ t: 'item.create', item }); }   // (the card it was made from: it takes that one's place)
+      close(); if (!bookNamed(item)) filt.open.Homebrew = true; V.showTab('items');
     } catch (e) { /* toast shown */ }
   };
   modal.replaceChildren(h('div', { class: 'dialog itemedit' },

@@ -17,6 +17,7 @@ const PATHS = {
   eyeoff: '<path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M3.5 3.5l17 17"/>',
   unknown: '<circle cx="12" cy="12" r="9"/><path d="M9.4 9.3a2.7 2.7 0 0 1 5.2 1c0 1.9-2.6 2.3-2.6 4"/><path d="M12 17.6v.4"/>',
   flip: '<path d="M12 3v18" stroke-dasharray="2 2.2"/><path d="M9 7 4 12l5 5z"/><path d="M15 7l5 5-5 5z" fill="currentColor" fill-opacity=".3"/>',
+  turn: '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 3.5v4h-4"/>',
   layers: '<path d="M12 3.5l9 4.8-9 4.8-9-4.8z"/><path d="M3 12.5l9 4.8 9-4.8M3 16.5l9 4.8 9-4.8"/>',
   copy: '<rect x="9" y="9" width="11.5" height="11.5" rx="2"/><path d="M5.5 15H4.5a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1H14a1 1 0 0 1 1 1v1"/>',
   trash: '<path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13.5h9l1-13.5M10 11v6M14 11v6"/>',
@@ -133,6 +134,7 @@ function render() {
     }) : null,
     mine ? btn('flame', 'Light', () => togglePop('light'), { pop: 'light', on: t.light && (t.light.dim > 0 || t.light.bright > 0) }) : null,
     mine ? btn('flip', 'Flip it (face the other way)', () => setAll(tt => ({ flip: !tt.flip })), { on: !!t.flip }) : null,
+    mine ? Object.assign(btn('turn', `Turn it 45° (Shift: 15°, right-click: the other way)${t.rot ? ' · now ' + Math.round(t.rot) + '°' : ''}. Or drag the knob above it, or press , and .`, e => V.turnTokens(1, e.shiftKey, state.sel.has(id) ? [...state.sel] : [id]), { on: !!t.rot }), { oncontextmenu: e => { e.preventDefault(); e.stopPropagation(); V.turnTokens(-1, e.shiftKey, state.sel.has(id) ? [...state.sel] : [id]); } }) : null,
   ].filter(Boolean);
   // ── right column
   const right = [

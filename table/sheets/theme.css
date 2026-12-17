@@ -422,3 +422,9 @@ body[data-sheet=dnd5e_legacy] #sheet .charsheet .sheet-insp-prof-container .shee
 #modal .btn { background: color-mix(in srgb, var(--k1) 42%, var(--k0)); color: var(--fg); border-color: color-mix(in srgb, var(--fg) 16%, transparent); }
 #modal .btn.primary { background: var(--gold); border-color: var(--gold); color: #17110a; }
 html[data-base=light] #modal .btn.primary { color: #fff; }
+
+/* the ✕ that empties a weapon, armour or inventory row (Community sheet) */
+#sheet .charsheet .slotclear { position: absolute; right: -16px; top: 50%; transform: translateY(-50%); width: 15px; height: 15px; padding: 0; border: 0; border-radius: 3px;
+  background: transparent; color: #d0604f; font-size: 11px; line-height: 15px; cursor: pointer; opacity: .3; transition: opacity .12s; }
+#sheet .charsheet .sheet-row:hover > .slotclear, #sheet .charsheet .slotclear:focus { opacity: .85; }
+#sheet .charsheet .slotclear:hover { opacity: 1; background: rgba(208, 96, 79, .15); }

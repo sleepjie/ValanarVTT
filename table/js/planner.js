@@ -12,6 +12,8 @@ const MODES = [['room', 'Room', 'Drag out a room in the floor picked (Shift: kno
   ['door', 'Door', 'Click an edge for a door; click it again to take it away'], ['furnish', 'Furnish', 'Click to place; drag to move; R turns; Delete removes']];
 const DOOR_KINDS = [['door', 'Door'], ['locked', 'Locked door'], ['secret', 'Secret door'], ['arch', 'Archway'], ['bars', 'Portcullis'], ['wall', 'Inner wall']];
 let mode = 'room', doorKind = 'door', featKind = 'table', featRot = 0, brush = 1, paintMat = Plan.FLOOR;
+// a piece's size: 25% steps (Shift: 5%), a quarter to four times
+V.scaleFeat = (f, dir, fine) => { const st = fine ? 0.05 : 0.25; const v = Math.max(0.25, Math.min(4, Math.round(((f.s || 1) + dir * st) / st) * st)); if (Math.abs(v - 1) < 0.001) delete f.s; else f.s = Math.round(v * 100) / 100; };
 let work = null, workKey = '', drag = null, selFeat = -1, renderT = 0, pending = 0;
 const scenePlan = () => state.scene && state.scene.meta.plan;
 let workBase = null;   // the scene's plan our edits are made from: sent with each, so the server can merge someone else's changes in
@@ -101,7 +103,7 @@ function preview() {
   }
   if (mode === 'furnish' && selFeat >= 0 && work.feats[selFeat]) {
     const f = work.feats[selFeat], fw = f.r % 2 ? f.h : f.w, fh = f.r % 2 ? f.w : f.h;
-    L.draw.lineStyle({ width: Math.max(2, 2 / V.stage.scale()), color: 0xc9a45c }).drawRect(ox + f.x * c, oy + f.y * c, fw * c, fh * c);
+    L.draw.lineStyle({ width: Math.max(2, 2 / V.stage.scale()), color: 0xc9a45c }).drawRect(ox + (f.x + fw / 2 - fw * (f.s || 1) / 2) * c, oy + (f.y + fh / 2 - fh * (f.s || 1) / 2) * c, fw * c * (f.s || 1), fh * c * (f.s || 1));
   }
 }
 V.toolHandlers.plan = {
@@ -159,6 +161,7 @@ V.toolHandlers.plan = {
   },
   key(e) {
     if (!work || mode !== 'furnish') return false;
+    if ((e.key === '[' || e.key === ']') && selFeat >= 0 && work.feats[selFeat]) { V.scaleFeat(work.feats[selFeat], e.key === ']' ? 1 : -1, e.shiftKey); changed(true); preview(); return true; }
     if (e.key === 'r' || e.key === 'R') {
       if (selFeat >= 0 && work.feats[selFeat]) { work.feats[selFeat].r = (work.feats[selFeat].r + 1) % 4; changed(true); preview(); }
       else featRot = (featRot + 1) % 4;
@@ -399,9 +402,9 @@ function mDraw() {
   mSelG.clear();
   const f = work && mSel >= 0 ? work.feats[mSel] : null;
   if (f && planEdit.on()) {
-    const g = V.grid(), c = g.size, fw = f.r % 2 ? f.h : f.w, fh = f.r % 2 ? f.w : f.h, lw = Math.max(2, 2 / V.stage.scale());
-    mSelG.lineStyle({ width: lw * 2.5, color: 0x000000, alpha: 0.35 }).drawRoundedRect((g.ox || 0) + f.x * c, (g.oy || 0) + f.y * c, fw * c, fh * c, c * 0.08);
-    mSelG.lineStyle({ width: lw, color: 0x9fc27a, alpha: 1 }).beginFill(0x9fc27a, 0.12).drawRoundedRect((g.ox || 0) + f.x * c, (g.oy || 0) + f.y * c, fw * c, fh * c, c * 0.08).endFill();
+    const g = V.grid(), c = g.size, fw = f.r % 2 ? f.h : f.w, fh = f.r % 2 ? f.w : f.h, lw = Math.max(2, 2 / V.stage.scale()), k = f.s || 1, bx = (g.ox || 0) + (f.x + fw / 2 - fw * k / 2) * c, by = (g.oy || 0) + (f.y + fh / 2 - fh * k / 2) * c;
+    mSelG.lineStyle({ width: lw * 2.5, color: 0x000000, alpha: 0.35 }).drawRoundedRect(bx, by, fw * c * k, fh * c * k, c * 0.08);
+    mSelG.lineStyle({ width: lw, color: 0x9fc27a, alpha: 1 }).beginFill(0x9fc27a, 0.12).drawRoundedRect(bx, by, fw * c * k, fh * c * k, c * 0.08).endFill();
   }
   mBarDraw(f);
 }
@@ -415,6 +418,7 @@ function mBarDraw(f) {
     h('b', null, featName(f.k)),
     Plan.CONTAINERS[f.k] ? btn('⛁ Make it a container', 'Players can open it and take what’s inside (fill it by hand, or from a loot table, in its settings)', () => makeContainer(mSel), 'primary') : null,
     btn('↻ Turn', 'Turn it (R)', () => planEdit.key({ key: 'r' })),
+    btn('−', 'Smaller ([; Shift: a little)', e => planEdit.key({ key: '[', shiftKey: e.shiftKey })), h('span', { class: 'muted', title: 'Its size' }, Math.round((f.s || 1) * 100) + '%'), btn('+', 'Bigger (]; Shift: a little)', e => planEdit.key({ key: ']', shiftKey: e.shiftKey })),
     btn('⧉ Copy', 'A copy beside it (D)', () => planEdit.key({ key: 'd' })),
     btn('✕ Remove', 'Take it away (Delete)', () => planEdit.key({ key: 'Delete' }), 'danger')
   ] : [
@@ -464,6 +468,7 @@ const planEdit = {
     if (!work || mSel < 0 || !work.feats[mSel]) { if (e.key === 'Escape' && mSel >= 0) { mSel = -1; mDraw(); return true; } return false; }
     const f = work.feats[mSel], k = e.key;
     if (k === 'r' || k === 'R') { f.r = (f.r + 1) % 4; const fw = f.r % 2 ? f.h : f.w, fh = f.r % 2 ? f.w : f.h; f.x = Math.min(f.x, work.cols - fw); f.y = Math.min(f.y, work.rows - fh); changed(true); mDraw(); return true; }
+    if (k === '[' || k === ']' || k === '=' || k === '-' || k === '+') { V.scaleFeat(f, k === ']' || k === '=' || k === '+' ? 1 : -1, e.shiftKey); changed(true); mDraw(); return true; }
     if (k === 'd' || k === 'D') { const c = Object.assign({}, f, { x: Math.min(work.cols - 1, f.x + 1) }); work.feats.push(c); mSel = work.feats.length - 1; changed(true); mDraw(); return true; }
     if (k === 'Delete' || k === 'Backspace') { work.feats.splice(mSel, 1); mSel = -1; changed(true); mDraw(); return true; }
     if (k === 'Escape') { mSel = -1; mDraw(); return true; }

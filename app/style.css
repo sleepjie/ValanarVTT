@@ -427,9 +427,10 @@ body.panel-open .leaflet-right { right: 400px; }
 
 /* ---------- ruler ---------- */
 body.ruling #map, body.ruling .leaflet-interactive, body.ruling .mk-wrap { cursor: crosshair !important; }
-#ruler { position: absolute; z-index: 1001; right: 12px; top: calc(var(--bar) + 12px); width: 290px; padding: 10px 12px 12px;
+#ruler { position: absolute; z-index: 1001; right: 12px; top: calc(var(--bar) + 76px); width: 290px; padding: 10px 12px 12px;
   background: var(--parch); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 4px 16px rgba(0,0,0,0.45); }
 #ruler[hidden] { display: none; }
+html.scenemode #ruler { top: calc(var(--bar) + 12px); }   /* (no clock on a battle map) */
 body.panel-open #ruler { right: 412px; }
 #ruler .rh { display: flex; align-items: center; gap: 10px; }
 #ruler .rh b { font: 600 12px var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft); }

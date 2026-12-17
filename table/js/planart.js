@@ -402,11 +402,38 @@ function drawDoorInk(d, c, st, gm) {
   }
   return g;
 }
+// blood: irregular blobs and drops, the same shapes in either style (fill picks the colour)
+function bloodShapes(k, W, H, c, R) {
+  const out = [];   // [kind, ...] : ['blob', x, y, r, pts] | ['drop', x, y, r] | ['smear', x0, y0, x1, y1, w] | ['print', x, y, ang, left]
+  const blob = (x, y, r) => {   // a soft edge: a few slow waves round it, not a jagged star
+    const p1 = R() * 6.3, p2 = R() * 6.3, p3 = R() * 6.3, a2 = 0.12 + R() * 0.1, a3 = 0.06 + R() * 0.08, pts = [];
+    for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2, rr = r * (1 + a2 * Math.sin(2 * a + p1) + a3 * Math.sin(3 * a + p2) + 0.05 * Math.sin(5 * a + p3)); pts.push(x + Math.cos(a) * rr, y + Math.sin(a) * rr * 0.85); }
+    out.push(['blob', pts]); };
+  const drops = (x, y, spread, n, rmax) => { for (let i = 0; i < n; i++) { const a = R() * Math.PI * 2, d = spread * (0.4 + R() * 0.7); out.push(['drop', x + Math.cos(a) * d, y + Math.sin(a) * d, rmax * (0.3 + R() * 0.7)]); } };
+  if (k === 'bloodpool') { blob(0, 0, Math.min(W, H) * 0.36, 16); blob(W * 0.18, H * 0.16, c * 0.28); blob(-W * 0.2, -H * 0.1, c * 0.22); drops(0, 0, Math.min(W, H) * 0.48, 9, c * 0.06); }
+  else if (k === 'bloodsplat') { blob(0, 0, c * 0.14, 9); for (let i = 0; i < 7; i++) { const a = R() * Math.PI * 2, d = c * (0.18 + R() * 0.24); out.push(['smear', Math.cos(a) * c * 0.08, Math.sin(a) * c * 0.08, Math.cos(a) * d, Math.sin(a) * d, c * (0.02 + R() * 0.03)]); } drops(0, 0, c * 0.4, 10, c * 0.04); }
+  else if (k === 'bloodtrail') { for (let i = 0; i < 9; i++) { const y = -H * 0.45 + i * H * 0.11, x = Math.sin(i * 0.9 + R()) * c * 0.12; out.push(['drop', x, y, c * (0.04 + R() * 0.05)]); if (R() < 0.4) drops(x, y, c * 0.08, 2, c * 0.025); } blob(0, H * 0.4, c * 0.16); }
+  else if (k === 'bloodsmear') { out.push(['smear', 0, -H * 0.42, 0, H * 0.3, c * 0.32]); for (let i = 0; i < 4; i++) { const x = (i - 1.5) * c * 0.08; out.push(['smear', x, -H * 0.4, x + (R() - 0.5) * c * 0.05, H * 0.32, c * 0.03]); } blob(0, H * 0.34, c * 0.2); }
+  else if (k === 'bloodprints') { for (let i = 0; i < 6; i++) { const left = i % 2 === 0; out.push(['print', (left ? -1 : 1) * c * 0.13, H * 0.42 - i * H * 0.16, (R() - 0.5) * 0.2, left, 1 - i * 0.12]); } }
+  return out;
+}
+function drawBlood(g, k, W, H, c, R, col, a) {
+  for (const s of bloodShapes(k, W, H, c, R)) {
+    if (s[0] === 'blob') g.lineStyle(0).beginFill(col, a).drawPolygon(s[1]).endFill();
+    else if (s[0] === 'drop') g.lineStyle(0).beginFill(col, a).drawCircle(s[1], s[2], s[3]).endFill();
+    else if (s[0] === 'smear') {   // dragged: dabs along it, thinning and fading toward its start
+      const [, x0, y0, x1, y1, w] = s, n = Math.max(6, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / (w * 0.25)));
+      g.lineStyle(0); for (let i = 0; i <= n; i++) { const t = i / n, ww = w * (0.35 + 0.65 * t) / 2 * (0.9 + 0.2 * Math.sin(i * 1.7)); g.beginFill(col, a * (0.3 + 0.35 * t)).drawCircle(x0 + (x1 - x0) * t + Math.sin(i * 0.8) * w * 0.06, y0 + (y1 - y0) * t, ww).endFill(); }
+    }
+    else if (s[0] === 'print') { const [, x, y, ang, , fade] = s, ca = Math.cos(ang), sa = Math.sin(ang), p = (px, py) => [x + px * ca - py * sa, y + px * sa + py * ca];
+      g.lineStyle(0).beginFill(col, a * fade); const [hx, hy] = p(0, c * 0.12), [bx, by] = p(0, -c * 0.05); g.drawEllipse(hx, hy, c * 0.08, c * 0.085).drawEllipse(bx, by, c * 0.09, c * 0.14).endFill(); }
+  }
+}
 // one piece of furniture: drawn about its middle, its back (where it meets a wall) to the north, then turned
 function drawFeatInk(f, c, st, R) {
   const g = new PIXI.Graphics(), ink = hex(st.ink), floor = hex(st.floor), shade = 0xe4dccb, water = hex(st.water);
   const fw = (f.r % 2 ? f.h : f.w), fh = (f.r % 2 ? f.w : f.h);
-  g.position.set((f.x + fw / 2) * c, (f.y + fh / 2) * c); g.angle = f.r * 90;
+  g.position.set((f.x + fw / 2) * c, (f.y + fh / 2) * c); g.angle = f.r * 90; if (f.s) g.scale.set(f.s);
   const W = f.w * c, H = f.h * c, lw = Math.max(1.2, c * 0.035);
   const line = (a = 1, wd = lw) => g.lineStyle({ width: wd, color: ink, alpha: a, join: PIXI.LINE_JOIN.ROUND, cap: PIXI.LINE_CAP.ROUND });
   const box = (x, y, w, hh, fill) => { line(); g.beginFill(fill == null ? floor : fill).drawRect(x, y, w, hh).endFill(); };
@@ -462,6 +489,7 @@ function drawFeatInk(f, c, st, R) {
     case 'bones': line(0.9); for (let i = 0; i < 4; i++) { const x = (R() - 0.5) * c * 0.6, y = (R() - 0.5) * c * 0.6, a = R() * Math.PI, l = c * 0.16; g.moveTo(x - Math.cos(a) * l, y - Math.sin(a) * l).lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); } circ((R() - 0.5) * c * 0.3, (R() - 0.5) * c * 0.3, c * 0.1); break;
     case 'cobweb': line(0.6, lw * 0.5); for (let a = 0; a <= 4; a++) { const t = a / 4 * Math.PI / 2; g.moveTo(-c * 0.5, -c * 0.5).lineTo(-c * 0.5 + Math.cos(t) * c * 0.8, -c * 0.5 + Math.sin(t) * c * 0.8); } for (const r of [0.25, 0.45, 0.65]) g.arc(-c * 0.5, -c * 0.5, c * r, 0, Math.PI / 2); break;
     case 'sack': circ(-c * 0.12, 0, c * 0.2, shade); circ(c * 0.15, c * 0.08, c * 0.17, shade); break;
+    case 'bloodpool': case 'bloodsplat': case 'bloodtrail': case 'bloodsmear': case 'bloodprints': drawBlood(g, f.k, W, H, c, Plan.rng(f.k + f.x + "," + f.y), ink, 0.28); break;
     case 'blood': g.lineStyle(0).beginFill(ink, 0.25).drawEllipse(0, 0, c * 0.32, c * 0.22).drawCircle(c * 0.3, c * 0.2, c * 0.06).endFill(); break;
     case 'banner': box(-c * 0.35, -c * 0.5, c * 0.7, c * 0.12, ink); box(-c * 0.28, -c * 0.38, c * 0.56, c * 0.3, shade); break;
     case 'shelf': box(-W * 0.46, -H * 0.48, W * 0.92, H * 0.28, shade); break;
@@ -472,6 +500,9 @@ function drawFeatInk(f, c, st, R) {
     case 'tent': line(); g.beginFill(shade).drawPolygon([-W * 0.45, H * 0.45, 0, -H * 0.45, W * 0.45, H * 0.45]).endFill(); line(0.7); g.moveTo(0, -H * 0.45).lineTo(0, H * 0.45); break;
     case 'campfire': for (let k = 0; k < 7; k++) { const a = k / 7 * Math.PI * 2; circ(Math.cos(a) * c * 0.28, Math.sin(a) * c * 0.28, c * 0.07, shade); } g.lineStyle(0).beginFill(0xe08a3a).drawCircle(0, 0, c * 0.15).endFill(); break;
     case 'cart': box(-W * 0.4, -H * 0.38, W * 0.8, H * 0.76, shade); box(-W * 0.48, -H * 0.2, W * 0.08, H * 0.24, ink); box(W * 0.4, -H * 0.2, W * 0.08, H * 0.24, ink); line(); g.moveTo(0, -H * 0.38).lineTo(0, -H * 0.5); break;
+    case 'wagon': for (const y of [-0.26, 0.26]) { box(-W * 0.5, H * y - H * 0.07, W * 0.1, H * 0.14, ink); box(W * 0.4, H * y - H * 0.07, W * 0.1, H * 0.14, ink); }
+      box(-W * 0.4, -H * 0.34, W * 0.8, H * 0.78, shade); box(-W * 0.42, -H * 0.3, W * 0.84, H * 0.62); line(0.7); for (let k = 1; k < 5; k++) g.moveTo(-W * 0.42, -H * 0.3 + k * H * 0.124).lineTo(W * 0.42, -H * 0.3 + k * H * 0.124);
+      line(); g.moveTo(0, -H * 0.34).lineTo(0, -H * 0.5).moveTo(-W * 0.18, -H * 0.47).lineTo(W * 0.18, -H * 0.47); break;
     case 'haybale': box(-c * 0.36, -c * 0.3, c * 0.72, c * 0.6, 0xefe2b0); line(0.6); g.moveTo(-c * 0.12, -c * 0.3).lineTo(-c * 0.12, c * 0.3).moveTo(c * 0.12, -c * 0.3).lineTo(c * 0.12, c * 0.3); break;
     case 'pine': { line(0.9); const pts = []; for (let k = 0; k < 22; k++) { const a = k / 22 * Math.PI * 2, r = Math.min(W, H) * (k % 2 ? 0.28 : 0.46); pts.push(Math.cos(a) * r, Math.sin(a) * r); } g.beginFill(SEA === 'snow' ? 0xffffff : 0xdde5cf).drawPolygon(pts).endFill(); g.beginFill(ink).drawCircle(0, 0, c * 0.05).endFill(); break; }
     case 'stump': circ(0, 0, c * 0.25, shade); line(0.6, lw * 0.6); g.drawCircle(0, 0, c * 0.14); break;
@@ -871,11 +902,11 @@ function drawFeatPainted(f, c, st, R, gsh) {
   const g = new PIXI.Graphics();
   const fw = (f.r % 2 ? f.h : f.w), fh = (f.r % 2 ? f.w : f.h);
   const cx = (f.x + fw / 2) * c, cy = (f.y + fh / 2) * c;
-  g.position.set(cx, cy); g.angle = f.r * 90;
+  g.position.set(cx, cy); g.angle = f.r * 90; const fs = f.s || 1; g.scale.set(fs);
   const W = f.w * c, H = f.h * c, lw = Math.max(1, c * 0.025);
   // shadow, in the map's own frame: offset down-right, drawn in the shared shadow layer
   const ang = f.r * Math.PI / 2, ca = Math.cos(ang), sa = Math.sin(ang);
-  const toWorld = (x, y) => [cx + x * ca - y * sa, cy + x * sa + y * ca];
+  const toWorld = (x, y) => [cx + (x * ca - y * sa) * fs, cy + (x * sa + y * ca) * fs];
   const shadowRect = (x, y, w, h, k) => { k = k || 1; for (const [d, a] of [[0.1, 0.18], [0.06, 0.2]]) { const pts = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]].map(([px, py]) => toWorld(px, py)).flatMap(([px, py]) => [px + d * c * k, py + d * c * 1.2 * k]); gsh.beginFill(0x000000, a).drawPolygon(pts).endFill(); } };
   const shadowCirc = (x, y, r, k) => { k = k || 1; const [wx, wy] = toWorld(x, y); for (const [d, a] of [[0.1, 0.18], [0.06, 0.2]]) gsh.beginFill(0x000000, a).drawCircle(wx + d * c * k, wy + d * c * 1.2 * k, r * 1.04).endFill(); };
   const edge = (a) => g.lineStyle({ width: lw, color: RIM, alpha: a == null ? 0.85 : a, join: PIXI.LINE_JOIN.ROUND, cap: PIXI.LINE_CAP.ROUND });
@@ -969,6 +1000,11 @@ function drawFeatPainted(f, c, st, R, gsh) {
     case 'cobweb': { g.lineStyle({ width: Math.max(1, c * 0.01), color: 0xffffff, alpha: 0.55 }); for (let a = 0; a <= 5; a++) { const t = a / 5 * Math.PI / 2; g.moveTo(-c * 0.5, -c * 0.5).lineTo(-c * 0.5 + Math.cos(t) * c * 0.85, -c * 0.5 + Math.sin(t) * c * 0.85); }
       for (const r of [0.22, 0.4, 0.58, 0.74]) { g.moveTo(-c * 0.5 + r * c, -c * 0.5); g.arc(-c * 0.5, -c * 0.5, c * r, 0, Math.PI / 2); } break; }
     case 'sack': for (const [x, y, r] of [[-0.12, 0, 0.2], [0.15, 0.08, 0.17], [0.02, -0.18, 0.14]]) { shadowCirc(x * c, y * c, r * c, 0.6); circ(x * c, y * c, r * c, CLOTH(0xb09a70)); none(); g.beginFill(0x5a4a30).drawCircle(x * c, (y - r * 0.6) * c, c * 0.025).endFill(); } break;
+    case 'bloodpool': case 'bloodsplat': case 'bloodtrail': case 'bloodsmear': case 'bloodprints': {
+      none(); drawBlood(g, f.k, W, H, c, Plan.rng(f.k + f.x + "," + f.y), 0x4a0606, 0.7);
+      if (f.k === 'bloodpool') { const sh = new PIXI.Graphics(); g.addChild(sh); sh.beginFill(0xffffff, 0.1).drawEllipse(-W * 0.08, -H * 0.1, W * 0.12, H * 0.05).endFill(); }   // wet: a glint
+      break;
+    }
     case 'blood': none(); g.beginFill(0x5a0a0a, 0.65).drawEllipse(0, 0, c * 0.3, c * 0.2).endFill(); g.beginFill(0x5a0a0a, 0.6).drawCircle(c * 0.3, c * 0.2, c * 0.06).drawCircle(-c * 0.28, -c * 0.16, c * 0.04).drawCircle(c * 0.1, -c * 0.26, c * 0.03).endFill(); break;
     case 'banner': rect(-c * 0.36, -c * 0.5, c * 0.72, c * 0.08, METAL); rect(-c * 0.28, -c * 0.44, c * 0.56, c * 0.34, CLOTH([0x8a1e24, 0x1e3a6a, 0x2a5a2a][Math.floor(R() * 3)])); none(); g.beginFill(0xd8b050).drawCircle(0, -c * 0.28, c * 0.07).endFill(); break;
     case 'boulder': { const pts = []; for (let k = 0; k < 9; k++) { const a = k / 9 * Math.PI * 2, r = c * (0.32 + R() * 0.1); pts.push(Math.cos(a) * r, Math.sin(a) * r); } shadowCirc(0, 0, c * 0.4, 1.5); edge(); texFill(g, ROCKL, c); g.drawPolygon(pts); g.endFill(); none(); g.beginFill(0xffffff, 0.12).drawCircle(-c * 0.1, -c * 0.1, c * 0.15).endFill(); break; }
@@ -1147,6 +1183,20 @@ function drawFeatPainted(f, c, st, R, gsh) {
       none(); for (const [col, r, a] of [[0xff6a10, 0.2, 0.8], [0xffa030, 0.13, 0.9], [0xffe080, 0.06, 1]]) g.beginFill(col, a).drawCircle(0, 0, c * r).endFill(); break;
     case 'cart': shadowRect(-W * 0.42, -H * 0.4, W * 0.84, H * 0.78, 1.4); rect(-W * 0.4, -H * 0.38, W * 0.8, H * 0.76, PLANK); rect(-W * 0.48, -H * 0.18, W * 0.08, H * 0.28, flat(0x2e2a26)); rect(W * 0.4, -H * 0.18, W * 0.08, H * 0.28, flat(0x2e2a26));
       lines([-W * 0.1, -H * 0.38, -W * 0.1, -H * 0.5, W * 0.1, -H * 0.38, W * 0.1, -H * 0.5], 0x5a3a20, 1, lw * 2.5); none(); g.beginFill(0xd8c070, 0.9).drawEllipse(0, H * 0.05, W * 0.25, H * 0.2).endFill(); break;
+    case 'wagon': {   // a covered wagon: four wheels, the tongue and yoke out front (its top), canvas over hoops, the tailboard open at the back
+      const cov = [0xfff1cc, 0xf8e6bc, 0xf0dcb0, 0xfff6dc][Math.floor(R() * 4)], WHEEL = flat(0x2e2a26);
+      shadowRect(-W * 0.46, -H * 0.36, W * 0.92, H * 0.82, 1.8);
+      for (const y of [-0.26, 0.28]) for (const x of [-0.5, 0.4]) { rrect(W * x, H * y - H * 0.075, W * 0.1, H * 0.15, c * 0.03, WHEEL); lines([W * x, H * y, W * (x + 0.1), H * y], 0x6a5a48, 0.9, lw * 1.2); }
+      lines([0, -H * 0.34, 0, -H * 0.49, -W * 0.2, -H * 0.47, W * 0.2, -H * 0.47], 0x5a3a20, 1, lw * 2.6);
+      rect(-W * 0.4, -H * 0.36, W * 0.8, H * 0.82, PLANK);                                   // the bed (its tailboard shows behind the canvas)
+      none(); g.beginFill(0x1a140e, 0.85).drawRect(-W * 0.32, H * 0.3, W * 0.64, H * 0.1).endFill();   // the dark inside, through the open back
+      rrect(-W * 0.43, -H * 0.31, W * 0.86, H * 0.62, W * 0.1, CLOTH(cov));                       // the canvas
+      none(); g.beginFill(0x000000, 0.13).drawRect(-W * 0.43, -H * 0.29, W * 0.13, H * 0.58).drawRect(W * 0.3, -H * 0.29, W * 0.13, H * 0.58).endFill();
+      g.beginFill(0xffffff, 0.16).drawRect(-W * 0.07, -H * 0.3, W * 0.14, H * 0.6).endFill();     // the light along its ridge
+      for (let k = 1; k < 5; k++) { const y = -H * 0.31 + k * H * 0.124; lines([-W * 0.43, y, W * 0.43, y], 0x7a6a4a, 0.55, lw * 1.3); }   // the hoops under it
+      lines([-W * 0.43, -H * 0.31, W * 0.43, -H * 0.31, -W * 0.43, H * 0.31, W * 0.43, H * 0.31], 0x6a5638, 0.8, lw * 1.6);   // its gathered ends
+      break;
+    }
     case 'haybale': shadowRect(-c * 0.36, -c * 0.3, c * 0.72, c * 0.6); rect(-c * 0.36, -c * 0.3, c * 0.72, c * 0.6, ['thatch', 1, 0xf0d890]); lines([-c * 0.12, -c * 0.3, -c * 0.12, c * 0.3, c * 0.12, -c * 0.3, c * 0.12, c * 0.3], 0x6a5020, 0.8, lw * 1.5); break;
     default: rect(-W * 0.4, -H * 0.4, W * 0.8, H * 0.8, STONE);
   }
@@ -1158,6 +1208,7 @@ function drawFeatPainted(f, c, st, R, gsh) {
       case 'stump': cap(() => g.drawCircle(-c * 0.02, -c * 0.02, c * 0.2)); break;
       case 'log': cap(() => g.drawRoundedRect(-W * 0.44, -H * 0.22, W * 0.86, H * 0.22, H * 0.1)); break;
       case 'cart': cap(() => g.drawRoundedRect(-W * 0.36, -H * 0.34, W * 0.72, H * 0.56, c * 0.08)); break;
+      case 'wagon': cap(() => g.drawRoundedRect(-W * 0.3, -H * 0.29, W * 0.4, H * 0.56, W * 0.08)); break;
       case 'tent': cap(() => g.drawPolygon([-W * 0.4, H * 0.3, -W * 0.4, -H * 0.16, 0, -H * 0.42, W * 0.1, -H * 0.38, W * 0.1, H * 0.3])); break;
       case 'haybale': case 'crate': case 'chest': cap(() => g.drawRoundedRect(-c * 0.3, -c * 0.26, c * 0.6, c * 0.26, c * 0.06)); break;
       case 'barrel': case 'sack': case 'well': cap(() => g.drawEllipse(-c * 0.05, -c * 0.08, c * 0.2, c * 0.14)); break;
